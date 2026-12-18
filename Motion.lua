@@ -157,7 +157,7 @@ end
 function Stack:Clear()
   for _, w in ipairs(self.rows) do
     w.text, w.born = nil, nil
-    w.said, w.alpha, w.y = nil, nil, nil
+    w.said, w.alpha, w.y, w.on = nil, nil, nil, false
     w.fs:Hide()
   end
   self.pushed = nil
@@ -184,10 +184,10 @@ function Stack:At(now)
       end
     end
     local fs = w.fs
-    if a <= 0 then
-      if w.alpha ~= 0 then w.alpha = 0 fs:Hide() end
+    if not w.born then
+      if w.on then w.on, w.alpha = false, nil fs:Hide() end
     else
-      any = true
+      any = true                         -- a line that is fading in is shown at once, from alpha 0
       if w.said ~= w.text or w.r ~= w.saidR then
         w.said, w.saidR = w.text, w.r
         fs:SetText(w.text)
@@ -195,10 +195,10 @@ function Stack:At(now)
       end
       a = floor(a * 50 + 0.5) / 50
       if w.alpha ~= a then
-        if not w.alpha or w.alpha == 0 then fs:Show() end
         w.alpha = a
         fs:SetAlpha(a)
       end
+      if not w.on then w.on = true fs:Show() end
       local y = floor((o.y or 0) - (i - 1) * self.gap + slide + 0.5)
       if w.y ~= y then
         w.y = y

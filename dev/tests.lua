@@ -1153,7 +1153,7 @@ do
   ok(r1.pts[5] == -26, "in its slot", r1.pts[5])
   st:Push("two", 1)
   st:At(1)
-  ok(r1.alpha == 0 or not r1:IsShown(), "a new line fades in from nothing")
+  ok(r1.alpha == 0 and r1:IsShown() and r1:GetText() == "two", "a new line is up at once, fading in from nothing")
   st:At(1.02)
   ok(r1:GetText() == "two" and st.rows[2].fs:GetText() == "one", "the newest on top, the older one under it")
   ok(st.rows[2].fs.pts[5] > -26 - 18, "the older one starts where it was and slides down", st.rows[2].fs.pts[5])
