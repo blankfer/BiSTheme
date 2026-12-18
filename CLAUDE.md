@@ -34,6 +34,12 @@ Read ../_bisdev/CLAUDE.md first.
   who holds never changes in a fight (`T.PAD.COMBAT_SAFE` false until probed) - it waits for PLAYER_REGEN_ENABLED,
   registered once at load. Never the sticks (Forever keeps walking; no SetPropagateGamePadInput), never a timer, no
   OnUpdate. Load order: after Console.lua, before Options.lua. Not yet in `sync.ps1`'s list - add it there to ship it.
+- `Motion.lua` (MOTION_MINOR 1, 17 Dec 2026; Arn's motion ten + the UI/UX tip videos): small motions built ONCE for
+  every BiS window, `T.Motion`. Host-driven: no frame, no OnUpdate - the window's own loop hands it the time (a game's
+  clock, so a pause pauses them). `Mo.Roller(set)` (`:To(v, now)` rolls over `Mo.ROLL` 0.4 s, the first value and
+  `:Snap` go straight there, `:At(now)`), `Mo.Pulse()` (`:Go(now)`, `:At(now)` = a scale, 1 when still), `Mo.Stack(o)`
+  (short lines piling up, newest on top, older ones slide down and dim, each fades after `hold`; the same line again
+  only restarts its clock; `rows[1].fs` = the newest). Every write only on a change. In `sync.ps1`'s list.
 - `README-Console.md`: the console's rules, API, the five steps to add it to a window, and the traps in headless testing. It ends with a pasted copy of `Console.lua`'s source, which has to be refreshed whenever `Console.lua` changes.
 - `dev/tests.lua` (134 lines): the only suite. There is no options, theme, stress, harness or release file. It does not read the TOC: it `loadfile`s a hard-coded list. First it loads `Console.lua` alone to test the fallback, then `BiSTheme.lua` followed by `Console.lua`. It covers the palette, `Fit`, the load guard, slot rotation, `Say`, fades and cursor blink. It never loads or tests `Options.lua`. It must run from the addon folder, with a mock clock and mock FontStrings.
 - There is no `dev/release.ps1` and no CurseForge project id anywhere in this folder.

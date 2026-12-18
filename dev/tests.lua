@@ -1081,5 +1081,103 @@ do
     keepCF, keepUSF, keepTimer, keepICL, keepPad
 end
 
+-- 12. MOTION (Motion.lua minor 1; Arn, 16-17 Dec: the motion ten + the UI/UX tip videos - pulse to confirm,
+-- Doherty's 400 ms). Host-driven: no frame, no OnUpdate; every write only on a change.
+do
+  local mainT = BiSTheme
+  BiSTheme = nil
+  assert(loadfile("Motion.lua"))()
+  local Mo = BiSTheme.Motion
+  ok(BiSTheme.MOTION_MINOR == 1 and Mo and Mo.Roller and Mo.Pulse and Mo.Stack, "Motion.lua alone loads (minor 1)")
+  BiSTheme.Motion.mark = true
+  assert(loadfile("Motion.lua"))()
+  ok(BiSTheme.Motion.mark == true, "loading the same minor again is a no-op (guard)")
+
+  -- rolling number
+  local said = {}
+  local ro = Mo.Roller(function(v) said[#said + 1] = v end)
+  ro:To(10, 0)
+  ok(#said == 1 and said[1] == 10, "the first value shows at once")
+  ro:To(20, 1)
+  ok(ro:At(1.1) == true and said[#said] > 10 and said[#said] < 20, "then it rolls: part way after 0.1 s", said[#said])
+  local mid = #said
+  ro:At(1.1)
+  ok(#said == mid, "the same moment again writes nothing")
+  ok(ro:At(1 + Mo.ROLL) == false and said[#said] == 20, "and lands on the value at Mo.ROLL")
+  local n0 = #said
+  ro:To(20, 2) ro:At(2.2)
+  ok(#said == n0, "the same value again: no roll, no write")
+  ro:Snap(0)
+  ok(said[#said] == 0 and ro:At(3) == false, "Snap: straight there (a new run)")
+  ro:To(5, 4) ro:At(4.05)
+  ro:To(9, 4.1)
+  ok(ro.from > 0 and ro.from < 5, "a new value mid-roll rolls on from what is shown", ro.from)
+  ro:At(5)
+  ok(said[#said] == 9, "and lands on the newest")
+  local writes, last = 0, nil
+  local big = Mo.Roller(function(v) writes = writes + 1 last = v end)
+  big:Snap(0) big:To(1000, 0)
+  for i = 1, 60 do big:At(i / 100) end
+  ok(last == 1000 and writes <= 41, "a big roll writes at most once a frame and ends exact", writes)
+
+  -- pulse
+  local pu = Mo.Pulse()
+  ok(pu:At(0) == 1 and not pu:Busy(), "a still pulse is 1")
+  pu:Go(1)
+  local top = pu:At(1 + Mo.PULSE / 2)
+  ok(math.abs(top - Mo.PULSE_K) < 1e-6, "it swells to Mo.PULSE_K at its middle", top)
+  ok(pu:At(1 + Mo.PULSE / 10) > 1 and pu:At(1 + Mo.PULSE) == 1 and not pu:Busy(), "and settles back to 1")
+
+  -- stack
+  local made = {}
+  local function mk()
+    local f = { shown = false, alpha = 1, pts = {}, sets = 0 }
+    function f:Show() self.shown = true end
+    function f:Hide() self.shown = false end
+    function f:IsShown() return self.shown end
+    function f:SetText(t) self.text = t self.sets = self.sets + 1 end
+    function f:GetText() return self.text end
+    function f:SetTextColor(r, g, b) self.col = { r, g, b } end
+    function f:SetAlpha(a) self.alpha = a end
+    function f:ClearAllPoints() self.pts = {} end
+    function f:SetPoint(...) self.pts = { ... } end
+    made[#made + 1] = f
+    return f
+  end
+  local st = Mo.Stack({ make = mk, rel = "board", point = "TOP", relPoint = "TOP", x = 0, y = -26, gap = 18,
+                        max = 3, hold = 3, fade = 0.5 })
+  ok(#made == 3 and not made[1]:IsShown(), "three rows made, hidden")
+  st:Push("one", 0) st:At(0.5)
+  local r1 = st.rows[1].fs
+  ok(r1:IsShown() and r1:GetText() == "one" and r1.alpha == 1, "a line shows on top")
+  ok(r1.pts[5] == -26, "in its slot", r1.pts[5])
+  st:Push("two", 1)
+  st:At(1)
+  ok(r1.alpha == 0 or not r1:IsShown(), "a new line fades in from nothing")
+  st:At(1.02)
+  ok(r1:GetText() == "two" and st.rows[2].fs:GetText() == "one", "the newest on top, the older one under it")
+  ok(st.rows[2].fs.pts[5] > -26 - 18, "the older one starts where it was and slides down", st.rows[2].fs.pts[5])
+  st:At(1 + Mo.IN)
+  ok(st.rows[2].fs.pts[5] == -26 - 18, "and lands a row down", st.rows[2].fs.pts[5])
+  ok(st.rows[2].fs.alpha < r1.alpha, "older lines dimmer (stage the focus)", st.rows[2].fs.alpha)
+  local sets = r1.sets
+  st:Push("two", 2) st:At(2)
+  ok(st.rows[3].text == nil and r1.sets == sets, "the same line again: no copy, no write")
+  st:At(1 + 3.6)
+  ok(r1:IsShown() and r1:GetText() == "two", "and its clock started again: still up past its first life")
+  st:Push("three", 2.1) st:Push("four", 2.2) st:Push("five", 2.3) st:At(2.4)
+  ok(r1:GetText() == "five" and st.rows[3].fs:GetText() == "three", "only three kept, the oldest dropped")
+  ok(st:At(2.3 + 3.5) == false and not r1:IsShown() and not st.rows[3].fs:IsShown(), "all gone after hold + fade")
+  st:Push("again", 10) st:At(10.2) st:Clear()
+  ok(not r1:IsShown() and st:At(10.3) == false, "Clear hides everything")
+  st:Push("red", 11, 1, 0, 0) st:At(11.2)
+  ok(r1.col and r1.col[1] == 1 and r1.col[2] == 0, "a line can carry its own colour")
+  local before = r1.sets
+  local calls = 0
+  for i = 1, 20 do st:At(11.3 + i * 0.01) end
+  ok(r1.sets == before, "a still line is never written again")
+  BiSTheme = mainT
+end
+
 if fails > 0 then error(fails .. " failed of " .. n) end
 print("ALL OK (" .. n .. " checks)")
