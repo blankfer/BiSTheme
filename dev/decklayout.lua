@@ -36,6 +36,10 @@ local VIEWS = {
   steps = { kind = "steps", steps = 24, textLines = 4, note = true, keys = 3, hero = true },
   stepsBare = { kind = "steps", steps = 1, textLines = 1 },
   switches = { kind = "switches", groups = { 12, 4, 9, 6 } },
+  tiles = { kind = "page", tiles = 28, find = true, say = true, sayN = 44, titleN = 8, kickN = 11 },
+  tilesMid = { kind = "page", tiles = 40, find = true, say = true, sayN = 44, skip = 4 },
+  tilesEnd = { kind = "page", tiles = 60, find = true, skip = 99 },
+  choices = { kind = "page", hero = true, rows = 12, lens = function(i) return 20, 8, i % 3 == 0 and L.ROW + L.LINE2 + L.SEG or i % 3 == 1 and L.ROW + L.SEG or true, i == 2 and 10 or 0 end },
 }
 local SW = { "cards", "apps", "words", "dock", "hero", "boxes", "tabs", "strip", "say", "keys", "list", "code" }
 
@@ -61,7 +65,7 @@ local function hit(a, b)
 end
 
 local laid = 0
-local CLICKS = { status = 1, morecards = 1, close = 1, shape = 1, gear = 1, back = 1, home = 1, card = 1, app = 1, railapp = 1, dock = 1, tab = 1, row = 1, big = 1, key = 1, link = 1, step = 1, preset = 1, switch = 1, size = 1, more = 1, appprev = 1, appnext = 1 }
+local CLICKS = { settile = 1, more = 1, status = 1, morecards = 1, close = 1, shape = 1, gear = 1, back = 1, home = 1, card = 1, app = 1, railapp = 1, dock = 1, tab = 1, row = 1, big = 1, key = 1, link = 1, step = 1, preset = 1, switch = 1, size = 1, more = 1, appprev = 1, appnext = 1 }
 for name, v in pairs(VIEWS) do
   for _, size in ipairs(SIZES) do
     for _, sw in ipairs(SETS) do
@@ -82,7 +86,7 @@ for name, v in pairs(VIEWS) do
         if b.kind == "title" then heads = heads + 1 end
         -- EASY TO HIT (Arn, 22 Nov): 22 high and 24 wide at least, before the deck's own 1.25
         if CLICKS[b.kind] then ok(b.w >= 20 and b.h >= 22, "easy to hit: " .. b.kind, where .. " " .. b.w .. "x" .. b.h) end
-        if b.kind == "row" or b.kind == "step" then ok(b.w >= 160 and (b.h == L.ROW or b.icons and (b.h >= 30 or b.h == L.LOW) or b.two and b.lines <= L.ROW_LINES and b.h == L.ROW + (b.lines - 1) * L.LINE2), "a row can be read", where .. " " .. b.w) end
+        if b.kind == "row" or b.kind == "step" then ok(b.w >= 160 and (b.h == L.ROW or b.icons and (b.h >= 30 or b.h == L.LOW) or b.seg and (b.h == L.ROW + L.SEG or b.h == L.ROW + L.LINE2 + L.SEG) or b.two and b.lines <= L.ROW_LINES and b.h == L.ROW + (b.lines - 1) * L.LINE2), "a row can be read", where .. " " .. b.w) end
         if b.words then ok(b.w >= 60 and b.h >= L.WORD_H, "a word app can be read and clicked", where .. " " .. b.w .. "x" .. b.h)
         elseif b.kind == "app" or b.kind == "railapp" then ok(b.w >= (b.bare and 34 or 44) and b.h >= (b.bare and 34 or b.wide and 32 or 46), "an app can be clicked", where .. " " .. b.w) end
         if b.kind == "key" or b.kind == "tab" then ok(b.w >= 40, "a key can be clicked: " .. b.kind, where .. " " .. b.w) end
@@ -139,6 +143,32 @@ do
     local gone = 0 for i = 1, 11 do if not got[i] then gone = gone + 1 end end
     ok(gone == 0 or size[2] == 300, "every card can be reached by MORE", size[1] .. "x" .. size[2] .. " missing " .. gone)
   end
+end
+
+-- THE SETTINGS' TILES (22 Dec 2026): every tool on one page at the phone's normal size, taller with room; a small phone rolls
+do
+  local function look(n, w, h, skip)
+    local c, seen = { high = 0 }, {}
+    for _, b in ipairs((T.DeckLayout({ kind = "page", tiles = n, find = true, say = true, sayN = 44, skip = skip }, w, h))) do
+      if b.kind == "settile" then c.tiles, c.high = (c.tiles or 0) + 1, b.h seen[b.i] = true elseif b.kind == "more" then c.more = b.i elseif b.kind == "say" then c.say = true end
+    end
+    return c, seen
+  end
+  local c = look(28, 260, 462)
+  ok(c.tiles == 28 and not c.more and c.say, "28 tools at 260 x 462: one page, and its line of words", tostring(c.tiles))
+  ok(look(28, 260, 620).high > c.high and look(6, 260, 620).high == L.TILE_MAX, "room to spare: taller tiles, up to a point", look(28, 260, 620).high)
+  local past = look(28, 220, 300, 99)
+  ok((past.tiles or 0) >= 4 and past.more == -1, "scrolled past the end: the last tiles, not an empty page", tostring(past.tiles))
+  local got, at, last = {}, 0, nil
+  for _ = 1, 20 do
+    local c2, seen = look(28, 220, 300, at)
+    for i in pairs(seen) do got[i] = true end
+    last = c2.more
+    if last < 0 then break end
+    at = at + last
+  end
+  local missing = 0 for i = 1, 28 do if not got[i] then missing = missing + 1 end end
+  ok(missing == 0 and last == -1, "the smallest phone: MORE reaches every tile, then it goes back to the top", missing .. " " .. tostring(last))
 end
 
 -- portrait and landscape, by the size

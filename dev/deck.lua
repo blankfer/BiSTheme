@@ -2205,5 +2205,85 @@ do
   D.page = "home"
 end
 
+-- EVERY SETTING IN THE PHONE (22 Dec 2026, Arn: "build the tiles one in the phone")
+do
+  D.setFrom = {}
+  D.Store().sw, D.Store().apps = {}, {}
+  D.trail, D.page = {}, "home"
+  D.Show() D.Size(300, 620)
+  ok(not D.HasSettings(), "nobody handed settings in yet")
+  click(find("gear")) ok(D.page == "switches", "then SETTINGS is the phone's own switches, as before") click(find("back")) ok(D.page == "home")
+  local onA, sound, look, less = true, false, 2, 5
+  D.SettingsFrom("BiSOne", function() return {
+    { key = "own", name = "Addon", about = "The addon.", own = true, rows = function() return {} end },
+    { key = "a", name = "Alpha", about = "The first.", on = function() return onA end, set = function(v) onA = v end, rows = function() return {
+      { text = "Sound", sub = "It rings", sw = sound, right = sound and "ON" or "OFF", flush = true, act = { chip = true, fn = function() sound = not sound end } },
+      { text = "Look", sub = "How it looks", right = "two", flush = true, seg = { values = { "one", "two", "three" }, at = look, pick = function(i) look = i end }, act = { chip = true, fn = function() end } },
+      { text = "Many", right = tostring(less), flush = true, less = { fn = function() less = less - 1 end }, more = { fn = function() less = less + 1 end } } } end },
+  } end)
+  D.SettingsFrom("BiSBad", function() error("no list") end)
+  local before = #said
+  D.page = "home" D.Dirty(true) click(find("gear"))
+  ok(D.page == "settings" and count("settile") == 3 and find("title").a.text == "Settings", "SETTINGS: a tile for the phone and each tool; a list that breaks takes nothing with it", count("settile"))
+  ok(#said == before + 1, "(and is said once)", #said - before)
+  ok(find("kicker").a.text == "1 OF 1 ON", "how many are on", find("kicker").a.text)
+  local own, a = find("settile", 2), find("settile", 3)
+  ok(own.a.text == "Addon" and own.a.tone == "gold" and own.b.text == "" and not (own.dot and own.dot.shown) and not own.hush, "the addon's own page: gold, no lamp, nothing to switch")
+  ok(a.dot.shown and a.b.text == "" and a.tip:find("The first.", 1, true) and a.tip:find("turn it off", 1, true), "on: a dot; what it does under the mouse", a.tip)
+  a.scripts.OnClick(a, "RightButton")
+  a = find("settile", 3)
+  ok(onA == false and a.b.text == "OFF" and not a.dot.shown and a.a.tone == "dim", "a right-click: off, said in a word", a.b.text)
+  a.scripts.OnClick(a, "RightButton") ok(onA == true, "and on")
+  click(find("settile", 3))
+  ok(D.page == "set:BiSOne:a" and find("title").a.text == "Alpha" and count("row") == 4, "a click: its page", D.page)
+  local r1, r2, r3 = find("row", 1), find("row", 2), find("row", 3)
+  ok(r1.a.text == "Switched on" and r1.pill.shown and r1.pill.a.text == "ON" and r1.b.text == "", "the tool's switch first: a pill, its word on it")
+  ok(r2.pill.shown and r2.pill.a.text == "OFF" and r2.c.text == "It rings" and not r2.v, "a setting with its few words and a pill, no chip")
+  ok(count("seg") == 3 and find("seg", 2).lit and not find("seg", 1).lit and r3.a.text == "Look" and r3.b.text == "" and not (r3.v and r3.v.shown), "a choice: all of them in sight, the one that counts lit")
+  ok(find("seg", 1).pts[1][5] > r3.pts[1][5] - r3.h and find("seg", 1).level > r3.level, "inside its row, over it")
+  click(r2) ok(sound == true and find("row", 2).pill.a.text == "ON", "a press flips it")
+  click(find("seg", 3)) ok(look == 3 and find("seg", 3).lit, "a press picks one")
+  click(find("plus", 1)) ok(less == 6 and find("row", 4).b.text == "6", "- and + stay")
+  click(find("row", 1)) ok(onA == false and find("row", 1).a.text == "Switched off", "the first row switches the tool off")
+  onA = true
+  -- a piece used for something else keeps nothing of it
+  D.Open("BiSTools:bosses")
+  local left = 0
+  for _, w in ipairs(D.frame.pieces) do if w.shown and (w.pill and w.pill.shown or w.dot and w.dot.shown) then left = left + 1 end end
+  ok(left == 0, "no pill or dot left behind on another page", left)
+  -- the ways out
+  D.page = "set:BiSOne:a" D.Dirty(true)
+  click(find("back")) ok(D.page == "settings", "back: the tiles")
+  click(find("settile", 1)) ok(D.page == "switches" and find("title").a.text == "The phone", "the first tile: the phone's own switches")
+  click(find("back")) ok(D.page == "settings", "back from those: the tiles too")
+  click(find("back")) ok(D.page == "home", "back again: home")
+  D.page = "set:BiSOne:gone" D.Paint() ok(D.page == "home", "a page nobody hands in any more: home", D.page)
+  -- the search
+  D.OpenSettings()
+  local e = D.frame.find
+  e.text = "RINGS" e.scripts.OnTextChanged(e, true) D.Paint()
+  ok(count("settile") == 0 and count("row") == 1 and find("row").a.text == "Sound" and find("row").c.text == "Alpha", "a word finds a setting by its few words, whatever the letters' size; its tool under it")
+  click(find("row")) ok(sound == false and find("row").pill.a.text == "OFF", "and it works from there")
+  click(find("back")) ok(D.page == "home" and D.setWords == nil, "leaving forgets the words")
+  -- one tool's page straight away; a visit
+  ok(D.OpenSettings("BiSOne:a") and D.page == "set:BiSOne:a" and not D.visit and D.Store().open == true, "straight to one tool")
+  D.Close()
+  ok(D.OpenSettings(nil, true) and D.visit and D.Store().open == false, "the phone switched off: only its settings, the save does not say open")
+  click(find("home")) ok(not D.frame.shown and not D.visit and D.page == "home", "the home bar closes a visit")
+  D.OpenSettings(nil, true) click(find("gear")) ok(not D.frame.shown and not D.visit, "so does DONE")
+  D.OpenSettings(nil, true) D.Fold() ok(not D.frame.shown and not D.foot.shown, "Escape too, no header left behind")
+  GAME.fight = true D.Fight(true) ok(D.OpenSettings() == false and not D.frame.shown, "never in a fight") GAME.fight = false D.Fight(false)
+  -- a row that shows something while the mouse is on it
+  local seen = {}
+  D.SettingsFrom("BiSOne", function() return { { key = "a", name = "Alpha", rows = function() return { { text = "Many", right = "1", over = function(v) seen[#seen + 1] = v end,
+    less = { fn = function() end }, more = { fn = function() end } } } end } } end)
+  D.OpenSettings("BiSOne:a")
+  local w = find("row", 1) w.scripts.OnEnter(w) w.scripts.OnLeave(w)
+  w = find("plus") w.scripts.OnEnter(w) w.scripts.OnLeave(w)
+  ok(#seen == 4 and seen[1] == true and seen[2] == false and seen[3] == true and seen[4] == false, "told when the mouse comes and goes, on its keys too", #seen)
+  D.setFrom, D.setList = {}, nil
+  D.page = "home"
+end
+
 print(string.format("== deck skin %s (%d checks)", fails == 0 and "ok" or ("FAILED " .. fails), n))
 os.exit(fails == 0 and 0 or 1)

@@ -73,6 +73,14 @@ Read ../_bisdev/CLAUDE.md first.
   pad's X too) = `D.TogglePin(id)`, kept in `st.top` (`D.TopList`, `D.Pinned`); a pinned name is gold, the tooltip says how. A
   CATALOGUE icon (DeckApps MINOR 4 marks them `catalog = true`) steps aside when the addon handed in its own app of the same name
   (Arn's phone showed Gamba, Memories and Nebbinator twice).
+- Deck.lua MINOR 15 (22 Dec 2026, Arn: "build the tiles one in the phone"): EVERY SETTING IN THE PHONE. An addon hands its list in:
+  `D.SettingsFrom(owner, fn)`, fn() -> `{ { key, name, about, own, on, set, rows, hero }, ... }`. The foot's SETTINGS opens page
+  "settings" (word tiles, `tiles` of a page; green dot = on, the word OFF; click = "set:<owner>:<key>", right-click = on / off; the
+  search line looks through every tool's rows, `D.FindSettings`); the first tile is the phone's own "switches". Nobody handed a list
+  in = SETTINGS is the switches, as before. These pages are pseudo-defs (`D.SetPage`), never in `D.defs`. `D.OpenSettings(key,
+  visit)`: visit = the phone itself is off, so DONE / home / Escape close it all and the save never says open. New on any row:
+  `sw` = true / false (a pill, `D.Pill`), `seg = { values, at, pick }` (every choice in sight, DeckLayout 6 `L.SEG`), `flush`
+  (words from the left edge), `over(bool)` (told when the mouse is on it or its keys).
 - `DeckAct.lua` (DECKACT_MINOR 1, 21 Dec 2026; Arn on Consumes: the GCD, the oil's cast bar, eating's 10 s): WHAT A PRESS IS
   DOING, on every secure item / spell piece of the deck with no app code - the item's (spell's) cooldown as the client's own
   Cooldown sweep over the chip (`D.ActCool`, set only on a change), a cast that starts right after a press as a fill + seconds,
