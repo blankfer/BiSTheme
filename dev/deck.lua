@@ -49,7 +49,7 @@ local function node(kind, parent, template)
   function M:GetText() return self.text end
   function M:SetFont(_, s) if type(s) ~= "number" then error("SetFont wants a size", 2) end self.size = s end
   function M:SetTextColor(r) if type(r) ~= "number" then error("SetTextColor wants numbers", 2) end self.col = r end
-  function M:CreateTexture() return node("Texture", self) end
+  function M:CreateTexture(_, layer, _, sub) local x = node("Texture", self) x.layer, x.sub = layer, sub or 0 return x end
   function M:CreateFontString() return node("FontString", self) end
   function M:CreateLine() return node("Line", self) end
   function M:SetTexture(t) if type(t) == "string" and t:find("Interface", 1, true) and not t:find("^Interface[\\/]") then error("no such texture: " .. t, 2) end self.tex = t end
@@ -560,6 +560,14 @@ do
     "the box holds its rows, a little room round them", A.h)
   ok(A.ink == "line" and A.edge.rounded and A.fill.rounded, "a plain card: a line edge, rounded")
   ok(A.level < find("row", 1).level, "the box sits behind its rows")
+  -- (Arn's screenshot, 22 Dec: the whole card gold, its gold words gone - two frames of one level have no sure order)
+  ok(A.edge.owner == A and A.fill.owner == A and A.fill.mid.sub > A.edge.mid.sub and A.fill.mid.layer == A.edge.mid.layer, "the fill over the edge, on one frame, in a sure order", A.fill.mid.sub)
+  local function at(x, i) return x.pts[#x.pts - 2 + i] end
+  local e, l = A.edge, A.fill
+  ok(at(e.mid, 1)[4] == 0 and at(l.mid, 1)[4] == 1 and at(l.mid, 2)[4] == -1 and at(l.top, 1)[5] == -1 and at(l.bot, 2)[5] == 1, "and one step smaller on every side: the edge shows", at(l.mid, 1)[4])
+  local good = true
+  for i, d in ipairs({ { 1, -1 }, { -1, -1 }, { 1, 1 }, { -1, 1 } }) do local q = l.c[i].pts[#l.c[i].pts] if q[4] ~= d[1] or q[5] ~= d[2] then good = false end end
+  ok(good and at(l.top, 1)[4] == l.R + 1 and at(l.bot, 1)[5] == l.R + 1, "its corners too")
   gold = true D.Paint()
   ok(shown[2].ink == "gold", "something waiting on a card: its edge gold")
   ok(not D.CardStarts({ { text = "x" } }, 1) and not D.CardStarts({ { text = "x" }, { text = "y" } }, 2) and D.CardStarts({ { card = 1 }, { card = 2 } }, 2),
@@ -1882,7 +1890,7 @@ do  -- FOLDED TO ITS HEADER (Deck MINOR 8, 21 Dec 2026, the BiS Tools redo step 
   D.Show() D.Size(keepPW, keepPH) D.Fold()
   ok(ft.w == keepPW, "and narrower again: as narrow", ft.w)
   ok(ft.open.a.said == "OPEN" and ft.x.a.said == "x", "OPEN and its own x")
-  ok(tostring(ft.code.said):find("deck 13", 1, true), "the faint code line under it", ft.code.said)
+  ok(tostring(ft.code.said):find("deck " .. T.DECK_MINOR, 1, true), "the faint code line under it", ft.code.said)
 -- THE RECIPES APP'S THREE (22 Dec 2026): a number box you can press, a thin bar in a row, a line of squares
 do
   local hit, got, lit = 0, nil, nil
