@@ -1774,6 +1774,41 @@ do  -- A PAINTED PICTURE ON TOP (21 Dec 2026, the BiS Tools redo: look A = a pai
   ok(not any, "another page: no picture left over on a pooled piece")
   h.file = nil D.Open("BiSPaint:a") D.Paint()
   ok(not find("hero").paint.shown and find("hero").a.text == "Scholomance", "no file yet: the words alone, no blank texture")
+  -- IT ROLLS UP (Arn, 22 Dec: "after being in the screen for 5 sec auto hide the picture cool animation"; a click on its words rolls it)
+  h.file = "Interface\\AddOns\\BiSTheme\\Media\\Test"
+  local keepT, now = _G.GetTime, 100
+  _G.GetTime = function() return now end
+  D.Open("BiSPaint:b") D.Paint() D.Open("BiSPaint:a") D.Paint()
+  local full = find("hero").h
+  local function topOf(w) local pt = w.pts[#w.pts] return -pt[5] end      -- (a piece sits TOPLEFT of the deck at x, -y)
+  local rowY = topOf(find("row"))
+  tick(1) now = now + 4 tick(1)
+  ok(find("hero").h == full and D.roll and not D.roll.t0, "4 s on the page: the whole picture still", find("hero").h)
+  now = now + 1.1 tick(1)
+  ok(D.roll.t0 and D.roll.to == 1, "5 s: it starts to roll up by itself")
+  now = now + D.ROLL_SECS / 3 tick(0.02)
+  local mid = find("hero").h
+  ok(mid < full and mid > 40 and find("hero").paint.alpha < 1 and find("hero").paint.alpha > 1 - D.ROLL_DIM, "a third of the way: rolling, dimming (not a jump)", mid)
+  now = now + D.ROLL_SECS tick(0.02)
+  local hw2 = find("hero")
+  ok(hw2.h == 40 and not D.roll.t0 and math.abs(hw2.paint.alpha - (1 - D.ROLL_DIM)) < 1e-9, "rolled: only its band with the words", hw2.h)
+  ok(hw2.a.text == "Scholomance" and topOf(find("row")) == rowY - (full - 40), "its words stay; the page slides up into the room", topOf(find("row")))
+  local paints = D.paints
+  tick(1) tick(1)
+  ok(D.paints - paints <= 2, "rolled and still: no paint a frame")
+  ok(hw2.tip == "Click: show the picture", "its tip says a click shows it", hw2.tip)
+  hw2.act() now = now + D.ROLL_SECS + 0.1 tick(0.02)
+  ok(find("hero").h == full and D.roll.keep, "clicked: the whole picture again")
+  now = now + 60 tick(1) tick(1)
+  ok(find("hero").h == full, "rolled down by you: it stays this visit")
+  find("hero").act() now = now + D.ROLL_SECS + 0.1 tick(0.02)
+  ok(find("hero").h == 40, "a click on the words rolls it up at once")
+  D.Open("BiSPaint:b") D.Paint() D.Open("BiSPaint:a") D.Paint()
+  ok(find("hero").h == full and D.roll.k == 0, "another visit: the whole picture first")
+  D.fight = true now = now + 30 tick(1)
+  ok(find("hero").h == full and not D.roll.to, "in a fight it never moves (secure keys would)")
+  D.fight = nil
+  _G.GetTime = keepT
   D.Hide()
 end
 
