@@ -1910,6 +1910,7 @@ do
   D.Paint()
   local r = find("row")
   ok(r.bits[1].shown and r.bits[2].shown and math.abs(r.bits[2].w - r.bits[1].w / 2) < 0.01 and -r.bits[1].pts[1][5] + 3 <= r.h, "half way: half the bar, inside its row", r.bits[2].w)
+  ok(r.bits[2].over == 1 and r.bits[1].over == 0, "the fill over its ground, in a sure order", r.bits[2].over)
   r = find("row", 2) ok(r.bits[1].shown and not (r.bits[2] and r.bits[2].shown), "nothing yet: an empty bar")
   local s, size, gap, pad = find("row", 3), T.DeckSquare(find("row", 3).w)
   local n, last = 0, 0
@@ -1928,7 +1929,7 @@ do
   _G.GetCursorPosition = keepCur s.GetLeft, s.GetWidth, s.GetEffectiveScale = keepL, keepW, nil
   lit = 5 D.Paint()
   s = find("row", 3)
-  ok(s.bits[5].w == size + 2 and s.bits[55].shown and not (s.bits[54] and s.bits[54].shown), "the picked one has an edge")
+  ok(s.bits[5].w == size + 2 and s.bits[55].shown and s.bits[55].over == 1 and s.bits[5].over == 0 and not (s.bits[54] and s.bits[54].shown), "the picked one has an edge")
   D.defs["BiSSquares:p"].page.rows = function() return { { text = "a" }, { text = "b" }, { text = "c" } } end
   D.Paint()
   local left = 0
