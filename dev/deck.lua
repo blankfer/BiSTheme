@@ -29,6 +29,7 @@ local function node(kind, parent, template)
   function M:SetHeight(h) self.h = h end
   function M:GetWidth() return self.w end
   function M:SetAlpha(a) self.alpha = a end
+  function M:GetAlpha() return self.alpha end
   function M:SetScale(s) self.scale = s end
   function M:GetScale() return self.scale end
   function M:SetFrameStrata(s) self.strata = s end
@@ -65,6 +66,11 @@ local function node(kind, parent, template)
 end
 _G.CreateFrame = function(kind, _, parent, template) return node(kind, parent, template) end
 _G.UIParent = node("Frame")
+_G.hooksecurefunc = function(o, k, fn)     -- the client's: after the frame's own method, with the same arguments; never instead of it
+  if type(o) ~= "table" or type(o[k]) ~= "function" or type(fn) ~= "function" then error("hooksecurefunc: no such method " .. tostring(k), 2) end
+  local was = o[k]
+  rawset(o, k, function(...) local r = { was(...) } fn(...) return unpack(r) end)
+end
 local GAME = { inside = false, kind = "none", resting = false, raid = false, ghost = false, now = 1000000, fight = false, login = false }
 _G.InCombatLockdown = function() return GAME.fight end
 _G.IsInInstance = function() return GAME.inside, GAME.kind end
@@ -1430,6 +1436,20 @@ do
     ok(asks == 1, "one that came is not asked again", asks)
     mo.SetCreature, mo.GetModelFileID, _G.GetTime = nil, nil, keepT
   end
+  do  -- A MODEL IGNORES ITS FRAME'S ALPHA (21 Dec, Arn's dungeon shots: the boss stood bright through fights and in BiS Memories' clean shots)
+    local mo = D.frame.model
+    ok(mo.shown and not D.ModelAway(), "the model stands")
+    fire("PLAYER_REGEN_DISABLED")
+    ok(D.frame.alpha == D.FIGHT_ALPHA and not mo.shown, "a fight: the deck faint, the model GONE (it would stay bright)")
+    D.Paint() ok(not mo.shown, "and a paint in the fight does not bring it back")
+    fire("PLAYER_REGEN_ENABLED") ok(mo.shown and D.frame.modelKey, "after it: back, dressed again")
+    UIParent:SetAlpha(0)
+    ok(not mo.shown, "the interface faded (BiS Memories' clean shot): gone the same moment, no paint needed")
+    D.Paint() ok(not mo.shown, "and kept away while faded")
+    UIParent:SetAlpha(0.4) ok(not mo.shown, "still under half: away")
+    UIParent:SetAlpha(1) ok(mo.shown and D.frame.modelKey, "the interface back: the model back")
+    local p0 = D.paints UIParent:SetAlpha(0.9) ok(D.paints == p0, "an alpha that changes nothing paints nothing")
+  end
   click(find("back"))
   ok(not D.frame.model.shown, "home: no model left standing")
   -- dragged out by its icon
@@ -1485,7 +1505,11 @@ do
   local any
   for _, w in ipairs(s.frame.pieces) do if w.shown and w.mouse then any = w.kind end end
   ok(not any and not e.shown, "nothing on it takes a click", any)
+  ok(not (s.frame.model and s.frame.model.shown), "and its model gone")
   fire("PLAYER_REGEN_ENABLED") ok(s.frame.alpha == 1 and s.frame.mouse, "after it: back")
+  D.WinPaint("BiSWin:a", true) ok(s.frame.model and s.frame.model.shown, "its model back")
+  UIParent:SetAlpha(0) ok(not s.frame.model.shown, "the interface faded: the window's model gone at once too")
+  UIParent:SetAlpha(1) D.winRoot.scripts.OnUpdate(D.winRoot, 0.2) ok(s.frame.model.shown, "back: painted on the next beat, the model with it")
   D.Store().sw.pinfight = false fire("PLAYER_REGEN_DISABLED") ok(not s.frame.shown, "or gone, with the switch") fire("PLAYER_REGEN_ENABLED") ok(s.frame.shown, "and back")
   D.Store().sw.pinfight = nil
   -- the phone shut: it stays
