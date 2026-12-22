@@ -55,6 +55,9 @@ Read ../_bisdev/CLAUDE.md first.
   accent edge, the top live card's app (`D.HeadCard`: not a slot, not a guess) - picture, name, words, up to 3 of its page's
   `boxes` - OPEN + x, the faint code line (clock, place, kit). Dragged = `st.headPos`; first time at the phone's top right
   (`D.HeadPlace`). Drops in (Mo.Out) by its one OnUpdate, words once a second (`D.HeadPaint`), Cost.Count in dev/deck.lua.
+  ONE SHAPE (same day, Arn: "i dont like the wide view i think we can just remove it, we can resize the other tall view"):
+  the phone is always tall - no tall/wide key, `D.Place()` / `D.Flip()` = the tall phone (a wide save comes back tall),
+  `D.Size` stops at a square. DeckLayout's landscape code stays for the pulled-out windows (DeckWindows).
 - `DeckAct.lua` (DECKACT_MINOR 1, 21 Dec 2026; Arn on Consumes: the GCD, the oil's cast bar, eating's 10 s): WHAT A PRESS IS
   DOING, on every secure item / spell piece of the deck with no app code - the item's (spell's) cooldown as the client's own
   Cooldown sweep over the chip (`D.ActCool`, set only on a change), a cast that starts right after a press as a fill + seconds,

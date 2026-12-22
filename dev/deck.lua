@@ -190,12 +190,21 @@ ok(count("card") == 0, "no cards now")
 D.Preset(1)
 ok(count("card") >= 2, "ALL: back")
 -- sizes and shapes
+-- ONE SHAPE (21 Dec 2026, Arn: "i dont like the wide view i think we can just remove it, we can resize the other tall view")
+ok(find("shape") == nil and find("close") and find("grip"), "no tall / wide key on the phone")
 D.Flip()
-ok(T.DeckShape(D.W, D.H) == "landscape" and count("railapp") + count("app") >= 2 and count("card") >= 2, "flipped: wide, its icons and its cards")
+ok(D.shape == "portrait" and D.W == 300 and D.H == 520 and D.Store().shape == "portrait", "Flip (kept for its callers): still the tall phone, its own size")
+do
+  local keepSt = D.Store().shape
+  D.Store().shape = "landscape" D.Store().landscape = { w = 600, h = 420 }
+  D.Place("landscape")
+  ok(D.shape == "portrait" and D.W == 300 and D.Store().shape == "portrait", "a save that was wide: back tall")
+  D.Store().landscape = nil
+end
 D.Open("BiSTools:bosses")
-ok(count("row") > 4, "the list at the left")
+ok(count("row") > 4, "its list")
 D.Flip()
-ok(D.W == 300 and D.H == 520 and D.page == "BiSTools:bosses", "and back: its own size, the same page")
+ok(D.W == 300 and D.H == 520 and D.page == "BiSTools:bosses", "Flip: the same page")
 local rowsNow = count("row")
 cx, cy = 100, 100
 local corner = D.frame.corner
@@ -204,8 +213,8 @@ cx, cy = 100, -100
 tick(0.1)
 ok(D.H > 520 and count("row") > rowsNow, "the corner pulled down: taller, more rows", D.H)
 cx = 5000 tick(0.1)
-ok(T.DeckShape(D.W, D.H) == "landscape" and D.shape == "landscape" and D.Store().shape == "landscape", "pulled wider than tall: it IS the wide deck", D.W .. "x" .. D.H)
-ok(D.Store().portrait.w == 300 and D.Store().portrait.h == 520, "and the tall one keeps the size it had", D.Store().portrait.w)
+ok(D.shape == "portrait" and D.W <= D.H and D.W > 300 and D.Store().shape ~= "landscape", "pulled wider than tall: it stops at a square, never the wide deck", D.W .. "x" .. D.H)
+ok(D.Store().portrait.w == D.W and D.Store().portrait.h == D.H, "its size kept", D.Store().portrait.w)
 cx = 130 tick(0.1)
 ok(D.shape == "portrait" and D.W < D.H, "back again: tall", D.W .. "x" .. D.H)
 D.Size(400, 250) ok(D.shape == "portrait" and D.H >= D.W, "too small to be wide: it stays tall", D.W .. "x" .. D.H)
@@ -241,10 +250,9 @@ do  -- Arn's first look, 22 Nov: "when i drag to resize i cant let go"
   UIParent.GetHeight = function() return 720 end
   local keepW, keepH = D.W, D.H
   D.Size(900, 5000) ok(D.H <= 720 / (D.frame.scale or 1) and D.H >= D.W, "tall: never over the screen", D.W .. "x" .. D.H)
-  D.Flip("landscape") D.Size(9000, 386) ok(D.W <= 1720 / D.frame.scale and D.W > 1000, "wide: never over the screen", D.W)
-  D.Store().landscape.w = 2466 D.Place("landscape") ok(D.W <= 1720 / D.frame.scale, "a save that is: cut down", D.W)
-  corner.scripts.OnDoubleClick(corner) ok(D.W == 600 and D.H == 420, "a double-click: its normal size")
-  D.Flip("portrait") corner.scripts.OnDoubleClick(corner) ok(D.W == 260 and D.H == 462, "the same standing up")
+  D.Size(9000, 386) ok(D.W <= D.H and D.H <= 720 / D.frame.scale, "asked to be wide: square at most", D.W .. "x" .. D.H)
+  D.Store().portrait.h = 2466 D.Place() ok(D.H <= 720 / D.frame.scale, "a save over the screen: cut down", D.H)
+  corner.scripts.OnDoubleClick(corner) ok(D.W == 260 and D.H == 462, "a double-click: its normal size")
   UIParent.GetWidth, UIParent.GetHeight = nil, nil
   D.Size(keepW, keepH)
   -- it grows from its top left
@@ -1418,12 +1426,10 @@ do
   ok(icon2("Wind").dragApp == "BiSWin:a" and not icon2("Opens").dragApp, "an app with a page can be dragged out; one that opens its own window can not")
   click(icon2("Wind"))
   ok(D.page == "BiSWin:a" and find("out") and find("model") == nil and D.frame.model and D.frame.model.shown, "an icon opens it IN the phone, with the creature's model")
-  do  -- THE WIDE PHONE (Arn's shot, 22 Nov: the boss cut off at its right): a tall picture puts the model under the words, full width
-    D.Flip("landscape") D.Size(472, 462) D.Paint()
-    local hw, mo = find("hero"), D.frame.model
-    ok(hw and mo.shown and hw.h > hw.w * 0.8 and mo.w >= hw.w - 4 and mo.h <= hw.h - 40, "wide: the model as wide as the picture, under its words", hw and (hw.w .. "x" .. hw.h .. " model " .. mo.w .. "x" .. mo.h))
+  do  -- (the wide phone's check went with it, 21 Dec)
+    local mo = D.frame.model
     D.Flip("portrait") D.Size(300, 620) D.Paint()
-    hw = find("hero")
+    local hw = find("hero")
     ok(mo.w < hw.w and mo.h >= hw.h - 4, "a low picture: the model at its right, the whole height, as before")
   end
   do  -- a creature never met: asked again, not for ever
@@ -1800,10 +1806,11 @@ do  -- FOLDED TO ITS HEADER (Deck MINOR 8, 21 Dec 2026, the BiS Tools redo step 
   local ra, rb = ft.a.pts[#ft.a.pts], ft.b.pts[#ft.b.pts]
   ok(ra[1] == "RIGHT" and rb[1] == "RIGHT" and ra[4] == rb[4] and 260 + ra[4] - D.HEAD.left >= D.HEAD.words, "its name and words stop before the box", ra[4])
   D.W = keepW D.Foot()
-  D.Show() D.Flip("landscape") D.Fold()
-  ok(ft.w == D.W and D.W > 400 and ft.boxes[3].shown, "a wide phone folds to a header as wide (Arn: \"if the phone is landscape so should the header\")", ft.w)
-  D.Show() D.Flip("portrait") D.Fold()
-  ok(ft.w == D.W and D.W < 400, "and tall again: as narrow", ft.w)
+  local keepPW, keepPH = D.W, D.H
+  D.Show() D.Size(440, 700) D.Fold()
+  ok(ft.w == 440 and ft.boxes[3].shown, "a phone pulled wider folds to a header as wide, room for three boxes", ft.w)
+  D.Show() D.Size(keepPW, keepPH) D.Fold()
+  ok(ft.w == keepPW, "and narrower again: as narrow", ft.w)
   ok(ft.open.a.said == "OPEN" and ft.x.a.said == "x", "OPEN and its own x")
   ok(tostring(ft.code.said):find("deck 8", 1, true), "the faint code line under it", ft.code.said)
   local p1 = ft.pts[1]
