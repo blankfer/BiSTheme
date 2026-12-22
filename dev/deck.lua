@@ -1790,6 +1790,13 @@ do  -- FOLDED TO ITS HEADER (Deck MINOR 8, 21 Dec 2026, the BiS Tools redo step 
   ok(ft.boxes[1].shown and ft.boxes[1].l.said == "ON YOU" and ft.boxes[1].n.said == "3" and ft.boxes[3].shown and not ft.boxes[4], "up to three of its page's number boxes", #ft.boxes)
   D.W = 260 D.Foot()
   ok(ft.w == 260 and ft.boxes[1].shown and not ft.boxes[2].shown, "a 260 phone: one box, the words keep their room")
+  ft.a.GetUnboundedStringWidth = function(self) return #self.text * self.size * 0.7 end
+  D.HeadPaint()
+  ok(ft.a.said == "CONSUMES" and ft.a.size == 12, "a name too long at 13 px: a size smaller, not cut", ft.a.size)
+  D.W = 420 D.Foot()
+  ok(ft.a.size == 13, "with room: its own size", ft.a.size)
+  D.W = 260 D.Foot()
+  ft.a.GetUnboundedStringWidth = nil
   local ra, rb = ft.a.pts[#ft.a.pts], ft.b.pts[#ft.b.pts]
   ok(ra[1] == "RIGHT" and rb[1] == "RIGHT" and ra[4] == rb[4] and 260 + ra[4] - D.HEAD.left >= D.HEAD.words, "its name and words stop before the box", ra[4])
   D.W = keepW D.Foot()
