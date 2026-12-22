@@ -40,6 +40,16 @@ Read ../_bisdev/CLAUDE.md first.
   `:Snap` go straight there, `:At(now)`), `Mo.Pulse()` (`:Go(now)`, `:At(now)` = a scale, 1 when still), `Mo.Stack(o)`
   (short lines piling up, newest on top, older ones slide down and dim, each fades after `hold`; the same line again
   only restarts its clock; `rows[1].fs` = the newest). Every write only on a change. In `sync.ps1`'s list.
+- `Scene.lua` (SCENE_MINOR 1, 21 Dec 2026; the BiS Tools redo): ONE ModelScene per screen, `T.Scene`. The camera math is
+  BiS Shell's (`Survivor3D.lua` `G.Scene3D.K`: `Sc.Lens` MEASURES the lens and corrects the ask - Forever gave half of a
+  SetCameraFieldOfView; `Sc.Aim` asks the pitch's way once; `Sc.Project` / `Sc.Unproject`), copied here as canon - Shell
+  moves onto it after its open engine PRs land. Actors: `Sc.New(parent, o)`, per paint `Sc.Begin` / `Sc.Take(sc, key)` /
+  `Sc.End` (not taken = PARKED alpha 0 and pooled, never Hide + re-dress), `Sc.Dress` only on a change, `Sc.Fit` measured
+  once per display at scale 1 (nil = not drawn yet, the host asks again), `Sc.Place` / `Sc.Anim` written on a change.
+  GUARD: hidden in a fight (one event frame, the two REGEN events) or while UIParent's alpha < 0.5 (post-hook), `sc.off` =
+  the host's own "not now". No ticker. After Motion.lua in the TOC.
+- Deck.lua MINOR 7 (21 Dec): `hero.art = "paint"` - a painted picture on an app page's top, `D.Cover` (COVER: cut to the
+  slot, never stretched; `cut` = where it sits in its file, `focus`), words on a dark band at its foot, a creature on it.
 - `DeckAct.lua` (DECKACT_MINOR 1, 21 Dec 2026; Arn on Consumes: the GCD, the oil's cast bar, eating's 10 s): WHAT A PRESS IS
   DOING, on every secure item / spell piece of the deck with no app code - the item's (spell's) cooldown as the client's own
   Cooldown sweep over the chip (`D.ActCool`, set only on a change), a cast that starts right after a press as a fill + seconds,

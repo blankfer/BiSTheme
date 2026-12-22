@@ -1732,6 +1732,44 @@ do
   D.frame.GetLeft, D.frame.GetTop = nil, nil
   D.page = "home" D.Show()
 end
+do  -- A PAINTED PICTURE ON TOP (21 Dec 2026, the BiS Tools redo: look A = a painted picture across the phone's top)
+  print("== a painted picture on top (hero art = paint)")
+  local c = D.Cover(200, 100, 2)
+  ok(c[1] == 0 and c[2] == 1 and c[3] == 0 and c[4] == 1, "the picture's own shape: all of it")
+  c = D.Cover(100, 100, 2)
+  ok(math.abs(c[1] - 0.25) < 1e-9 and math.abs(c[2] - 0.75) < 1e-9 and c[3] == 0 and c[4] == 1, "wider than the slot: its sides go, the middle stays", table.concat(c, " "))
+  c = D.Cover(300, 100, 1)
+  ok(c[1] == 0 and c[2] == 1 and math.abs(c[4] - c[3] - 1 / 3) < 1e-9 and math.abs(c[3] - 1 / 3) < 1e-9, "taller: its top and foot go", table.concat(c, " "))
+  c = D.Cover(100, 100, 2, { 0, 0.5, 0, 1 }, 0)
+  ok(c[1] == 0 and math.abs(c[2] - 0.25) < 1e-9, "cut out of its file, kept at the left (focus 0)", table.concat(c, " "))
+  c = D.Cover(100, 100, 2, nil, 1)
+  ok(math.abs(c[1] - 0.5) < 1e-9 and c[2] == 1, "focus 1: the right side stays", table.concat(c, " "))
+  local h = { art = "paint", file = "Interface\\AddOns\\BiSTheme\\Media\\Test", aspect = 1.73, big = "Scholomance", small = "DUNGEON", right = "5 of 8" }
+  D.Register{ owner = "BiSPaint", key = "a", name = "Paint", order = 0.1, page = { hero = function() return h end, rows = function() return { { text = "a row" } } end } }
+  D.Register{ owner = "BiSPaint", key = "b", name = "Plain", order = 0.2, page = { rows = function() return { { text = "a row" } } end } }
+  D.Show() D.Flip("portrait") D.Size(300, 620) D.Open("BiSPaint:a") D.Paint()
+  local hw = find("hero")
+  local pic = hw and hw.paint
+  ok(pic and pic.shown and pic.tex == h.file, "the picture drawn on top", hw and tostring(pic and pic.tex))
+  local slot = hw.w / hw.h
+  local seen = (pic.crop[2] - pic.crop[1]) * 1.73 / (pic.crop[4] - pic.crop[3])
+  ok(math.abs(seen - slot) < 0.01, "COVER: the part shown has the slot's own shape (never stretched)", seen .. " vs " .. slot)
+  ok(hw.shade.shown and hw.a.text == "Scholomance" and hw.c.text == "DUNGEON" and hw.b.text == "5 of 8", "its words on a dark band at its foot")
+  local ap = hw.a.pts[1]
+  ok(ap and ap[1] == "BOTTOMLEFT", "the name at the foot, not the top", ap and ap[1])
+  local crop = pic.crop
+  D.Paint() ok(pic.crop == crop, "painted again: the cut is not worked out again")
+  h.focus = { x = 0 } D.Paint()
+  ok(pic.crop ~= crop and pic.crop[1] == 0, "a new focus: a new cut")
+  D.Open("BiSPaint:b") D.Paint()
+  local any = false
+  for _, w in ipairs(D.frame.pieces) do if w.paint and w.paint.shown then any = true end end
+  ok(not any, "another page: no picture left over on a pooled piece")
+  h.file = nil D.Open("BiSPaint:a") D.Paint()
+  ok(not find("hero").paint.shown and find("hero").a.text == "Scholomance", "no file yet: the words alone, no blank texture")
+  D.Hide()
+end
+
 local old = D.frame
 assert(loadfile("Deck.lua"))()
 ok(T.Deck.frame == old, "the same copy again: refused")
