@@ -19,6 +19,8 @@ local function node(kind, parent, template)
   function M:SetScript(k, fn) self.scripts[k] = fn end
   function M:GetScript(k) return self.scripts[k] end
   function M:RegisterEvent(e) self.events[e] = true end
+  function M:RegisterUnitEvent(e, u) if type(u) ~= "string" then error("RegisterUnitEvent wants a unit", 2) end self.events[e] = u end
+  function M:SetCooldown(s, d) if type(s) ~= "number" or type(d) ~= "number" then error("SetCooldown wants numbers", 2) end self.cdSet = (self.cdSet or 0) + 1 self.cdAt, self.cdDur = s, d end
   function M:UnregisterEvent(e) self.events[e] = nil end
   function M:SetPoint(...) self.pts[#self.pts + 1] = { ... } end
   function M:ClearAllPoints() self.pts = {} end
@@ -1590,6 +1592,7 @@ do
   bagOk = false big.scripts.PreClick(big) ok(big.attr["*type1"] == nil, "the item moved: the click does nothing")
   ok(big.attr.type1 == nil and big.attr["shift-type1"] == nil, "(one name for every modifier: \"*type1\" - a Shift-click finds it too)")
   D.Paint() ok(big.attr["*type1"] == "spell", "and the next paint aims again") bagOk = true
+  do local b = big bagOk = false big.scripts.PreClick(big) bagOk = true ok(b.latch ~= nil, "(refused: latched)") D.OverlayClear(D.mainSurf) ok(b.latch == nil, "a button put away forgets a refused click's latch (it is used again for another row)") lay(D.frame) D.Paint() big = nil for _, x in ipairs(D.overOf[D.mainSurf] or {}) do if x.piece.kind == "big" then big = x end end end
   -- under the mouse: put away, and back
   D.frame.scripts.OnDragStart(D.frame) ok(D.overN == 0, "the deck is dragged: put away")
   D.frame.scripts.OnDragStop(D.frame) lay(D.frame) D.Paint() ok(D.overN == 3, "let go: back", D.overN)
@@ -1621,6 +1624,104 @@ do
   D.Store().sw.casts = false D.Paint() ok(D.overN == 0 and find("big").tip:find("Switched off"), "the switch: none, and it says why") D.Store().sw.casts = nil
   D.OverlayClear(D.mainSurf)
   D.defs["BiSCast:a"] = nil
+  for _, w in ipairs(D.frame.pieces) do w.GetLeft, w.GetTop = nil, nil end
+  D.frame.GetLeft, D.frame.GetTop = nil, nil
+  D.page = "home" D.Show()
+end
+-- WHAT A PRESS IS DOING (21 Dec, Arn on Consumes: "I should see the gcd before I can click the next one, a cast bar as I'm applying
+-- the oil, and another indicator that I'm eating food and the 10 seconds I need to wait for the buff to apply")
+do
+  assert(loadfile("DeckAct.lua"))()
+  local clock, cds, cast, auras = 500, {}, nil, {}
+  local keepT, keepC, keepU, keepA = _G.GetTime, rawget(_G, "C_Container"), rawget(_G, "UnitCastingInfo"), rawget(_G, "C_UnitAuras")
+  _G.GetTime = function() return clock end
+  _G.C_Container = { GetItemCooldown = function(id) local c = cds[id] if c then return c[1], c[2], 1 end return 0, 0, 1 end }
+  _G.UnitCastingInfo = function(u) if u == "player" and cast then return "Brilliant Wizard Oil", "", 1, cast[1], cast[2], false, 7, false, 25123 end end
+  _G.C_UnitAuras = { GetPlayerAuraBySpellID = function(id) return auras[id] end }
+  D.Register{ owner = "BiSAct", key = "a", name = "Act", order = 0.1, page = { rows = function() return {
+    { text = "Flask", act = { word = "USE", item = "item:13512" } },
+    { text = "Fish", act = { word = "USE", item = "item:13931", eat = 10 } },
+    { text = "Oil", act = { word = "USE", macro = "/use item:20749\n/use 16" } },
+    { text = "Plain", act = { word = "go", fn = function() end } } } end } }
+  local function rect(fr, l, t2) fr.GetLeft, fr.GetTop = function() return l end, function() return t2 end fr.GetHeight = function(self) return self.h end fr.IsMouseOver = function() return false end end
+  local function lay(fr) rect(fr, 100, 900) for _, w in ipairs(fr.pieces) do local p = w.pts[1] if p then rect(w, 100 + (p[4] or 0), 900 + (p[5] or 0)) end end end
+  D.Store().sw = {}
+  D.Show() D.Flip("portrait") D.Size(300, 620) D.Open("BiSAct:a")
+  lay(D.frame) D.Paint() lay(D.frame) D.Paint()
+  local function row(name) for k = 1, count("row") do local w = find("row", k) if w.a.text == name then return w end end end
+  local function btn(name) for _, b in ipairs(D.overOf[D.mainSurf] or {}) do if b.piece == row(name) then return b end end end
+  local function press(name) local b = btn(name) b.scripts.PreClick(b, "LeftButton") b.scripts.PostClick(b, "LeftButton", false) end
+  local ev = D.actEv
+  local function hear(e, ...) ev.scripts.OnEvent(ev, e, ...) end
+  local function run(s) local f = D.actTick local n = 0 while s > 0 and f and f.on do clock = clock + 0.05 s = s - 0.05 f.scripts.OnUpdate(f, 0.05) n = n + 1 end return n end
+  local flask, fish, oil = row("Flask"), row("Fish"), row("Oil")
+  ok(flask and fish and oil and btn("Flask") and btn("Oil") and D.ActKey(btn("Oil").sec) == "i20749", "three secure rows, the oil known by its macro's item")
+  ok(next(ev.events) == nil and not (D.actTick and D.actTick.on), "nothing pressed: nothing heard, nothing running")
+  ok(not row("Plain").actKey, "a plain row wears nothing")
+  -- THE GCD: the item's own cooldown as the client's sweep over the chip, set once
+  cds[13512] = { 499.5, 1.5 }
+  D.Paint()
+  local cd = flask.actCd
+  ok(cd and cd.shown and cd.cdAt == 499.5 and cd.cdDur == 1.5, "the global cooldown: swept over the chip", cd and tostring(cd.cdAt))
+  D.Paint() D.Paint() ok(cd.cdSet == 1, "painted again: not set again", cd.cdSet)
+  cds[13512] = nil D.Paint() ok(not cd.shown, "over: gone")
+  -- an instant use: DONE, then the row's own word
+  press("Flask")
+  ok(ev.events.UNIT_SPELLCAST_SUCCEEDED == "player" and ev.events.UNIT_SPELLCAST_START == "player", "pressed: its own casts heard, the player's only")
+  cds[13512] = { clock, 1.5 }
+  hear("UNIT_SPELLCAST_SUCCEEDED", "player", "c1", 17627)
+  ok(flask.v.text == "DONE" and flask.actCd.shown, "used: DONE on its chip, the cooldown swept at once", flask.v.text)
+  run(3)
+  ok(flask.v.text == "USE" and not D.actTick.on and next(ev.events) == nil, "a moment later: its word back, nothing running or heard", flask.v.text)
+  cds[13512] = nil D.Paint()
+  -- THE OIL: a cast bar on the chip
+  press("Oil")
+  cast = { clock * 1000, (clock + 3) * 1000 }
+  hear("UNIT_SPELLCAST_START", "player", "c2", 25123)
+  run(1.5)
+  local fill = oil.actFill
+  ok(fill and fill.shown and math.abs(fill.w - oil.vb.w * 0.5) < oil.vb.w * 0.05 and oil.v.text == "1.5", "the oil: the chip half full, 1.5 s left", fill and (fill.w .. " of " .. oil.vb.w .. " " .. tostring(oil.v.text)))
+  ok(oil.vb.w >= D.ACT_W, "the chip wide enough for its seconds", oil.vb.w)
+  D.Paint() run(0.1) ok(oil.vb.w >= D.ACT_W and oil.actFill.shown, "a paint in the middle keeps the bar", oil.vb.w)
+  hear("UNIT_SPELLCAST_SUCCEEDED", "player", "c3", 99) ok(oil.v.text ~= "DONE", "another cast's end is not this one")
+  hear("UNIT_SPELLCAST_SUCCEEDED", "player", "c2", 25123)
+  ok(oil.v.text == "DONE" and not oil.actFill.shown, "on the weapon: DONE", oil.v.text)
+  run(3) cast = nil
+  ok(oil.v.text == "USE" and oil.vb.w < D.ACT_W, "and back to its own size and word", oil.vb.w)
+  press("Oil") cast = { clock * 1000, (clock + 3) * 1000 }
+  hear("UNIT_SPELLCAST_START", "player", "c4", 25123) run(1) hear("UNIT_SPELLCAST_INTERRUPTED", "player", "c4", 25123)
+  ok(oil.v.text == "STOP", "moved in the middle: STOP", oil.v.text) run(3) cast = nil
+  -- THE FISH: eating, ten seconds to the buff
+  press("Fish")
+  hear("UNIT_SPELLCAST_SUCCEEDED", "player", "c5", 18233)
+  run(3)
+  ok(fish.v.text == "EAT 7" and fish.actFill.shown, "eating: EAT 7, the bar filling", fish.v.text)
+  auras[18233] = { spellId = 18233 } hear("UNIT_AURA", "player")
+  run(7.2)
+  ok(fish.v.text == "DONE", "ten seconds: DONE", fish.v.text) run(3) auras[18233] = nil
+  press("Fish") hear("UNIT_SPELLCAST_SUCCEEDED", "player", "c6", 18233)
+  hear("UNIT_AURA", "player") ok(fish.v.text ~= "STOP", "an eating aura never seen is never judged")
+  auras[18233] = {} hear("UNIT_AURA", "player") run(2) auras[18233] = nil hear("UNIT_AURA", "player")
+  ok(fish.v.text == "STOP", "stood up before the buff: STOP", fish.v.text) run(3)
+  -- a press that starts nothing: forgotten
+  press("Flask") ok(next(ev.events) ~= nil, "armed") clock = clock + 2 runAfters()
+  ok(next(ev.events) == nil and D.actArm == nil, "nothing came: not heard any more")
+  -- a fight ends it
+  press("Fish") hear("UNIT_SPELLCAST_SUCCEEDED", "player", "c7", 18233) run(1)
+  hear("PLAYER_REGEN_DISABLED")
+  ok(D.actRun == nil and not D.actTick.on and next(ev.events) == nil, "a pull: all of it put away")
+  -- LEAN: a second of the bar running asks the client little
+  do
+    local Cost = dofile("../_bisdev/dev/cost.lua")
+    press("Oil") cast = { clock * 1000, (clock + 3) * 1000 } hear("UNIT_SPELLCAST_START", "player", "c8", 25123)
+    local nc = Cost.Count(function() run(1) end)
+    print(("   cost: a second of a cast bar = %d calls"):format(nc))
+    ok(nc <= 60, "a second of a cast bar: the clock and nothing much else", nc)
+    hear("UNIT_SPELLCAST_SUCCEEDED", "player", "c8", 25123) run(3) cast = nil
+  end
+  _G.GetTime, _G.C_Container, _G.UnitCastingInfo, _G.C_UnitAuras = keepT, keepC, keepU, keepA
+  D.OverlayClear(D.mainSurf)
+  D.defs["BiSAct:a"] = nil
   for _, w in ipairs(D.frame.pieces) do w.GetLeft, w.GetTop = nil, nil end
   D.frame.GetLeft, D.frame.GetTop = nil, nil
   D.page = "home" D.Show()

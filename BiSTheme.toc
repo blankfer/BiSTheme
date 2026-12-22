@@ -17,6 +17,7 @@ Deck.lua
 DeckPins.lua
 DeckWindows.lua
 DeckOverlay.lua
+DeckAct.lua
 DeckStatus.lua
 DeckApps.lua
 DeckAPI.lua

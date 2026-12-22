@@ -40,6 +40,14 @@ Read ../_bisdev/CLAUDE.md first.
   `:Snap` go straight there, `:At(now)`), `Mo.Pulse()` (`:Go(now)`, `:At(now)` = a scale, 1 when still), `Mo.Stack(o)`
   (short lines piling up, newest on top, older ones slide down and dim, each fades after `hold`; the same line again
   only restarts its clock; `rows[1].fs` = the newest). Every write only on a change. In `sync.ps1`'s list.
+- `DeckAct.lua` (DECKACT_MINOR 1, 21 Dec 2026; Arn on Consumes: the GCD, the oil's cast bar, eating's 10 s): WHAT A PRESS IS
+  DOING, on every secure item / spell piece of the deck with no app code - the item's (spell's) cooldown as the client's own
+  Cooldown sweep over the chip (`D.ActCool`, set only on a change), a cast that starts right after a press as a fill + seconds,
+  `eat = <s>` on a button = "EAT 7" counting to the buff (getting up = STOP, judged only on an eating aura once seen), DONE/STOP
+  for `D.ACT_SHOW` s. Item id from `watch`, `item` or the macro's "item:<id>" (`D.ActKey`). LEAN: DeckOverlay's PostClick calls
+  `D.ActArm` (armed `D.ACT_ARM` s); UNIT_SPELLCAST_* / UNIT_AURA registered for "player" ONLY while armed or running; one
+  OnUpdate only while a bar or a word shows (`D.ACT_FPS`); a pull = `D.ActStop`. `D.ActPaint(f)` is called by
+  `D.OverlayPaint` (DeckOverlay minor 4) on every surface. After DeckOverlay.lua in the TOC.
 - `README-Console.md`: the console's rules, API, the five steps to add it to a window, and the traps in headless testing. It ends with a pasted copy of `Console.lua`'s source, which has to be refreshed whenever `Console.lua` changes.
 - `dev/tests.lua` (134 lines): the only suite. There is no options, theme, stress, harness or release file. It does not read the TOC: it `loadfile`s a hard-coded list. First it loads `Console.lua` alone to test the fallback, then `BiSTheme.lua` followed by `Console.lua`. It covers the palette, `Fit`, the load guard, slot rotation, `Say`, fades and cursor blink. It never loads or tests `Options.lua`. It must run from the addon folder, with a mock clock and mock FontStrings.
 - There is no `dev/release.ps1` and no CurseForge project id anywhere in this folder.
