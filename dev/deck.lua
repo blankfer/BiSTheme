@@ -537,6 +537,40 @@ do
     D.page = "home" D.Paint() ok(e.shown and e.hint.text == "search your apps" and e.text == "", "home: its own")
   end
 end
+-- CARDS ON A PAGE (Arn, 22 Dec 2026: "also want these rounded boxes so i know where one card starts and one ends")
+do
+  local function topOf(w) local pt = w.pts[#w.pts] return -pt[5] end
+  local gold = false
+  D.Register{ owner = "BiSCards", key = "p", name = "Cards", page = { rows = function() return {
+    { head = true, text = "First", card = "a" }, { text = "a one", card = "a" }, { text = "a two", card = "a" },
+    { head = true, text = "Second", card = "b", cardInk = gold and "gold" or nil }, { text = "b one", card = "b" },
+    { text = "loose" } } end } }
+  D.W, D.H, D.shape, D.page = 260, 462, "portrait", "BiSCards:p"
+  D.Paint()
+  local f = D.frame
+  local shown = {}
+  for _, b in ipairs(f.cardBoxes or {}) do if b.shown then shown[#shown + 1] = b end end
+  ok(#shown == 2 and shown[1].key == "a" and shown[2].key == "b", "two cards: two rounded boxes", #shown)
+  local r2, r3, r4, r5, r6 = find("row", 2), find("row", 3), find("row", 4), find("row", 5), find("row", 6)
+  ok(topOf(r2) == topOf(find("row", 1)) + find("row", 1).h + 2 and topOf(r3) == topOf(r2) + r2.h + 2, "inside a card: rows as close as ever")
+  ok(topOf(r4) == topOf(r3) + r3.h + 2 + D.CARD_GAP, "a new card: room above it", topOf(r4) - topOf(r3) - r3.h)
+  ok(topOf(r6) == topOf(r5) + r5.h + 2 + D.CARD_GAP, "a row after a card: room too")
+  local A = shown[1]
+  ok(-A.pts[#A.pts][5] == topOf(find("row", 1)) - D.CARD_PAD and A.h == topOf(r3) + r3.h - topOf(find("row", 1)) + 2 * D.CARD_PAD,
+    "the box holds its rows, a little room round them", A.h)
+  ok(A.ink == "line" and A.edge.rounded and A.fill.rounded, "a plain card: a line edge, rounded")
+  ok(A.level < find("row", 1).level, "the box sits behind its rows")
+  gold = true D.Paint()
+  ok(shown[2].ink == "gold", "something waiting on a card: its edge gold")
+  ok(not D.CardStarts({ { text = "x" } }, 1) and not D.CardStarts({ { text = "x" }, { text = "y" } }, 2) and D.CardStarts({ { card = 1 }, { card = 2 } }, 2),
+    "only where a card starts or stops; never above the first")
+  D.defs["BiSCards:p"].page.rows = function() return { { text = "plain" } } end
+  D.Paint()
+  local any = false for _, b in ipairs(f.cardBoxes) do any = any or b.shown end
+  ok(not any, "a page with no cards: every box hidden")
+  D.defs["BiSCards:p"] = nil D.sorted = nil D.page = "home"
+end
+
 -- nothing is cut off: the title a size down when the game says it is too wide, a long row in two lines
 do
   D.Register{ owner = "BiSLong", key = "p", name = "Long", page = { title = function() return "A very long title indeed" end, kicker = function() return "first time here" end,
@@ -1848,7 +1882,9 @@ do  -- FOLDED TO ITS HEADER (Deck MINOR 8, 21 Dec 2026, the BiS Tools redo step 
   D.Show() D.Size(keepPW, keepPH) D.Fold()
   ok(ft.w == keepPW, "and narrower again: as narrow", ft.w)
   ok(ft.open.a.said == "OPEN" and ft.x.a.said == "x", "OPEN and its own x")
-  ok(tostring(ft.code.said):find("deck 11", 1, true), "the faint code line under it", ft.code.said)
+  ok(tostring(ft.code.said):find("deck 12", 1, true), "the faint code line under it", ft.code.said)
+-- coloured right words (Arn, 22 Dec: W green, L red on the PvP page) take only their letters' room
+ok(D.Bare("|cff8fe3a8W|r |cffff8a80L|r") == "W L" and D.Bare(nil) == "" and D.Bare("RANK 6") == "RANK 6", "colour codes are measured as nothing", D.Bare("|cff8fe3a8W|r |cffff8a80L|r"))
   local p1 = ft.pts[1]
   ok(p1 and p1[1] == "TOPRIGHT" and p1[2] == D.frame, "the first time: where the phone's top was")
   ft.scripts.OnShow(ft) ft.scripts.OnUpdate(ft, 0.05)
