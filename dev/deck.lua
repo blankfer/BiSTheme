@@ -432,7 +432,7 @@ do
   cl.act()
   local ft = D.foot
   ok(not D.frame.shown and ft and ft.shown and D.Store().folded and not D.Store().open, "the phone's x: folded to its foot, saved")
-  ok(ft.a.said == "BiS>" and ft.x and ft.x.a.said == "x" and ft.h == D.FOOT_H, "the foot: BiS> and its own x")
+  ok(ft.a.said and ft.a.said ~= "" and ft.x and ft.x.a.said == "x" and ft.h == D.FOOT_H, "the foot (the header since MINOR 8): words and its own x")
   ft.scripts.OnClick(ft)
   ok(D.frame.shown and not ft.shown and D.Store().open and not D.Store().folded, "a click on the foot: the phone again")
   D.frame:Hide()                                              -- (Escape: the game's list hides it)
@@ -1767,6 +1767,69 @@ do  -- A PAINTED PICTURE ON TOP (21 Dec 2026, the BiS Tools redo: look A = a pai
   ok(not any, "another page: no picture left over on a pooled piece")
   h.file = nil D.Open("BiSPaint:a") D.Paint()
   ok(not find("hero").paint.shown and find("hero").a.text == "Scholomance", "no file yet: the words alone, no blank texture")
+  D.Hide()
+end
+
+do  -- FOLDED TO ITS HEADER (Deck MINOR 8, 21 Dec 2026, the BiS Tools redo step 2: "Start in a minimized view of just the header")
+  print("== folded to its header (SURVIVOR's look)")
+  local prio = 999
+  D.Register{ owner = "BiSHead", key = "a", name = "Consumes", icon = "Co", order = 0.1,
+    card = { prio = function() return prio end, lines = function() return { "Consumes", "8 missing", "8", "", "warn" } end },
+    page = { boxes = function() return { { "on you", 3, "good" }, { "missing", 8, "warn" }, { "low", 1, "gold" }, { "extra", 9 } } end,
+      rows = function() return { { text = "a row" } } end } }
+  D.Store().headPos = nil
+  D.Show() D.Fold()
+  local ft = D.foot
+  ok(ft.shown and ft.w == D.HEAD.w and ft.h == D.HEAD.h and D.Store().folded, "folded: the header, its size")
+  ok(ft.a.said == "CONSUMES" and ft.b.said == "8 missing", "the app that wants you: its name and its words", tostring(ft.a.said) .. " / " .. tostring(ft.b.said))
+  ok(ft.boxes[1].shown and ft.boxes[1].l.said == "ON YOU" and ft.boxes[1].n.said == "3" and ft.boxes[3].shown and not ft.boxes[4], "up to three of its page's number boxes", #ft.boxes)
+  ok(ft.open.a.said == "OPEN" and ft.x.a.said == "x", "OPEN and its own x")
+  ok(tostring(ft.code.said):find("deck 8", 1, true), "the faint code line under it", ft.code.said)
+  local p1 = ft.pts[1]
+  ok(p1 and p1[1] == "TOPRIGHT" and p1[2] == D.frame, "the first time: where the phone's top was")
+  ft.scripts.OnShow(ft) ft.scripts.OnUpdate(ft, 0.05)
+  local mid = ft.pts[1]
+  ok(ft.alpha < 1 and mid[5] > 0, "it drops in: faint and a little above, at first", ft.alpha)
+  ft.scripts.OnUpdate(ft, 0.3)
+  ok(ft.alpha == 1 and ft.pts[1][5] == 0, "then in its place", ft.pts[1][5])
+  ft.scripts.OnDragStart(ft) ft.scripts.OnDragStop(ft)
+  local hp = D.Store().headPos
+  ok(hp and hp[1] == "RIGHT" and hp[3] == -33, "dragged: its own spot, saved")
+  D.Show() D.Fold()
+  ok(D.foot.pts[1][2] == UIParent and D.foot.pts[1][4] == -33, "folded again: where you left it")
+  ft.scripts.OnShow(ft) ft.scripts.OnUpdate(ft, 0.05)
+  ok(ft.pts[1][4] == -33 and ft.pts[1][5] > 12, "and it drops in to there, from a little above", ft.pts[1][5])
+  ft.scripts.OnUpdate(ft, 0.3)
+  ok(ft.pts[1][4] == -33 and ft.pts[1][5] == 12, "landing on your spot", ft.pts[1][5])
+  ft.scripts.OnClick(ft)
+  ok(D.frame.shown and not ft.shown, "a click on it: the phone")
+  D.Fold() ft.open.scripts.OnClick(ft.open)
+  ok(D.frame.shown and not ft.shown, "OPEN: the phone")
+  D.Fold() ft.x.scripts.OnClick(ft.x)
+  ok(not ft.shown and not D.frame.shown and not D.Store().folded, "its x: all of it closed")
+  D.Show() D.Fold()
+  local keepCards = D.Cards
+  D.Cards = function() return { { def = D.defs["BiSHead:a"], p = 1, guess = "town", lines = { "GUESS", "a guess", "", "", "dim" } } } end
+  D.HeadPaint()
+  ok(ft.a.said == "BiS>", "a guess (no card of its own) never fills the header", ft.a.said)
+  D.Cards = function() return {} end
+  D.HeadPaint()
+  ok(ft.a.said == "BiS>" and ft.b.said == "nothing needs you" and not ft.boxes[1].shown, "nothing wants you: BiS> and no boxes")
+  D.Cards = keepCards
+  do  -- LEAN: ten seconds of the header showing
+    local Cost = dofile("../_bisdev/dev/cost.lua")
+    ft.scripts.OnShow(ft)
+    local nc = Cost.Count(function() for _ = 1, 300 do ft.scripts.OnUpdate(ft, 1 / 30) end end)
+    print(("   cost: ten seconds of the header = %d calls"):format(nc))
+    ok(nc <= 2500, "ten seconds of the header: the words once a second, the drop only while it drops", nc)
+  end
+  fire("PLAYER_REGEN_DISABLED")
+  ok(ft.alpha == D.FIGHT_ALPHA and ft.mouse == false, "a fight: faint, the mouse goes through")
+  ft.scripts.OnShow(ft) ft.scripts.OnUpdate(ft, 0.3)
+  ok(ft.alpha == D.FIGHT_ALPHA, "a drop that ends in a fight stays faint")
+  fire("PLAYER_REGEN_ENABLED")
+  D.defs["BiSHead:a"].parked = true
+  D.Store().headPos = nil
   D.Hide()
 end
 

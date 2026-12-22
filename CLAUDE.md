@@ -50,6 +50,11 @@ Read ../_bisdev/CLAUDE.md first.
   the host's own "not now". No ticker. After Motion.lua in the TOC.
 - Deck.lua MINOR 7 (21 Dec): `hero.art = "paint"` - a painted picture on an app page's top, `D.Cover` (COVER: cut to the
   slot, never stretched; `cut` = where it sits in its file, `focus`), words on a dark band at its foot, a creature on it.
+- Deck.lua MINOR 8 (21 Dec, the redo's step 2: "Start in a minimized view of just the header"): FOLDED = THE HEADER. `D.Foot()`
+  (names kept: `D.foot` = `BiSDeckFoot`, `D.FOOT_H`) is BiS Shell's SURVIVOR header look, `D.HEAD` sizes: black plate, 3 px
+  accent edge, the top live card's app (`D.HeadCard`: not a slot, not a guess) - picture, name, words, up to 3 of its page's
+  `boxes` - OPEN + x, the faint code line (clock, place, kit). Dragged = `st.headPos`; first time at the phone's top right
+  (`D.HeadPlace`). Drops in (Mo.Out) by its one OnUpdate, words once a second (`D.HeadPaint`), Cost.Count in dev/deck.lua.
 - `DeckAct.lua` (DECKACT_MINOR 1, 21 Dec 2026; Arn on Consumes: the GCD, the oil's cast bar, eating's 10 s): WHAT A PRESS IS
   DOING, on every secure item / spell piece of the deck with no app code - the item's (spell's) cooldown as the client's own
   Cooldown sweep over the chip (`D.ActCool`, set only on a change), a cast that starts right after a press as a fill + seconds,
