@@ -334,6 +334,7 @@ do
   local want, got = 0, 0
   for _, g in ipairs(D.SWITCHES) do for _, s in ipairs(g[2]) do want = want + 1 if names[s[2]] then got = got + 1 end end end
   ok(got == want, "the smallest deck: every switch by MORE", got .. " of " .. want)
+  D.Store().sw.words = false                                -- (the ICONS from here: their pages; the words have their own part)
   for i = 1, 14 do D.Register{ owner = "BiSMany", key = "p" .. i, name = "P" .. i, order = 200 + i, page = { rows = function() return {} end } } end
   D.page = "home" D.Size(220, 300)
   local icons = {}
@@ -857,7 +858,7 @@ do
   -- the icons
   local function icon(name)
     D.page = "home" D.appSkip = nil D.Size(400, 760)
-    for i = 1, count("app") do local w = find("app", i) if w.c.text == name then return w, i end end
+    for i = 1, count("app") do local w = find("app", i) if w.c.text == name or (w.a.text == name and w.c.text == "") then return w, i end end
   end
   local w1, at1 = icon("Healing")
   ok(w1 and w1.a.tone == "ink" and (w1.b.text or "") == "", "an addon you have: lit", w1 and w1.a.tone)
@@ -1093,7 +1094,7 @@ do
   local toolOn = false
   D.Register{ owner = "BiSQuiet", key = "q", name = "Quiet", order = 1, quietOff = true, about = "It is quiet.", state = function() return toolOn and "on" or "off" end, turnOn = { word = "TURN ON", fn = function() toolOn = true end }, page = { rows = function() return {} end } }
   D.page = "home" D.Paint()
-  local function icon(name) for i = 1, count("app") do if find("app", i).c.text == name then return true end end end
+  local function icon(name) for i = 1, count("app") do if find("app", i).c.text == name or find("app", i).a.text == name then return true end end end
   ok(not icon("Quiet"), "off: not on home")
   D.Open("BiSDeck:apps") click(find("tab", 1))
   ok(row("Quiet") and row("Quiet").b.text == "OFF", "but in the Apps page")
@@ -1177,7 +1178,7 @@ do
   click(row("Battery shows")) ok(D.BatteryPick() == "rested") click(row("Battery shows")) ok(D.BatteryPick() == "gear" and find("status").a.text == "80", "Battery shows: your pick", find("status").a.text)
   click(row("Battery shows")) ok(D.BatteryPick() == "bags" and find("status").a.text == "25", "bags") click(row("Battery shows")) ok(D.BatteryPick() == "auto" and D.Store().battery == nil, "auto again")
   click(find("status")) ok(D.page == "home", "again: home")
-  for i = 1, count("app") do ok(find("app", i).c.text ~= "Status", "no icon of its own") end
+  for i = 1, count("app") do ok(find("app", i).c.text ~= "Status" and find("app", i).a.text ~= "Status", "no icon of its own") end
   -- a piece used for something else keeps no sign
   D.Store().sw.signs = false D.Paint()
   local left = 0
@@ -1224,7 +1225,7 @@ do
   ok(A.Register("Greedy", { key = "a", name = "A2", page = {} }), "one again: in its place")
   -- not on the deck until ADD
   D.SetTheme("dark") D.Store().sw = {} D.Store().apps = {} D.page = "home" D.Show() D.Flip("portrait") D.Size(400, 760)
-  local function icon(name) for i = 1, count("app") do local w = find("app", i) if w.c.text == name then return w end end end
+  local function icon(name) for i = 1, count("app") do local w = find("app", i) if w.c.text == name or (w.a.text == name and w.c.text == "") then return w end end end
   local function card(title) for i = 1, count("card") do local w = find("card", i) if w.c.text and w.c.text:find(title, 1, true) then return w end end end
   ok(not icon("My Addon") and not card("MINE") and app:Open() == false, "not on home until ADD, no card, and it cannot open itself")
   D.Open("BiSDeck:apps") click(find("tab", 3))
@@ -1421,7 +1422,7 @@ do
   D.frame.IsMouseOver = function() return over end
   D.Store().sw, D.Store().off = {}, nil
   D.page = "home" D.Show() D.Flip("portrait") D.Size(300, 620)
-  local function icon2(name) for k = 1, count("app") do local w = find("app", k) if w.c.text == name then return w end end end
+  local function icon2(name) for k = 1, count("app") do local w = find("app", k) if w.c.text == name or (w.a.text == name and w.c.text == "") then return w end end end
   local function wfind(s, kind, k) local c = 0 for _, w in ipairs(s.frame.pieces) do if w.shown and w.kind == kind then c = c + 1 if c == (k or 1) then return w end end end end
   ok(icon2("Wind").dragApp == "BiSWin:a" and not icon2("Opens").dragApp, "an app with a page can be dragged out; one that opens its own window can not")
   click(icon2("Wind"))
@@ -1812,7 +1813,7 @@ do  -- FOLDED TO ITS HEADER (Deck MINOR 8, 21 Dec 2026, the BiS Tools redo step 
   D.Show() D.Size(keepPW, keepPH) D.Fold()
   ok(ft.w == keepPW, "and narrower again: as narrow", ft.w)
   ok(ft.open.a.said == "OPEN" and ft.x.a.said == "x", "OPEN and its own x")
-  ok(tostring(ft.code.said):find("deck 8", 1, true), "the faint code line under it", ft.code.said)
+  ok(tostring(ft.code.said):find("deck 9", 1, true), "the faint code line under it", ft.code.said)
   local p1 = ft.pts[1]
   ok(p1 and p1[1] == "TOPRIGHT" and p1[2] == D.frame, "the first time: where the phone's top was")
   ft.scripts.OnShow(ft) ft.scripts.OnUpdate(ft, 0.05)
@@ -1858,6 +1859,65 @@ do  -- FOLDED TO ITS HEADER (Deck MINOR 8, 21 Dec 2026, the BiS Tools redo step 
   fire("PLAYER_REGEN_ENABLED")
   D.defs["BiSHead:a"].parked = true
   D.Store().headPos = nil
+  D.Hide()
+end
+do  -- THE APPS AS WORDS, ROUND CORNERS (Deck MINOR 9, 21 Dec 2026, Arn: "i liked the icons but half the time i dont even know what
+    -- they do, lets just use words?"; "no more pages of apps only 1 page"; "no more hard corners"; the "*": "i didnt even know it was settings")
+  print("== the apps as words, round corners")
+  for i = 1, 24 do D.Register{ owner = "BiSWords", key = "w" .. i, name = i == 1 and "Kitbag" or ("Word" .. i), icon = "Wd", order = 300 + i,
+    about = i == 1 and "Your raid consumables: on you, missing, low." or nil, badge = i == 1 and function() return 10 end or nil,
+    page = { rows = function() return { { text = "x" } } end } } end
+  D.Register{ owner = "BiSWords", key = "card", name = "Carded", icon = "Cd", order = 299,
+    card = { prio = function() return 9 end, lines = function() return { "CARDED", "", "one card", "", "ink2" } end }, page = { rows = function() return {} end } }
+  local others = {}                                        -- (only these: the size of a real phone's list)
+  for _, d in pairs(D.defs) do if d.owner ~= "BiSWords" and not d.hidden then others[#others + 1] = d d.hidden = true end end
+  D.Store().sw, D.Store().folded, D.appSkip, D.cardSkip = { dock = false }, false, nil, nil      -- (Arn's phone: no dock)
+  D.page = "home" D.Show() D.Size(260, 462) D.Paint()
+  local n, allWords, cols = count("app"), true, {}
+  for i = 1, n do local w = find("app", i) if not w.pts[1] then allWords = false end cols[w.pts[1][4]] = true if w.pic and w.pic.shown then allWords = false end end
+  local ncol = 0 for _ in pairs(cols) do ncol = ncol + 1 end
+  ok(n >= 25 and not find("appnext") and not find("appinfo"), "every app on ONE screen: no pages (Arn: \"only 1 page\")", n)
+  ok(allWords and ncol == 3, "words, three across, no picture", ncol)
+  ok(find("card") ~= nil, "and still a live card above them", count("card"))
+  D.Size(260, 340) D.Paint()
+  ok(find("card") ~= nil and find("appnext") ~= nil, "a short phone: a card stays, and the words take pages before it goes", count("card"))
+  D.Size(260, 462) D.Paint()
+  local cw
+  for i = 1, n do local w = find("app", i) if w.a.text == "Kitbag" then cw = w end end
+  ok(cw and cw.b.text == "10" and cw.b.tone == "gold" and cw.a.just == "LEFT", "its name at the left, its number gold at the right", cw and cw.b.text)
+  ok(cw and cw.tip:find("Your raid consumables", 1, true), "what it does, under the mouse (Arn: \"i dont even know what they do\")", cw and cw.tip)
+  click(cw)
+  ok(D.page == "BiSWords:w1", "a word opens its app", D.page)
+  D.page = "home" D.Paint()
+  local g = find("gear")
+  ok(g and g.a.text == "SETTINGS" and g.w >= 60 and g.bg.a and g.bg.a > 0, "the foot says SETTINGS, on a button you can see", g and g.a.text)
+  click(g)
+  ok(D.page == "switches" and find("gear").a.text == "DONE", "SETTINGS opens them; the same key says DONE", find("gear").a.text)
+  click(find("gear"))
+  ok(D.page == "home", "and back")
+  D.Store().sw.words = false D.Paint()
+  local pic = false for i = 1, count("app") do local w = find("app", i) if w.pic and w.pic.shown or w.c.text ~= "" then pic = true end end
+  ok(pic, "the switch off: the icons again")
+  D.Store().sw.words = nil D.Paint()
+  ok(count("app") == n and not (find("app").pic and find("app").pic.shown), "and words again")
+  -- round corners: every piece's ground, the phone, the header
+  local card = find("card")
+  ok(card.bg.rounded and card.bg.R == D.RADIUS.piece and #card.bg.c == 4 and card.bg.c[1].tex == D.DISC, "a card's ground has round corners", card.bg.R)
+  ok(card.bg.a == 1 and card.bg.mid.shown ~= false, "in its colour")
+  ok(cw.wash.rounded and D.frame.bg.rounded and D.frame.bg.R == D.RADIUS.phone, "the hover light and the phone itself too", D.frame.bg.R)
+  ok(D.foot and D.foot.bg.rounded, "and the folded header")
+  local fr = CreateFrame("Frame")
+  fr.GetWidth, fr.GetHeight = function() return 80 end, function() return 10 end
+  local rr = D.Rounded(fr, "BACKGROUND", 6)
+  ok(rr.R == 5, "a corner never more than half the short side", rr.R)
+  rr:SetColorTexture(0.1, 0.2, 0.3, 0.22)
+  ok(rr.a == 0.22 and rr.mid.r == 0.1 and rr.top.r == 0.1 and rr.bot.r == 0.1, "a see-through colour on every part, so it is even")
+  rr:SetAlpha(0.5) rr:Hide()
+  local hid = true for _, x in ipairs(rr.parts) do if x.shown ~= false and x.shown then hid = false end if x.alpha ~= 0.5 then hid = false end end
+  ok(hid and not rr:IsShown(), "hidden and faded as one")
+  for i = 1, 24 do D.defs["BiSWords:w" .. i].hidden = true end
+  D.defs["BiSWords:card"].hidden = true
+  for _, d in ipairs(others) do d.hidden = nil end
   D.Hide()
 end
 

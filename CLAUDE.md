@@ -58,6 +58,16 @@ Read ../_bisdev/CLAUDE.md first.
   ONE SHAPE (same day, Arn: "i dont like the wide view i think we can just remove it, we can resize the other tall view"):
   the phone is always tall - no tall/wide key, `D.Place()` / `D.Flip()` = the tall phone (a wide save comes back tall),
   `D.Size` stops at a square. DeckLayout's landscape code stays for the pulled-out windows (DeckWindows).
+- Deck.lua MINOR 9 (21 Dec, Arn: "i liked the icons but half the time i dont even know what they do, lets just use words?",
+  "no more pages of apps only 1 page", "no more hard corners lets do rounded corners"; picked A of the sketch page): THE APPS AS
+  WORDS - DeckLayout (DECKLAYOUT_MINOR 2) `wordGrid`: word tiles `L.WORD_W` x `L.WORD_H` (70 x 24), 3 across on a 260 phone (up
+  to `WORD_MAX` 4), EVERY app before any card; only one small card (+ MORE when there are more) is kept, then words take pages.
+  `D.WordTile`: the name left, its number gold (or OFF/GET/DEV) right, `about` in the tooltip. Switch `words` off = the icons.
+  The foot's "*" is the word SETTINGS (DONE on the switches page), `L.GEAR_W` 72. ROUND CORNERS: `D.Rounded(owner, layer,
+  radius)` = a ground that answers like a texture (SetColorTexture / SetAlpha / Show / Hide; points always the owner's), a middle
+  band + two strips + a quarter of `D.DISC` (the game's TempPortraitAlphaMask) per corner, radius capped at half the short side
+  (`RR:Fit`). Used for every piece's ground and hover light, the phone, the header and its boxes/buttons, pulled-out windows and
+  pins (DeckWindows / DeckPins minor 2). `D.RADIUS` = the radii. A piece's left bar stops short of the corners.
 - `DeckAct.lua` (DECKACT_MINOR 1, 21 Dec 2026; Arn on Consumes: the GCD, the oil's cast bar, eating's 10 s): WHAT A PRESS IS
   DOING, on every secure item / spell piece of the deck with no app code - the item's (spell's) cooldown as the client's own
   Cooldown sweep over the chip (`D.ActCool`, set only on a change), a cast that starts right after a press as a fill + seconds,

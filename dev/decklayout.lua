@@ -37,7 +37,7 @@ local VIEWS = {
   stepsBare = { kind = "steps", steps = 1, textLines = 1 },
   switches = { kind = "switches", groups = { 12, 4, 9, 6 } },
 }
-local SW = { "cards", "apps", "dock", "hero", "boxes", "tabs", "strip", "say", "keys", "list", "code" }
+local SW = { "cards", "apps", "words", "dock", "hero", "boxes", "tabs", "strip", "say", "keys", "list", "code" }
 
 local SIZES = {}
 for w = L.MIN_W, 560, 34 do for _, k in ipairs({ 1.2, 16 / 9, 2.1 }) do SIZES[#SIZES + 1] = { w, math.floor(w * k) } end end
@@ -83,7 +83,8 @@ for name, v in pairs(VIEWS) do
         -- EASY TO HIT (Arn, 22 Nov): 22 high and 24 wide at least, before the deck's own 1.25
         if CLICKS[b.kind] then ok(b.w >= 20 and b.h >= 22, "easy to hit: " .. b.kind, where .. " " .. b.w .. "x" .. b.h) end
         if b.kind == "row" or b.kind == "step" then ok(b.w >= 160 and (b.h == L.ROW or b.icons and (b.h >= 30 or b.h == L.LOW) or b.two and b.lines <= L.ROW_LINES and b.h == L.ROW + (b.lines - 1) * L.LINE2), "a row can be read", where .. " " .. b.w) end
-        if b.kind == "app" or b.kind == "railapp" then ok(b.w >= (b.bare and 34 or 44) and b.h >= (b.bare and 34 or b.wide and 32 or 46), "an app can be clicked", where .. " " .. b.w) end
+        if b.words then ok(b.w >= 60 and b.h >= L.WORD_H, "a word app can be read and clicked", where .. " " .. b.w .. "x" .. b.h)
+        elseif b.kind == "app" or b.kind == "railapp" then ok(b.w >= (b.bare and 34 or 44) and b.h >= (b.bare and 34 or b.wide and 32 or 46), "an app can be clicked", where .. " " .. b.w) end
         if b.kind == "key" or b.kind == "tab" then ok(b.w >= 40, "a key can be clicked: " .. b.kind, where .. " " .. b.w) end
         if b.kind == "box" then ok(b.w >= 40, "a number box can be read", where .. " " .. b.w) end
       end
