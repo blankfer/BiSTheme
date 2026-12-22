@@ -21,6 +21,7 @@ local function node(kind, parent, template)
   function M:RegisterEvent(e) self.events[e] = true end
   function M:RegisterUnitEvent(e, u) if type(u) ~= "string" then error("RegisterUnitEvent wants a unit", 2) end self.events[e] = u end
   function M:SetCooldown(s, d) if type(s) ~= "number" or type(d) ~= "number" then error("SetCooldown wants numbers", 2) end self.cdSet = (self.cdSet or 0) + 1 self.cdAt, self.cdDur = s, d end
+  function M:SetHideCountdownNumbers(v) self.noNumbers = v end
   function M:UnregisterEvent(e) self.events[e] = nil end
   function M:SetPoint(...) self.pts[#self.pts + 1] = { ... } end
   function M:ClearAllPoints() self.pts = {} end
@@ -1664,6 +1665,7 @@ do
   local cd = flask.actCd
   ok(cd and cd.shown and cd.cdAt == 499.5 and cd.cdDur == 1.5, "the global cooldown: swept over the chip", cd and tostring(cd.cdAt))
   D.Paint() D.Paint() ok(cd.cdSet == 1, "painted again: not set again", cd.cdSet)
+  ok(cd.noNumbers == true, "no client numbers over the chip (bigger than the chip)")
   cds[13512] = nil D.Paint() ok(not cd.shown, "over: gone")
   -- an instant use: DONE, then the row's own word
   press("Flask")
@@ -1682,12 +1684,16 @@ do
   local fill = oil.actFill
   ok(fill and fill.shown and math.abs(fill.w - oil.vb.w * 0.5) < oil.vb.w * 0.05 and oil.v.text == "1.5", "the oil: the chip half full, 1.5 s left", fill and (fill.w .. " of " .. oil.vb.w .. " " .. tostring(oil.v.text)))
   ok(oil.vb.w >= D.ACT_W, "the chip wide enough for its seconds", oil.vb.w)
+  local bp = oil.b.pts[#oil.b.pts]
+  ok(bp and bp[1] == "RIGHT" and bp[2] == oil.vb and bp[3] == "LEFT", "the row's own words step left of the wider chip")
   D.Paint() run(0.1) ok(oil.vb.w >= D.ACT_W and oil.actFill.shown, "a paint in the middle keeps the bar", oil.vb.w)
   hear("UNIT_SPELLCAST_SUCCEEDED", "player", "c3", 99) ok(oil.v.text ~= "DONE", "another cast's end is not this one")
   hear("UNIT_SPELLCAST_SUCCEEDED", "player", "c2", 25123)
   ok(oil.v.text == "DONE" and not oil.actFill.shown, "on the weapon: DONE", oil.v.text)
   run(3) cast = nil
   ok(oil.v.text == "USE" and oil.vb.w < D.ACT_W, "and back to its own size and word", oil.vb.w)
+  bp = oil.b.pts[#oil.b.pts]
+  ok(#oil.b.pts == 1 and bp[2] == oil and bp[3] == "RIGHT", "and its words back in their place")
   press("Oil") cast = { clock * 1000, (clock + 3) * 1000 }
   hear("UNIT_SPELLCAST_START", "player", "c4", 25123) run(1) hear("UNIT_SPELLCAST_INTERRUPTED", "player", "c4", 25123)
   ok(oil.v.text == "STOP", "moved in the middle: STOP", oil.v.text) run(3) cast = nil
