@@ -1780,9 +1780,23 @@ do  -- FOLDED TO ITS HEADER (Deck MINOR 8, 21 Dec 2026, the BiS Tools redo step 
   D.Store().headPos = nil
   D.Show() D.Fold()
   local ft = D.foot
-  ok(ft.shown and ft.w == D.HEAD.w and ft.h == D.HEAD.h and D.Store().folded, "folded: the header, its size")
+  ok(ft.shown and ft.w == D.W and ft.h == D.HEAD.h and D.Store().folded, "folded: the header, its size", ft.w)
+  ok(ft.scale == D.frame.scale, "as wide as the phone on screen: its width and its scale (Arn: \"its not the same width\")", tostring(ft.scale))
+  ok(D.HeadRoom(260) == 1 and D.HeadRoom(420) == 3 and D.HeadRoom(180) == 0 and D.HeadRoom(900) == 3, "the boxes that fit: 260 = one, 420 = three",
+     D.HeadRoom(260) .. " " .. D.HeadRoom(420))
+  local keepW = D.W
+  D.W = 420 D.Foot()
   ok(ft.a.said == "CONSUMES" and ft.b.said == "8 missing", "the app that wants you: its name and its words", tostring(ft.a.said) .. " / " .. tostring(ft.b.said))
   ok(ft.boxes[1].shown and ft.boxes[1].l.said == "ON YOU" and ft.boxes[1].n.said == "3" and ft.boxes[3].shown and not ft.boxes[4], "up to three of its page's number boxes", #ft.boxes)
+  D.W = 260 D.Foot()
+  ok(ft.w == 260 and ft.boxes[1].shown and not ft.boxes[2].shown, "a 260 phone: one box, the words keep their room")
+  local ra, rb = ft.a.pts[#ft.a.pts], ft.b.pts[#ft.b.pts]
+  ok(ra[1] == "RIGHT" and rb[1] == "RIGHT" and ra[4] == rb[4] and 260 + ra[4] - D.HEAD.left >= D.HEAD.words, "its name and words stop before the box", ra[4])
+  D.W = keepW D.Foot()
+  D.Show() D.Flip("landscape") D.Fold()
+  ok(ft.w == D.W and D.W > 400 and ft.boxes[3].shown, "a wide phone folds to a header as wide (Arn: \"if the phone is landscape so should the header\")", ft.w)
+  D.Show() D.Flip("portrait") D.Fold()
+  ok(ft.w == D.W and D.W < 400, "and tall again: as narrow", ft.w)
   ok(ft.open.a.said == "OPEN" and ft.x.a.said == "x", "OPEN and its own x")
   ok(tostring(ft.code.said):find("deck 8", 1, true), "the faint code line under it", ft.code.said)
   local p1 = ft.pts[1]
