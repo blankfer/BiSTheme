@@ -2285,5 +2285,17 @@ do
   D.page = "home"
 end
 
+-- AN ITEM'S QUALITY IN A KIT WITHOUT THE BiSTheme ADDON (22 Dec 2026: greens and epics came out white in every embedded copy). Last:
+-- it loads a kit of its own.
+do
+  local keep, want = BiSTheme, BiSTheme.hex
+  BiSTheme = nil
+  for _, x in ipairs({ "Console.lua", "DeckLayout.lua", "Deck.lua" }) do assert(loadfile(x))() end
+  local h = BiSTheme.hex
+  for _, k in ipairs({ "uncommon", "rare", "epic" }) do ok(h[k] and h[k] == want[k], "an embedded kit has the colour of " .. k, h[k]) end
+  for _, th in ipairs(BiSTheme.Deck.THEMES) do if th.key == "light" then ok(th.hex.uncommon and th.hex.rare and th.hex.epic, "darker ones on the light theme") end end
+  BiSTheme = keep
+end
+
 print(string.format("== deck skin %s (%d checks)", fails == 0 and "ok" or ("FAILED " .. fails), n))
 os.exit(fails == 0 and 0 or 1)
