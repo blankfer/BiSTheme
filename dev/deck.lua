@@ -1882,7 +1882,54 @@ do  -- FOLDED TO ITS HEADER (Deck MINOR 8, 21 Dec 2026, the BiS Tools redo step 
   D.Show() D.Size(keepPW, keepPH) D.Fold()
   ok(ft.w == keepPW, "and narrower again: as narrow", ft.w)
   ok(ft.open.a.said == "OPEN" and ft.x.a.said == "x", "OPEN and its own x")
-  ok(tostring(ft.code.said):find("deck 12", 1, true), "the faint code line under it", ft.code.said)
+  ok(tostring(ft.code.said):find("deck 13", 1, true), "the faint code line under it", ft.code.said)
+-- THE RECIPES APP'S THREE (22 Dec 2026): a number box you can press, a thin bar in a row, a line of squares
+do
+  local hit, got, lit = 0, nil, nil
+  D.Register{ owner = "BiSSquares", key = "p", name = "Squares", page = {
+    boxes = function() return { { "RECIPES", "115 / 225", "ink", fn = function() hit = hit + 1 end, tip = "All of them" }, { "FAVOR", "10" } } end,
+    rows = function()
+      local inks = {} for i = 1, 15 do inks[i] = i < 4 and "green" or "line2" end
+      return { { text = "Boots", sub = "two lines", frac = 0.5, fracInk = "gold" }, { text = "None yet", frac = 0 },
+        { squares = inks, pick = function(i) got = i end, lit = lit }, { squares = { "gold", "gold" }, pick = function(i) got = i end }, { text = "after" } } end } }
+  D.W, D.H, D.shape, D.page = 260, 462, "portrait", "BiSSquares:p"
+  local folded = not D.frame:IsShown()
+  if folded then D.Show() D.page = "BiSSquares:p" end
+  D.Paint()
+  local b1, b2 = find("box"), find("box", 2)
+  ok(b1.act and b1.b.text == ">" and b1.tip == "All of them" and b1.mouse and not b2.act and b2.b.text == "", "a box with a press looks like it; a plain one does not")
+  click(b1) ok(hit == 1, "and does it", hit)
+  D.Paint()
+  local r = find("row")
+  ok(r.bits[1].shown and r.bits[2].shown and math.abs(r.bits[2].w - r.bits[1].w / 2) < 0.01 and -r.bits[1].pts[1][5] + 3 <= r.h, "half way: half the bar, inside its row", r.bits[2].w)
+  r = find("row", 2) ok(r.bits[1].shown and not (r.bits[2] and r.bits[2].shown), "nothing yet: an empty bar")
+  local s, size, gap, pad = find("row", 3), T.DeckSquare(find("row", 3).w)
+  local n, last = 0, 0
+  for i = 1, 15 do if s.bits[i] and s.bits[i].shown then n = n + 1 last = math.max(last, s.bits[i].pts[1][4] + s.bits[i].w) end end
+  ok(n == 15 and last <= s.w and size >= 10, "15 squares, all inside the phone", last .. " of " .. s.w)
+  ok(s.h == size + 2 and s.b.text == "" and s.a.text == "", "as high as a square, no words", s.h)
+  -- the mouse over the 5th, then between nothing and past the end
+  local keepL, keepW = s.GetLeft, s.GetWidth
+  local at = 0
+  local keepCur = _G.GetCursorPosition
+  _G.GetCursorPosition = function() return at, 0 end
+  s.GetLeft = function() return 100 end s.GetWidth = function() return s.w end s.GetEffectiveScale = function() return 2 end
+  at = (100 + pad + 4 * (size + gap) + 2) * 2 click(s) ok(got == 5, "a press picks the square under the mouse (the scale counted)", got)
+  got = nil at = 100 * 2 click(s) ok(got == nil, "left of the first: none", got)
+  at = (100 + pad + 15 * (size + gap) + 5) * 2 click(s) ok(got == nil, "past the last: none", got)
+  _G.GetCursorPosition = keepCur s.GetLeft, s.GetWidth, s.GetEffectiveScale = keepL, keepW, nil
+  lit = 5 D.Paint()
+  s = find("row", 3)
+  ok(s.bits[5].w == size + 2 and s.bits[55].shown and not (s.bits[54] and s.bits[54].shown), "the picked one has an edge")
+  D.defs["BiSSquares:p"].page.rows = function() return { { text = "a" }, { text = "b" }, { text = "c" } } end
+  D.Paint()
+  local left = 0
+  for _, p in ipairs(D.frame.pieces) do if p.shown and p.kind == "row" then for _, x in pairs(p.bits or {}) do if x.shown then left = left + 1 end end end end
+  ok(left == 0, "another page: no square or bar left behind", left)
+  D.defs["BiSSquares:p"] = nil D.sorted = nil D.page = "home"
+  if folded then D.Fold() end
+end
+
 -- coloured right words (Arn, 22 Dec: W green, L red on the PvP page) take only their letters' room
 ok(D.Bare("|cff8fe3a8W|r |cffff8a80L|r") == "W L" and D.Bare(nil) == "" and D.Bare("RANK 6") == "RANK 6", "colour codes are measured as nothing", D.Bare("|cff8fe3a8W|r |cffff8a80L|r"))
   local p1 = ft.pts[1]
