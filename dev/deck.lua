@@ -1848,7 +1848,7 @@ do  -- FOLDED TO ITS HEADER (Deck MINOR 8, 21 Dec 2026, the BiS Tools redo step 
   D.Show() D.Size(keepPW, keepPH) D.Fold()
   ok(ft.w == keepPW, "and narrower again: as narrow", ft.w)
   ok(ft.open.a.said == "OPEN" and ft.x.a.said == "x", "OPEN and its own x")
-  ok(tostring(ft.code.said):find("deck 10", 1, true), "the faint code line under it", ft.code.said)
+  ok(tostring(ft.code.said):find("deck 11", 1, true), "the faint code line under it", ft.code.said)
   local p1 = ft.pts[1]
   ok(p1 and p1[1] == "TOPRIGHT" and p1[2] == D.frame, "the first time: where the phone's top was")
   ft.scripts.OnShow(ft) ft.scripts.OnUpdate(ft, 0.05)
