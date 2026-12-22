@@ -137,7 +137,7 @@ ok(D.profile == "Leveling" and find("kicker").a.text == "LEVELING", "outside: le
 ok(count("card") >= 2 and find("card", 1).a.text == "Next: Razorlash" and find("card", 2).a.text == "38 this year", "the cards, the most urgent first", find("card", 1).a.text)
 ok(find("card", 1).hot and find("card", 1).bar.shown, "a card that needs you has the gold bar")
 ok(count("app") == 3, "an icon for each page", count("app"))
-ok(find("app", 1).b.text == "5", "with its count")
+ok((function() for i = 1, count("app") do local w = find("app", i) if w.a.text == "Bosses" or w.c.text == "Bosses" then return w end end end)().b.text == "5", "with its count")
 ok(#said == 1 and said[1]:find("BiSBroken", 1, true), "a broken card: said once, with its owner's name", said[1])
 for _ = 1, 4 do D.Paint() end
 ok(D.defs["BiSBroken:bad"].parked and #said == 1, "after three errors it is parked, the rest goes on")
@@ -863,11 +863,11 @@ do
   local w1, at1 = icon("Healing")
   ok(w1 and w1.a.tone == "ink" and (w1.b.text or "") == "", "an addon you have: lit", w1 and w1.a.tone)
   local w2, at2 = icon("Guild")
-  ok(w2 and w2.a.tone == "dim" and w2.b.text == "OFF" and at2 > at1, "switched off in the game's list: gray, and it says OFF", w2 and w2.b.text)
+  ok(w2 and w2.a.tone == "dim" and w2.b.text == "OFF" and at2 < at1, "switched off in the game's list: gray, and it says OFF (A to Z: Guild before Healing)", w2 and w2.b.text)
   local w3, at3 = icon("Gamba")
-  ok(w3 and w3.a.tone == "dim" and w3.b.text == "GET" and at3 > at2, "not installed: gray, GET", w3 and w3.b.text)
+  ok(w3 and w3.a.tone == "dim" and w3.b.text == "GET" and at3 < at2, "not installed: gray, GET (Gamba before Guild)", w3 and w3.b.text)
   local w4, at4 = icon("Probe")
-  ok(w4 and w4.a.tone == "dim" and w4.b.text == "25" and at4 == count("app"), "our own tool: gray, the last one, with its count", w4 and (w4.b.text .. " " .. at4))
+  ok(w4 and w4.a.tone == "dim" and w4.b.text == "25" and at4 > at1, "our own tool: gray, with its count, where its name puts it", w4 and (w4.b.text .. " " .. at4))
   click(w4)
   ok(mine == 1 and D.page == "home", "and one click opens it")
   click((icon("Healing")))
@@ -1813,7 +1813,7 @@ do  -- FOLDED TO ITS HEADER (Deck MINOR 8, 21 Dec 2026, the BiS Tools redo step 
   D.Show() D.Size(keepPW, keepPH) D.Fold()
   ok(ft.w == keepPW, "and narrower again: as narrow", ft.w)
   ok(ft.open.a.said == "OPEN" and ft.x.a.said == "x", "OPEN and its own x")
-  ok(tostring(ft.code.said):find("deck 9", 1, true), "the faint code line under it", ft.code.said)
+  ok(tostring(ft.code.said):find("deck 10", 1, true), "the faint code line under it", ft.code.said)
   local p1 = ft.pts[1]
   ok(p1 and p1[1] == "TOPRIGHT" and p1[2] == D.frame, "the first time: where the phone's top was")
   ft.scripts.OnShow(ft) ft.scripts.OnUpdate(ft, 0.05)
@@ -1915,6 +1915,33 @@ do  -- THE APPS AS WORDS, ROUND CORNERS (Deck MINOR 9, 21 Dec 2026, Arn: "i like
   rr:SetAlpha(0.5) rr:Hide()
   local hid = true for _, x in ipairs(rr.parts) do if x.shown ~= false and x.shown then hid = false end if x.alpha ~= 0.5 then hid = false end end
   ok(hid and not rr:IsShown(), "hidden and faded as one")
+  -- A TO Z, AND PINNED ON TOP (Deck MINOR 10, Arn 21 Dec: "alphabetical order please also somehing to pin to top of the list")
+  D.page = "home" D.Paint()
+  local function names() local o = {} for i = 1, count("app") do o[i] = find("app", i).a.text end return o end
+  local nm = names()
+  local az = true for i = 2, #nm do if nm[i - 1]:lower() > nm[i]:lower() then az = false end end
+  ok(az and nm[1] == "Carded" and nm[2] == "Kitbag", "the apps A to Z", table.concat(nm, " ", 1, 4))
+  local w5 for i = 1, count("app") do if find("app", i).a.text == "Word5" then w5 = find("app", i) end end
+  ok(w5 and w5.tip:find("Right-click: pin to the top", 1, true), "a word says how to pin it", w5 and w5.tip)
+  w5.scripts.OnClick(w5, "RightButton") D.Paint()
+  local top = find("app", 1)
+  ok(top.a.text == "Word5" and top.a.tone == "gold" and top.tip:find("Right-click: unpin", 1, true), "right-click: pinned on top, its name gold", top.a.text)
+  ok(D.Store().top["BiSWords:w5"] == true and find("app", 2).a.text == "Carded", "kept in the save; the rest still A to Z", find("app", 2).a.text)
+  click(top)
+  ok(D.page == "BiSWords:w5", "a pinned word still opens its app", D.page)
+  D.page = "home" D.Paint()
+  D.fight = true find("app", 1).scripts.OnClick(find("app", 1), "RightButton") D.fight = nil
+  ok(D.Store().top["BiSWords:w5"] == true, "nothing moves in a fight")
+  find("app", 1).scripts.OnClick(find("app", 1), "RightButton") D.Paint()
+  ok(D.Store().top["BiSWords:w5"] == nil and find("app", 1).a.text == "Carded", "right-click again: back in its place")
+  -- a catalogue icon steps aside for the addon's own app of that name (Arn's phone: Gamba, Memories, Nebbinator twice)
+  D.Register{ owner = "BiSKit", key = "app", name = "Kitbag", icon = "Kb", catalog = true, about = "the catalogue's", page = { rows = function() return {} end } }
+  D.Register{ owner = "BiSLone", key = "app", name = "Lonely", icon = "Lo", catalog = true, about = "nobody else", page = { rows = function() return {} end } }
+  D.Paint()
+  local kits, lone = 0, false
+  for i = 1, count("app") do local x = find("app", i).a.text if x == "Kitbag" then kits = kits + 1 end if x == "Lonely" then lone = true end end
+  ok(kits == 1 and lone, "one Kitbag (the addon's own), and a catalogue icon nobody else has stays", kits)
+  D.defs["BiSKit:app"].hidden, D.defs["BiSLone:app"].hidden = true, true
   for i = 1, 24 do D.defs["BiSWords:w" .. i].hidden = true end
   D.defs["BiSWords:card"].hidden = true
   for _, d in ipairs(others) do d.hidden = nil end

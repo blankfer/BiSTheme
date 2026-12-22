@@ -68,6 +68,11 @@ Read ../_bisdev/CLAUDE.md first.
   band + two strips + a quarter of `D.DISC` (the game's TempPortraitAlphaMask) per corner, radius capped at half the short side
   (`RR:Fit`). Used for every piece's ground and hover light, the phone, the header and its boxes/buttons, pulled-out windows and
   pins (DeckWindows / DeckPins minor 2). `D.RADIUS` = the radii. A piece's left bar stops short of the corners.
+- Deck.lua MINOR 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): `D.Icons` answers the
+  apps PINNED first, then the rest, each A to Z by name (gray ones where their name puts them). Right-click a word or an icon (the
+  pad's X too) = `D.TogglePin(id)`, kept in `st.top` (`D.TopList`, `D.Pinned`); a pinned name is gold, the tooltip says how. A
+  CATALOGUE icon (DeckApps MINOR 4 marks them `catalog = true`) steps aside when the addon handed in its own app of the same name
+  (Arn's phone showed Gamba, Memories and Nebbinator twice).
 - `DeckAct.lua` (DECKACT_MINOR 1, 21 Dec 2026; Arn on Consumes: the GCD, the oil's cast bar, eating's 10 s): WHAT A PRESS IS
   DOING, on every secure item / spell piece of the deck with no app code - the item's (spell's) cooldown as the client's own
   Cooldown sweep over the chip (`D.ActCool`, set only on a change), a cast that starts right after a press as a fill + seconds,
