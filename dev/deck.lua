@@ -2347,6 +2347,43 @@ do
   D.page = "home"
 end
 
+-- THE BIG ARROW (23 Dec 2026, DeckNav.lua: Arn picked "phone 2", one huge arrow and a number)
+do
+  assert(loadfile("DeckNav.lua"))()
+  local turn, asked, big, mapped = 0.5, 0, "112 yd", 0
+  local hero = { art = "nav", share = 0.55, file = "Interface\\AddOns\\X\\Media\\NavArrow", big = big, small = "Blood of Heroes",
+    turn = function() asked = asked + 1 return turn end,
+    map = function() mapped = mapped + 1 return { reach = 100, line = { 0, 0, 0, 60, 500, 60, 900, 900, 950, 900 }, dots = { { 0, 60, "gold", 6 }, { 900, 0, "gold" } } } end }
+  D.Register{ owner = "BiSNav", key = "n", name = "Nav", order = 0.1, page = { hero = function() return hero end,
+    boxes = function() return { { "A", "1" } } end, keys = function() return { { word = "END", fn = function() end } } end } }
+  D.Store().sw = {}
+  D.Show() D.Flip("portrait") D.Size(260, 462) D.Open("BiSNav:n") D.Paint()
+  local w = find("hero")
+  local v = w and w.nav
+  ok(v and v.shown and v.arrow.tex == hero.file and v.a.text == "112 yd" and v.c.text == "Blood of Heroes", "the arrow, the number, the name")
+  ok(w.h > 462 * 0.4, "it takes more of the page than a picture does", w.h)
+  asked, mapped = 0, 0 D.Paint()
+  ok(asked == 1 and mapped == 1, "painted: asked once each", asked .. "/" .. mapped)
+  local function shown(list) local k = 0 for _, x in ipairs(list) do if x.shown then k = k + 1 end end return k end
+  ok(shown(v.lines) == 2 and shown(v.dots) == 1, "the strip: what is inside it, no more", shown(v.lines) .. "/" .. shown(v.dots))
+  for _, l in ipairs(v.lines) do if l.shown then for _, e in ipairs({ l.from, l.to }) do
+    ok(e[1] >= v.sx - 0.01 and e[1] <= v.sx + v.sw + 0.01 and e[2] >= v.sy - 0.01 and e[2] <= v.sy + v.sh + 0.01, "a line never leaves the strip", e[1] .. "," .. e[2]) end end end
+  local tick2 = v.scripts.OnUpdate
+  asked, mapped = 0, 0
+  for _ = 1, 60 do tick2(v, 1 / 60) end
+  ok(asked <= D.NAV_FPS and asked >= 10 and mapped <= D.NAV_MAP and mapped >= 4, "a second: at most 20 turns and 8 maps", asked .. "/" .. mapped)
+  turn = nil D.NavTurn(v) ok(v.arrow.alpha == 0.25, "nothing to point at: faint, never a wrong way")
+  turn = 0 D.NavTurn(v) ok(v.arrow.alpha == 1, "and back")
+  hero.turn = function() error("broken") end D.NavTurn(v) ok(v.arrow.alpha == 0.25, "an addon that breaks does not take the phone with it")
+  hero.turn = nil
+  D.Size(220, 300) D.Paint()
+  w = find("hero")
+  if w then ok(w.nav.arrow.h + 40 <= w.h, "a small phone: the arrow stays in its card", w.nav.arrow.h .. " in " .. w.h) end
+  D.Size(260, 462) D.page = "home" D.Paint()
+  for _, x in ipairs(D.frame.pieces) do ok(not (x.shown and x.nav and x.nav.shown), "another page: no arrow left on it") end
+  D.defs["BiSNav:n"] = nil
+end
+
 -- AN ITEM'S QUALITY IN A KIT WITHOUT THE BiSTheme ADDON (22 Dec 2026: greens and epics came out white in every embedded copy). Last:
 -- it loads a kit of its own.
 do
