@@ -21,11 +21,12 @@ local function node(kind, parent, template)
   function M:RegisterEvent(e) self.events[e] = true end
   function M:RegisterUnitEvent(e, u) if type(u) ~= "string" then error("RegisterUnitEvent wants a unit", 2) end self.events[e] = u end
   function M:SetCooldown(s, d) if type(s) ~= "number" or type(d) ~= "number" then error("SetCooldown wants numbers", 2) end self.cdSet = (self.cdSet or 0) + 1 self.cdAt, self.cdDur = s, d end
+  if kind == "Cooldown" then function M:HookScript(k, fn) if k ~= "OnCooldownDone" then error("HookScript: " .. tostring(k), 2) end self.scripts[k] = fn end end
   function M:SetHideCountdownNumbers(v) self.noNumbers = v end
   function M:UnregisterEvent(e) self.events[e] = nil end
   function M:SetPoint(...) self.pts[#self.pts + 1] = { ... } end
   function M:ClearAllPoints() self.pts = {} end
-  function M:SetAllPoints() self.all = true end
+  function M:SetAllPoints(to) self.all, self.over_ = true, to end
   function M:GetPoint() return "RIGHT", UIParent, "RIGHT", -33, 12 end
   function M:SetSize(w, h) if type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then error("SetSize wants numbers over 0: " .. tostring(w) .. " " .. tostring(h), 2) end self.w, self.h = w, h end
   function M:SetWidth(w) self.w = w end
@@ -1683,6 +1684,7 @@ end
 do
   assert(loadfile("DeckAct.lua"))()
   local clock, cds, cast, auras = 500, {}, nil, {}
+  local keepS = rawget(_G, "C_Spell")
   local keepT, keepC, keepU, keepA = _G.GetTime, rawget(_G, "C_Container"), rawget(_G, "UnitCastingInfo"), rawget(_G, "C_UnitAuras")
   _G.GetTime = function() return clock end
   _G.C_Container = { GetItemCooldown = function(id) local c = cds[id] if c then return c[1], c[2], 1 end return 0, 0, 1 end }
@@ -1765,6 +1767,66 @@ do
   press("Fish") hear("UNIT_SPELLCAST_SUCCEEDED", "player", "c7", 18233) run(1)
   hear("PLAYER_REGEN_DISABLED")
   ok(D.actRun == nil and not D.actTick.on and next(ev.events) == nil, "a pull: all of it put away")
+  -- A SMALL ONE, ALWAYS (22 Dec, Arn on Processing: "uses a giant cooldown sweep use a small one like the consume one"): rows whose
+  -- right end is SKIP, all the same spell, and the wide button under them
+  do
+    ok(flask.actCd.over_ == flask.vb and not flask.actBox, "a row with its own chip: swept over the chip, no second one")
+    local spells = {}
+    _G.C_Spell = { GetSpellCooldown = function(n) local c = spells[n] return c and { startTime = c[1], duration = c[2] } or { startTime = 0, duration = 0 } end }
+    local gone
+    local function de(k) return { word = "DISENCHANT", spell = "Disenchant", bag = 0, slot = k, guid = "Item-" .. k } end
+    D.Register{ owner = "BiSAct", key = "b", name = "Take apart", order = 0.2, page = {
+      rows = function() local out = {} for k = gone and 2 or 1, 3 do out[#out + 1] = { pic = 134400, text = "Robe " .. k, right = k == 3 and "BOUND" or "", act = de(k), side = { word = "SKIP", fn = function() end } } end
+        out[#out + 1] = { text = "No picture", act = de(9), side = { word = "SKIP", fn = function() end } } return out end,
+      big = function() local a = de(gone and 2 or 1) a.word = "NEXT: Robe " .. (gone and 2 or 1) return a end } }
+    D.Open("BiSAct:b") lay(D.frame) D.Paint() lay(D.frame) D.Paint()
+    local r1, r2, bare, big = row("Robe 1"), row("Robe 2"), row("No picture"), find("big")
+    ok(r1 and r2 and bare and big and btn("Robe 1") and not (r1.vb and r1.vb.shown), "secure rows with SKIP: no chip of their own")
+    ok(big.w > D.ACT_WIDE and not (big.actBox and big.actBox.shown) and not (r1.actBox and r1.actBox.shown), "nothing cooling: nothing on them")
+    spells.Disenchant = { clock, 1.5 }
+    D.Paint()
+    ok(r1.actCd.shown and r1.actCd.over_ == r1.pic and r1.pic.w <= 28, "the global cooldown: over the row's picture only", r1.pic and r1.pic.w)
+    ok(not (r1.actBox and r1.actBox.shown), "and no empty chip beside SKIP")
+    ok(bare.actCd.over_ == bare.actBox and bare.actBox.shown and bare.actBox.w == 18, "a row without a picture: a small square")
+    local bp2 = bare.actBox.pts[1]
+    ok(bp2 and bp2[1] == "RIGHT" and bp2[4] <= -52, "left of SKIP, never on it", bp2 and bp2[4])
+    ok(big.actCd.over_ == big.actBox and big.actBox.shown and big.actBox.w == 18 and big.a.text == "NEXT: Robe 1", "the wide button: a small square at its end, its words untouched")
+    big.actCd.scripts.OnCooldownDone(big.actCd)
+    ok(not big.actCd.shown and not big.actBox.shown, "over: the square goes with it, no paint needed")
+    spells.Disenchant = nil D.Paint()
+    ok(not r1.actCd.shown and not bare.actBox.shown, "and the others at the next paint")
+    press("Robe 1") spells.Disenchant = { clock, 1.5 }
+    cast = { clock * 1000, (clock + 3) * 1000 }
+    hear("UNIT_SPELLCAST_START", "player", "c9", 13262) run(1.5)
+    ok(r1.a.text == "Robe 1" and r2.a.text == "Robe 2", "taking one apart: every name stays", r1.a.text .. " / " .. r2.a.text)
+    local bar = r1.actBox and r1.actBox.actFill
+    ok(r1.actBox.shown and r1.actBox.w == D.ACT_W and r1.actBox.v.text == "1.5" and bar.shown and math.abs(bar.w - D.ACT_W / 2) < 3, "the one pressed counts, on a small chip", r1.actBox.v.text)
+    ok(not (r2.actBox and r2.actBox.shown), "the others do not: another item's press")
+    ok(big.actBox.shown and big.actBox.v.text == "1.5" and big.a.text == "NEXT: Robe 1", "the wide button aims at the same one: its small chip counts too")
+    hear("UNIT_SPELLCAST_SUCCEEDED", "player", "c9", 13262)
+    ok(r1.actBox.v.text == "DONE" and not bar.shown, "DONE on it", r1.actBox.v.text)
+    spells.Disenchant = nil cast = nil run(3)
+    ok(not r1.actBox.shown and not big.actBox.shown, "then the chips are gone")
+    press("Robe 1") cast = { clock * 1000, (clock + 3) * 1000 } hear("UNIT_SPELLCAST_START", "player", "c10", 13262) run(0.5)
+    gone = true D.Paint()
+    local n = 0 for _, w in ipairs(D.frame.pieces) do if w.shown and w.actBox and w.actBox.shown then n = n + 1 end end
+    ok(n == 0, "its item gone in the middle: no chip left on the row that took its place", n)
+    gone = nil D.Paint()
+    D.Register{ owner = "BiSAct", key = "c", name = "Words", order = 0.3, page = { rows = function() return { { text = "one" }, { text = "two" }, { text = "three" }, { text = "four" } } end } }
+    for _, to in ipairs({ "BiSAct:a", "BiSAct:c" }) do
+      D.Open("BiSAct:b") lay(D.frame) D.Paint() lay(D.frame) D.Paint()
+      ok(D.actRun and row("Robe 1").actBox.shown, "still being taken apart: its chip counts again")
+      D.Open(to) lay(D.frame) D.Paint() lay(D.frame) D.Paint()
+      for _, w in ipairs(D.frame.pieces) do if w.actBox and w.actBox.shown then n = n + 1 end end
+      ok(n == 0, "another page in the middle of it: no chip left on its rows (" .. to .. ")", n)
+    end
+    D.ActStop() cast = nil D.defs["BiSAct:c"] = nil
+    D.Open("BiSAct:a") lay(D.frame) D.Paint() lay(D.frame) D.Paint()
+    for _, w in ipairs(D.frame.pieces) do if w.actBox and w.actBox.shown then n = n + 1 end end
+    ok(n == 0, "another page: none left behind")
+    D.defs["BiSAct:b"] = nil _G.C_Spell = keepS
+    flask, fish, oil = row("Flask"), row("Fish"), row("Oil")
+  end
   -- LEAN: a second of the bar running asks the client little
   do
     local Cost = dofile("../_bisdev/dev/cost.lua")

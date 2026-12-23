@@ -81,7 +81,7 @@ Read ../_bisdev/CLAUDE.md first.
   visit)`: visit = the phone itself is off, so DONE / home / Escape close it all and the save never says open. New on any row:
   `sw` = true / false (a pill, `D.Pill`), `seg = { values, at, pick }` (every choice in sight, DeckLayout 6 `L.SEG`), `flush`
   (words from the left edge), `over(bool)` (told when the mouse is on it or its keys).
-- `DeckAct.lua` (DECKACT_MINOR 1, 21 Dec 2026; Arn on Consumes: the GCD, the oil's cast bar, eating's 10 s): WHAT A PRESS IS
+- `DeckAct.lua` (DECKACT_MINOR 2: the sweep and the count are ALWAYS small, 22 Dec - a row whose right end is a key of its own (SKIP) is swept over its picture and counts on a small chip beside the key, a button wider than D.ACT_WIDE on a small chip at its right end; a spell aimed at a bag slot is its own press, so one Disenchant does not count on every row. 21 Dec 2026; Arn on Consumes: the GCD, the oil's cast bar, eating's 10 s): WHAT A PRESS IS
   DOING, on every secure item / spell piece of the deck with no app code - the item's (spell's) cooldown as the client's own
   Cooldown sweep over the chip (`D.ActCool`, set only on a change), a cast that starts right after a press as a fill + seconds,
   `eat = <s>` on a button = "EAT 7" counting to the buff (getting up = STOP, judged only on an eating aura once seen), DONE/STOP
