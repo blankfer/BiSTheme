@@ -57,7 +57,7 @@ local function node(kind, parent)
   function M:HasFocus() return false end
   return setmetatable(f, { __index = function(_, k) return M[k] or (type(k) == "string" and k:match("^%u") and function() end) or nil end })
 end
-function CreateFrame(kind, name, parent) local f = node(kind, parent or ROOT) if name then _G[name] = f end return f end
+function CreateFrame(kind, name, parent) local f = node(kind, parent or ROOT) if kind == "PlayerModel" then local h = f:CreateTexture(nil, "ARTWORK") h:SetTexture("head") h:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0) h:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0) f.GetModelFileID = function() return 1 end end if name then _G[name] = f end return f end
 UIParent = ROOT ROOT.GetWidth = function() return 1800 end ROOT.GetHeight = function() return 1200 end ROOT.shown = true
 UISpecialFrames, issecretvalue = {}, nil
 function GetTime() return 100 end
@@ -67,7 +67,7 @@ function UnitGUID() return "p" end
 date = function(f) return f == "%H" and "20" or "16:16" end
 RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
 
-for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckNav.lua", "DeckStatus.lua", "DeckRing.lua", "DeckWindows.lua" }) do assert(loadfile(f))() end
+for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckNav.lua", "DeckFace.lua", "DeckStatus.lua", "DeckRing.lua", "DeckWindows.lua" }) do assert(loadfile(f))() end
 local T = BiSTheme
 local D = T.Deck
 local store = {}
@@ -140,6 +140,7 @@ local function draw(root, ox, oy, name)
           if c and c[2] - c[1] < 0.9 then local k = (c[1] == 0 and (c[3] == 0 and "top-left" or "bottom-left") or (c[3] == 0 and "top-right" or "bottom-right")) round = ("border-%s-radius:%.2fpx;"):format(k, w) else round = "border-radius:50%;" end
         elseif f.tex == "arrow" then round = "clip-path:polygon(50% 5%,85% 90%,50% 70%,15% 90%);" end
         put(('<div style="%s%sbackground:%s"></div>'):format(at, round, rgba(f.col, a)))
+      elseif f.tex == "head" then put(('<div style="%s"><i style="position:absolute;left:26%%;top:4%%;width:48%%;height:62%%;border-radius:46%%;background:#b98a6a"></i><i style="position:absolute;left:6%%;top:64%%;width:88%%;height:36%%;border-radius:45%% 45%% 0 0;background:#5a6b8c"></i></div>'):format(at))
       elseif f.tex then put(('<div style="%sborder-radius:3px;background:linear-gradient(135deg,#3b8f6b,#22406b);opacity:%.2f"></div>'):format(at, a)) end
     end
   end
@@ -153,14 +154,14 @@ local function talk(mine)
     { bubble = mine, text = "omw" }, { bubble = "note", mine = true, text = "Test: likes it", ink = "gold" }, { bubble = "them", text = ". . ." } }
 end
 local function chat(key, mine)
-  D.Register{ owner = "Pic", key = key, name = "Messages", hidden = true, page = { title = function() return "Test Friend" end, kicker = function() return mine == "blue" and "In a fight, Tirisfal Glades" or "Away, Orgrimmar" end, kickInk = function() return mine == "blue" and "red" or "gold" end,
+  D.Register{ owner = "Pic", key = key, name = "Messages", hidden = true, page = { title = function() return "Test Friend" end, kicker = function() return mine == "blue" and "In a fight, Tirisfal Glades" or "Away, Orgrimmar" end, kickInk = function() return mine == "blue" and "red" or "gold" end, face = function() return mine == "blue" and { key = "t", unit = "target" } or nil end,
     last = function() return key end, rows = function() return talk(mine) end, keys = function() return { { word = "YES", fn = print }, { word = "5 MIN", fn = print }, { word = "NO", fn = print }, { word = "INVITE", fn = print } } end,
     find = function() return { low = true, max = 500, hint = "write to Test Friend", get = function() return "" end, set = function() end, enter = function() end } end } }
 end
 chat("blue", "blue") chat("green", "green")
 D.Register{ owner = "Pic", key = "list", name = "Messages", hidden = true, page = { kicker = function() return "3 new" end, find = function() return { hint = "a name, or words", get = function() return "" end, set = function() end } end,
   rows = function() local o = {} for i, x in ipairs({ { "Totemguy Storm", "can you get me 20 candles?", "NEW 2" }, { "Test Friend", "You: omw", "now" }, { "Priestess Light", "ty!", "12 min" }, { "Mike", "you on tonight?", "3 h" }, { "Somebody Withalongname", "lf crusader, my mats, 10g tip if you can do it now", "2 d" } }) do
-    o[i] = { text = x[1], sub = x[2], right = x[3], ink = i == 1 and "gold" or "dim", pic = "Interface\\Icons\\INV_Letter_15", dot = ({ "red", "good", "gold", "dim" })[i], verb = ">", act = { word = "read", peek = true, fn = print } } end return o end } }
+    o[i] = { text = x[1], sub = x[2], right = x[3], ink = i == 1 and "gold" or "dim", pic = "Interface\\Icons\\INV_Letter_15", dot = ({ "red", "good", "gold", "dim" })[i], verb = ">", face = { key = x[1], display = i ~= 4 and 5486 or nil }, act = { word = "read", peek = true, fn = print } } end return o end } }
 D.WinCan = function(id) local d = D.defs[id] return d and d.page and d or nil end      -- (these pages are hidden ones, and still show POP OUT)
 D.OnEvent("PLAYER_LOGIN")
 local pages = arg[2] == "chat" and { { "Pic:list", "The list" }, { "Pic:blue", "Two phones" }, { "Pic:green", "Everybody else" } } or { { "home", "Home" }, { "Pic:con", "Consumes" }, { "Pic:nav", "Nav" }, { "set:look", "Look" }, { "settings", "Settings" }, { "switches", "The phone" } }

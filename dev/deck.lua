@@ -2535,6 +2535,119 @@ do
   D.page = "home"
 end
 
+-- A REAL HEAD ON A ROW (23 Dec 2026, DeckFace.lua: Arn picked B, "Popping out")
+do
+  assert(loadfile("DeckFace.lua"))()
+  local realCF, models, clock, realTime = CreateFrame, {}, 500, GetTime
+  GetTime = function() return clock end
+  local slow, blind = {}, {}                                 -- (what loads late; units whose body never comes)
+  CreateFrame = function(kind, ...)
+    local f = realCF(kind, ...)
+    if kind == "PlayerModel" then
+      models[#models + 1] = f
+      f.sets, f.file = 0, 0
+      local function dress(what) f.sets, f.what = f.sets + 1, what f.file = f:IsShown() and not slow[what] and not blind[what] and 77 or 0 end      -- (hidden: loads nothing)
+      f.ClearModel = function() f.what, f.file = nil, 0 end
+      f.SetUnit = function(_, u) assert(type(u) == "string") dress(u) end
+      f.SetDisplayInfo = function(_, d) assert(type(d) == "number") dress(d) end
+      f.GetModelFileID = function() return f.file end
+      f.SetPortraitZoom = function(_, z) f.zoom = z end
+      f.SetFacing = function(_, y) f.yawSet = y end
+      f.SetPaused = function(_, v) f.paused = v end
+    end
+    return f
+  end
+  local who, top = {}, nil
+  for i = 1, 5 do who[i] = { key = "p" .. i, display = 1000 + i } end
+  who[4] = { key = "p4" }
+  D.Register{ owner = "BiSFace", key = "f", name = "Faces", order = 0.1, page = { title = function() return "Mo" end, kicker = function() return "Away" end, face = function() return top end,
+    rows = function() local o = {} for i, w in ipairs(who) do o[i] = { text = "Name " .. i, sub = "words", pic = "letter", dot = "good", face = w or nil, act = { word = "read", peek = true, fn = function() end } } end return o end } }
+  D.Store().sw = {}
+  D.Show() D.Flip("portrait") D.Size(260, 462) D.Open("BiSFace:f") D.Paint()
+  local function rowsUp() local o = {} for _, w in ipairs(D.frame.pieces) do if w:IsShown() and w.kind == "row" then o[#o + 1] = w end end return o end
+  local rs = rowsUp()
+  ok(#rs == 5 and #models == 4, "a model a person, none for somebody nobody knows", #models)
+  ok(rs[1].head and rs[1].head.what == 1001 and rs[1].head:IsShown() and not rs[1].pic:IsShown(), "their body; the picture steps aside")
+  ok(rs[4].head == nil and rs[4].pic:IsShown() and rs[4].room == rs[1].room, "nobody known: the picture, in the same room, so the names stand under each other")
+  ok(rs[1].head.h > rs[1].h + 8 and rs[1].head.h <= rs[1].h + D.FACE.up, "the head stands up out of its row", rs[1].head.h .. " / " .. rs[1].h)
+  ok(rs[1].how:IsShown() and rs[1].howOn:GetFrameLevel() > rs[1].head:GetFrameLevel(), "the light is over the head, not behind it")
+  local sets = 0 for _, v in ipairs(models) do sets = sets + v.sets end
+  for _ = 1, 5 do D.Paint() end
+  local again = 0 for _, v in ipairs(models) do again = again + v.sets end
+  ok(again == sets, "painted again: nobody is dressed twice", again)
+  -- the list moves: the same model goes along
+  local mine = rs[1].head
+  table.insert(who, 1, table.remove(who, 5)) D.Paint() rs = rowsUp()
+  ok(rs[2].head == mine and mine.sets == 1, "the list moves: the head goes along, not dressed again")
+  -- still, until the mouse is on it
+  ok(mine.scripts.OnUpdate == nil, "still: nothing runs")
+  mine.zoom, mine.yawSet = nil, nil mine.scripts.OnModelLoaded(mine) ok(mine.zoom == D.FACE.zoom and mine.yawSet == D.FACE.side, "loaded: the camera on the head again, turned a little away")
+  rs[2].scripts.OnEnter(rs[2]) ok(mine.paused == false and mine.scripts.OnUpdate, "the mouse is on them: awake")
+  for _ = 1, 30 do if mine.scripts.OnUpdate then mine.scripts.OnUpdate(mine, 1 / 60) end end
+  ok(mine.yawSet == 0 and mine.scripts.OnUpdate == nil and mine.paused == false, "turned to you, then no more ticks, and it breathes", tostring(mine.yawSet))
+  rs[2].scripts.OnLeave(rs[2]) for _ = 1, 30 do if mine.scripts.OnUpdate then mine.scripts.OnUpdate(mine, 1 / 60) end end
+  ok(mine.yawSet == D.FACE.side and mine.scripts.OnUpdate == nil and mine.paused == true, "the mouse is gone: away again, still")
+  -- near: themselves; gone again: they stay themselves
+  who[2].unit = "party1" D.Paint() ok(mine.what == "party1", "they come near: their own character")
+  who[2].unit = nil D.Paint() ok(mine.what == "party1" and mine:IsShown(), "they walk off: still their own face")
+  -- slow to load: the picture until it is there, asked again a few times, then left alone
+  slow[2000] = true who[1] = { key = "new", display = 2000 } D.Paint() rs = rowsUp()
+  local late = rs[1].head
+  ok(rs[1].pic:IsShown() and D.ticking, "not drawn yet: the picture, and it looks again")
+  local had = late.sets for _ = 1, 5 do D.Paint() end ok(late.sets == had, "not at every paint", late.sets)
+  for _ = 1, 12 do clock = clock + 1 D.Paint() end
+  ok(late.sets == 6, "asked again five times at most", late.sets)
+  who[1] = { key = "p5", display = 1005 } D.Paint() who[1] = { key = "new", display = 2000 } D.Paint() clock = clock + 1 D.Paint()
+  ok(late.sets == 8, "away from the page and back: tried once more", late.sets)
+  slow[2000] = nil late.file = 77 D.Paint() ok(not rowsUp()[1].pic:IsShown(), "there at last: the head")
+  -- in sight, but the game draws nothing: their race stands in
+  blind.raid7 = true who[1] = { key = "blind", unit = "raid7", display = 2001 } D.Paint()
+  for _ = 1, 8 do clock = clock + 1 D.Paint() end
+  ok(rowsUp()[1].head.what == 2001, "a body that never comes: one of their race", tostring(rowsUp()[1].head.what))
+  -- the head over a conversation
+  local function left(w) for _, p in ipairs(w.pts) do if p[1] == "TOPLEFT" then return p[4], -p[5] end end end
+  for _, look in ipairs({ "dark", "glass", "cards" }) do
+    D.SetTheme(look) top = nil D.Paint() local x0 = left(find("title"))
+    top = { key = "top", display = 1001 } D.Paint()
+    local x1, y1 = left(find("title")) local x2, y2 = left(find("kicker"))
+    ok(x1 - x0 == D.FACE.title.room and x2 >= x1 and y2 > y1, look .. ": the name moves over for the head, the line stands under it", x1 - x0)
+    local v = D.frame.faces.top
+    local lx, ly = v.pts[1][4], v.pts[1][5]
+    ok(v:IsShown() and lx - v.w / 2 >= -D.FACE.title.room - 4 and lx + v.w / 2 <= 4 and ly == -T.DECK_L.KICK, look .. ": and it stands in that room, down to the line", lx)
+    local first = select(2, left(rowsUp()[1]))
+    ok(first - D.FACE.up >= y2 + T.DECK_L.KICK, look .. ": the first head does not stand in the line over it", first)
+  end
+  D.SetTheme("dark") D.Paint()
+  ok(D.FaceDrawn("top") == true and D.FaceDrawn("nobody") == nil, "over a conversation too; and it says who has drawn")
+  -- a fight, a clean screenshot: gone, and back
+  local f = D.frame
+  local function up() local n = 0 for _, v in pairs(f.faces) do if v:IsShown() then n = n + 1 end end return n end
+  ok(up() == 5, "five heads up", up())
+  D.fight = true D.Paint() ok(up() == 0 and rowsUp()[1].pic:IsShown(), "a fight: no heads, the pictures", up()) D.fight = nil D.Paint() ok(up() == 5, "after it: back", up())
+  local UA = UIParent.GetAlpha UIParent.GetAlpha = function() return 0 end D.UiAlpha() ok(up() == 0, "the interface faded for a picture: gone at once", up()) UIParent.GetAlpha = UA D.UiAlpha() D.Paint() ok(up() == 5, "and back")
+  -- many people: the models are used again, never more than FACE.most
+  for r = 1, 8 do for i = 1, 5 do who[i] = { key = "m" .. r .. i, display = 3000 + r * 10 + i } end D.Paint() end
+  local n = 0 for _ in pairs(f.faces) do n = n + 1 end
+  ok(n <= D.FACE.most and #models <= D.FACE.most + 1 and rowsUp()[3].head.what == 3083, "forty people: the same few models", n .. " / " .. #models)
+  -- (a model that was somebody's own body, now somebody else's)
+  who[1].unit = "party3" D.Paint() local own = rowsUp()[1].head ok(own.what == "party3", "one of them near")
+  local all = {} for r2 = 1, 4 do for i = 1, 5 do who[i] = { key = "n" .. r2 .. i, display = 4000 + r2 * 10 + i } end D.Paint() for _, w in ipairs(rowsUp()) do if w.head == own then all[#all + 1] = own.what end end end
+  ok(all[1] and all[1] ~= "party3", "used again: never the last one's face", tostring(all[1]))
+  local most = D.FACE.most D.FACE.most = 4 f.faces = {} D.Paint() local heads = {} for _, w in ipairs(rowsUp()) do if w.head then heads[w.head] = (heads[w.head] or 0) + 1 end end
+  local n3, two = 0, 0 for _, c in pairs(heads) do n3 = n3 + 1 if c > 1 then two = two + 1 end end ok(n3 == 3 and two == 0 and rowsUp()[5].pic:IsShown(), "more people than models: the rest keep their picture, nobody's is taken", n3 .. " / " .. two) D.FACE.most = most f.faces = {} D.Paint()
+  -- a page without heads: the rows stand as they always did
+  local far = select(2, left(rowsUp()[2])) - select(2, left(rowsUp()[1]))
+  local kept = { unpack(who) } for i = 1, 5 do who[i] = false end D.Paint() local bare = rowsUp()
+  ok(bare[1].room == nil and bare[1].head == nil and bare[1].pic:IsShown(), "no heads: the rows as before, nothing left of the last ones")
+  ok(far - (select(2, left(bare[2])) - select(2, left(bare[1]))) == D.FACE.gap, "with heads: room between the rows", far) for i = 1, 5 do who[i] = kept[i] end D.Paint()
+  -- lean: a list that stands asks one thing a head
+  local asks = 0 for _, v in pairs(f.faces) do local g = v.GetModelFileID v.GetModelFileID = function(...) asks = asks + 1 return g(...) end end
+  D.Paint() ok(asks <= 3 * 6, "a paint: a few questions a head", asks)
+  -- another page: none of them left standing
+  D.page = "home" D.Paint() ok(up() == 0, "another page: none left behind", up())
+  D.defs["BiSFace:f"] = nil CreateFrame, GetTime = realCF, realTime D.Hide()
+end
+
 -- THE BIG ARROW (23 Dec 2026, DeckNav.lua: Arn picked "phone 2", one huge arrow and a number)
 do
   assert(loadfile("DeckNav.lua"))()
