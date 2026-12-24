@@ -71,7 +71,7 @@ local laid = 0
 -- (as it was, and every look of DeckLook.lua that puts its parts elsewhere)
 local LOOKS = { { name = "", row = L.ROW } }
 for _, t in ipairs(T.DeckLook.THEMES) do if t.shape then LOOKS[#LOOKS + 1] = { name = " " .. t.key, slots = t.shape.slots, row = t.shape.slots.row } end end
-ok(#LOOKS == 4, "the three looks are swept too", #LOOKS)
+ok(#LOOKS == 5, "the four looks are swept too", #LOOKS)
 local CLICKS = { settile = 1, more = 1, status = 1, morecards = 1, close = 1, shape = 1, gear = 1, back = 1, home = 1, card = 1, app = 1, railapp = 1, dock = 1, tab = 1, row = 1, big = 1, key = 1, link = 1, step = 1, preset = 1, switch = 1, size = 1, more = 1, appprev = 1, appnext = 1 }
 for name, v in pairs(VIEWS) do
  for _, look in ipairs(LOOKS) do

@@ -34,7 +34,9 @@ local function node(kind, parent)
   function M:GetEffectiveScale() return 1 end
   function M:SetFrameLevel(l) self.level = l end
   function M:GetFrameLevel() return self.level end
-  function M:SetColorTexture(r, g, b, a) self.col, self.solid = { r, g, b, a or 1 }, true end
+  function M:SetColorTexture(r, g, b, a) self.col, self.solid, self.tex = { r, g, b, a or 1 }, true, nil end
+  function M:CreateMaskTexture() local m = node("Mask", self) return m end
+  function M:AddMaskTexture(m) self.mask = m end
   function M:SetVertexColor(r, g, b, a) self.col = { r, g, b, a or 1 } end
   function M:SetTexture(t) self.tex = t end
   function M:SetTexCoord(a, b, c, d) self.co = { a, b, c, d } end
@@ -58,6 +60,7 @@ local function node(kind, parent)
   function M:SetStartPoint(p, _, x, y) self.p1, self.low, self.mid = { x, y }, p == "BOTTOMLEFT", p == "CENTER" end
   function M:SetEndPoint(_, _, x, y) self.p2 = { x, y } end
   function M:SetThickness(t) self.thick = t end
+  function M:SetGradient(_, a, b) self.grad = { a, b } end
   function M:HasFocus() return false end
   return setmetatable(f, { __index = function(_, k) return M[k] or (type(k) == "string" and k:match("^%u") and function() end) or nil end })
 end
@@ -68,10 +71,10 @@ function GetTime() return 100 end
 function GetServerTime() return 1000 end
 function InCombatLockdown() return false end
 function UnitGUID() return "p" end
-date = function(f) return f == "%H" and "20" or "16:16" end
+date = function(f) return f == "%H" and "20" or f:find("%A", 1, true) and "Wednesday, December 23" or "16:16" end
 RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
 
-for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckStatus.lua", "DeckRing.lua", "DeckNotify.lua", "DeckWindows.lua" }) do assert(loadfile(f))() end
+for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckStatus.lua", "DeckRing.lua", "DeckNotify.lua", "DeckWall.lua", "DeckWindows.lua" }) do assert(loadfile(f))() end
 local T = BiSTheme
 local D = T.Deck
 local store = {}
@@ -135,7 +138,9 @@ local function draw(root, ox, oy, name)
       local cut = f.parent while cut and cut ~= root and not cut.clips do cut = cut.parent end      -- (a window that cuts: DeckScroll.lua)
       if cut and cut.clips then
         local cl, ct, cw, ch = box(cut)
-        if t + h <= ct or t >= ct + ch then at = at .. "display:none;" .. "visibility:hidden;"
+        if f.tex and tostring(f.tex):find("^walls/") then at = at .. ("clip-path:inset(%.2fpx %.2fpx %.2fpx %.2fpx);"):format(math.max(0, ct - t), math.max(0, l + w - cl - cw), math.max(0, t + h - ct - ch), math.max(0, cl - l)) end
+        if at:find("clip%-path") then
+        elseif t + h <= ct or t >= ct + ch then at = at .. "display:none;" .. "visibility:hidden;"
         elseif t < ct or t + h > ct + ch then at = at .. ("clip-path:inset(%.2fpx -99px %.2fpx -99px);"):format(math.max(0, ct - t), math.max(0, t + h - ct - ch)) end
       end
       if f.kind == "FontString" then
@@ -143,6 +148,15 @@ local function draw(root, ox, oy, name)
           put(('<div style="%sdisplay:flex;align-items:%s;justify-content:%s;color:%s;font:%.1fpx \'Arial Narrow\',Arial;line-height:1.15;white-space:%s;overflow:%s;text-align:%s"><span>%s</span></div>'):format(at, f.justV == "TOP" and "flex-start" or "center",
             f.just == "RIGHT" and "flex-end" or f.just == "LEFT" and "flex-start" or "center", rgba(f.col, a), f.px, f.wrap and "normal" or "nowrap", f.wrap and "visible" or "hidden", (f.just or "center"):lower(), esc(f.text)))
         end
+      elseif f.tex and tostring(f.tex):find("^walls/") then    -- (a real picture: its cut, or turned over)
+        local c = f.co or { 0, 1, 0, 1 }
+        local u, v = math.abs(c[2] - c[1]), math.abs(c[4] - c[3])
+        local u0, v0 = math.min(c[1], c[2]), math.min(c[3], c[4])
+        if f.mask and not at:find("clip%-path") then at = at .. "clip-path:inset(0 round 20px);" elseif f.mask then at = at:gsub("clip%-path:inset%((.-)%);", "clip-path:inset(%1 round 20px);") end
+        put(('<div style="%sopacity:%.3f;background:url(%s.png);background-size:%.2f%% %.2f%%;background-position:%.2f%% %.2f%%;transform:scale(%d,%d);%s"></div>'):format(at, a, f.tex, 100 / u, 100 / v,
+          u < 0.999 and u0 / (1 - u) * 100 or 0, v < 0.999 and v0 / (1 - v) * 100 or 0, c[1] > c[2] and -1 or 1, c[3] > c[4] and -1 or 1, f.tex == "walls/corner" and "filter:brightness(0)" or ""))
+      elseif f.grad then
+        put(('<div style="%sbackground:linear-gradient(to top,%s,%s)"></div>'):format(at, rgba(f.grad[1], a), rgba(f.grad[2], a)))
       elseif f.col and w > 0 and h > 0 and (f.solid or f.tex) then
         local round = ""
         if f.tex == D.DISC then
@@ -231,6 +245,33 @@ if arg[2] == "isle" then
   end
   D.SetTheme("glass") D.page = "set:notify" D.Show() D.Paint() draw(D.frame, 700, y, "Settings") D.page = "settings" D.Paint() draw(D.frame, 1000, y, "Settings")
   D.Fold() D.Light() draw(D.foot, 30, y + 20, "Folded, something waits") D.Ring(job) pass(1) draw(D.ringFrame, 350, y, "Folded or shut: it drops from the header or the screen's top")
+end
+-- the wallpapers (`lua dev/picture.lua out.html walls <WallData.lua>`, walls/<file>.png beside out.html): locked, home, an app, on the way; by day
+if arg[2] == "walls" then
+  out = {}
+  function CreateColor(r, g, b, a) return { r, g, b, a } end
+  local ns = {}
+  assert(loadfile(arg[3]))("x", ns)
+  D.WallCorner("walls/corner", "walls/mask")
+  for _, w in ipairs(ns.WallData) do w.dir = "walls/" D.Wall(w) end
+  D.Wall{ key = "self", name = "Your face", c = ns.WallData[2].c, dir = "walls/", glass = "road-glass", face = true, layers = { { "road", a = 0.625, d = 4 }, "clock" } }
+  function SetPortraitTexture(t) t:SetTexture(D.DISC) end
+  D.Wall{ key = "pop", name = "Pop art", c = { "2a1033", "7a2f6a", "ffd23f" }, pop = true, clock = "mid", layers = { "clock" }, dir = "walls/", glass = "dragon-glass" }
+  D.NotifyCount = function() return 2 end
+  local clock, y = 100, 60
+  function GetTime() return clock end
+  D.SetTheme("wall")
+  for i, w in ipairs(D.walls) do
+    for _, mode in ipairs(i == 1 and { "dark", "light" } or { "dark" }) do
+      D.SetLook("mode", mode) D.SetWall(w.key)
+      D.page = "home" D.Show() D.Lock() D.LockRest() D.LockPaint(D.frame)
+      draw(D.frame, 30, y, w.name .. " " .. mode)
+      D.Unlock() for _ = 1, 5 do clock = clock + 0.04 D.LockTick(0.04) end
+      draw(D.frame, 330, y, "opening") D.LockRest()
+      for j, p in ipairs({ "home", "Pic:con", "Pic:nav", "settings", "set:look" }) do D.page = p D.Paint() draw(D.frame, 330 + j * 300, y, p) end
+      y = y + 530
+    end
+  end
 end
 -- the list on its way (`lua dev/picture.lua out.html glide`): at the top, half a row on, past the top, at the end
 if arg[2] == "glide" then

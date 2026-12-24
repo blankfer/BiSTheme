@@ -1561,7 +1561,7 @@ do
   D.SetLook("clear", true) ok(D.Theme().hex.dim == "ffffff" and D.Theme().hex.ground == "000000", "High contrast on any of them")
   D.SetLook("clear", nil)
   -- every kind of page, every look, day and night: painted without a word on another look's colour
-  for _, key in ipairs({ "glass", "cards", "quiet" }) do for _, mode in ipairs({ "light", "dark" }) do
+  for _, key in ipairs({ "glass", "cards", "quiet", "wall" }) do for _, mode in ipairs({ "light", "dark" }) do
     D.SetTheme(key) D.SetLook("mode", mode)
     for _, pg in ipairs({ "home", "switches", "settings", "set:look", "BiSLook:p" }) do
       D.page = pg D.Paint()
@@ -1571,10 +1571,10 @@ do
   -- the Look page
   D.SetTheme("dark") D.SetLook("mode", nil)
   D.page = "set:look" D.Dirty(true)
-  ok(find("title").a.text == "Look" and count("seg") == 7 and find("seg", 1).a.text == "Glass" and find("seg", 3).a.text == "Quiet", "the Look page: the three, and the ones from before", count("seg"))
-  click(find("seg", 1)) ok(D.Theme().key == "glass" and count("seg") == 12, "pressed: at once, and now light or dark too", count("seg"))
-  click(find("seg", 5)) ok(D.Store().mode == "dark" and find("seg", 5).lit, "dark")
-  click(find("seg", 6)) ok(D.Store().mode == nil and find("seg", 6).lit, "auto")
+  ok(find("title").a.text == "Look" and count("seg") == 8 and find("seg", 1).a.text == "Glass" and find("seg", 4).a.text == "Wallpaper", "the Look page: the four, and the ones from before", count("seg"))
+  click(find("seg", 1)) ok(D.Theme().key == "glass" and count("seg") == 13, "pressed: at once, and now light or dark too", count("seg"))
+  click(find("seg", 6)) ok(D.Store().mode == "dark" and find("seg", 6).lit, "dark")
+  click(find("seg", 7)) ok(D.Store().mode == nil and find("seg", 7).lit, "auto")
   click(f.key) ok(D.foot.shown and not f.shown, "the side key folds the phone")
   ok(D.foot.bg.R == 20, "the header wears it too", D.foot.bg.R)
   local worn1 = D.worn
@@ -3276,6 +3276,125 @@ do
   -- a client that cannot cut: rows jump, as they did
   f.list, D.listNo = nil, true D.Paint() ok(not D.list and all()[1].parent == f and all()[1].pts[1][2] == f, "no cutting: on the phone itself") D.Scroll(1) ok(D.skip == 1 and not D.glide, "a row at a time") f.list, D.listNo = c, nil D.skip = 0 D.Paint() ok(D.list and all()[1].parent == c.body)
   D.defs[id], D.sorted = nil, nil D.page = "home" D.Paint() _G.GetTime = keepT
+end
+
+-- THE WALLPAPER AND THE LOCKED PHONE (23 Dec 2026, DeckWall.lua)
+print("== the wallpaper, the glass, the locked phone (DeckWall.lua)")
+do
+  local Cost = dofile("../_bisdev/dev/cost.lua")
+  local keepT, now, mine, waits = _G.GetTime, 70000, { b = false }, 0
+  _G.GetTime = function() return now end
+  assert(loadfile("DeckWall.lua"))()
+  D.Register{ owner = "BiSWall", key = "p", name = "Wallpage", icon = "Wa", about = "x", page = { tabs = function() return { "ONE", "TWO" } end, big = function() return { word = "GET 5", fn = function() end } end,
+    rows = function() local t = {} for i = 1, 30 do t[i] = { text = "Flask " .. i, right = "In bank", act = { fn = function() end } } end return t end } }
+  local W, f = D.LOCK, D.frame
+  D.fight = nil D.SetTheme("dark") D.SetLook("mode", "dark") D.Hide() D.Store().sw = {} D.page = "home" D.Show() D.Flip() D.Size(260, 462)
+  local notes = D.NotifyCount D.NotifyCount = function() return waits end
+  local function beat(s) for _ = 1, math.floor((s or 1) * 60 + 0.5) do now = now + 1 / 60 f.scripts.OnUpdate(f, 1 / 60) end end
+  local function home() return find("home") end
+  local function three(gap) for _ = 1, 3 do click(home()) now = now + (gap or 0.1) end end
+  -- none: the phone as ever
+  ok(#D.WallRows() == 0 and not D.Lock() and not D.Locked() and home().tip == "Home", "no wallpaper: nothing to lock with, no word of it")
+  -- what is not whole is not taken
+  local C = { "1d1440", "50367a", "ffb25c" }
+  local function bad(o) local r, why = D.Wall(o) return r == nil and why end
+  ok(bad(nil) == "words" and bad{ key = "x", name = "X" } == "words" and bad{ key = "x", name = "X", layers = { "clock" }, c = { "1d1440", "zz", "ffb25c" } } == "colours", "words and colours are asked for")
+  ok(bad{ key = "x", name = "X", c = C, layers = {} } == "layers" and bad{ key = "x", name = "X", c = C, layers = { { "a" } } } == "layers" and bad{ key = "x", name = "X", c = C, layers = { { "a", a = 1, w = 1 } } } == "layers" and #D.walls == 0, "a layer without its shape: not taken")
+  D.WallCorner("Interface\\corner", "Interface\\mask")
+  D.Wall{ key = "a", name = "First", c = C, dir = "Interface\\", glass = "a-glass", layers = { { "a-back", a = 0.66, d = 4 }, "clock", { "a-front", a = 0.66, d = 10, w = 1.1, x = 0.5, top = 0.1, race = { Troll = "a-troll", OrcFemale = "a-orc-f" } } } }
+  D.Wall{ key = "b", name = "Second", c = { "07192c", "1b4a73", "ffb24d" }, dir = "Interface\\", glass = "b-glass", how = "Do it", got = function() return mine.b, "3 of 5" end, layers = { { "b-back", a = 0.66, d = 4 }, "clock" } }
+  D.Wall{ key = "c", name = "Third", c = { "35210e", "7d5426", "ffd27d" }, dir = "Interface\\", glass = "c-glass", clock = "low", layers = { { "c-back", a = 0.66, d = 6, zoom = 1.5, fx = 0, fy = 0 }, "clock" } }
+  ok(D.WallNow().key == "a" and D.SetWall("b") == false and D.WallNow().key == "a", "the first one that is yours; one that is not is refused")
+  local rows = D.WallRows() ok(#rows == 4 and rows[1].act.word == "LOCK" and rows[2].right == "ON" and rows[3].right == "LOCKED" and rows[3].sub == "Do it: 3 of 5" and not rows[3].act, "the list says what earns it, and how far you are", rows[3].sub)
+  -- three clicks
+  D.Paint() ok(home().tip:find("Three quick clicks"), "the bar says so") D.Open("BiSWall:p") D.defs["BiSWall:p"].tab = 2 D.Paint()
+  three(1) ok(D.page == "home" and not D.locked, "three slow ones are three times home") D.Open("BiSWall:p") D.defs["BiSWall:p"].tab = 2 D.Paint()
+  click(home()) ok(D.page == "home", "the first one goes home at once") D.Paint() now = now + 0.1 click(home()) now = now + 0.1 ok(not D.locked, "two are not three") click(home())
+  ok(D.Locked() and D.Mine().locked and D.page == "BiSWall:p", "the third locks it, and it remembers the app you were in", D.page)
+  local k = f.lock
+  local function kinds() local t = {} for _, w in ipairs(f.pieces) do if w.shown then t[#t + 1] = w.kind end end table.sort(t) return table.concat(t, ",") end
+  ok(k.shown and kinds() == "home,pill" and f.edge:IsShown() and f.rim:IsShown(), "the picture, the pill, the bar - and a body round it in a look without one", kinds())
+  ok(k.alpha < 0.1, "it comes in", k.alpha) beat(W.in_ + 0.05) ok(k.alpha == 1 and not D.lockRun, "and is there", k.alpha)
+  ok(k.clip.clips == true and k.sheet.parent == k.clip and k.pics[1].tex == "Interface\\a-back" and k.pics[2].tex == "Interface\\a-front" and k.pics[1].layer ~= "ARTWORK", "its two pictures, cut at the screen's edge")
+  ok(k.time.text == "20:48" and k.time.size == math.floor(260 * W.clock) and k.wait.text == "", "the clock, a third of it wide; nothing waits")
+  ok(D.Showing("BiSWall:p") == false, "no app is in front of you")
+  waits = 1 D.Paint() ok(k.wait.text == "1 thing waiting", "one thing") waits = 3 D.Paint() ok(k.wait.text == "3 things waiting", "three things")
+  local page, skip = D.page, D.skip or 0 D.Scroll(1) ok(D.page == page and not D.glide and (D.skip or 0) == skip and D.PadTab(1) == false, "the wheel and the pad's tabs turn nothing behind it")
+  -- it moves: with the mouse, and by itself; it always covers the screen
+  local function spot(i) local p = k.pics[i].pts[1] return p[4], p[5] end
+  local x0 = spot(2) beat(2) ok(spot(2) ~= x0, "it drifts by itself")
+  f.IsMouseOver = function() return true end f.GetLeft = function() return 100 end f.GetTop = function() return 700 end
+  local worst = -99
+  for _, at in ipairs({ { 100, 700 }, { 360, 700 }, { 100, 238 }, { 360, 238 } }) do
+    cx, cy = at[1], at[2] beat(3)
+    local x, y = spot(1) worst = math.max(worst, x, -y, 260 - (x + k.pics[1].w), 462 - (-y + k.pics[1].h))
+  end
+  ok(worst <= 0, "whichever corner you point at, the back picture covers the screen", worst)
+  cx, cy = 100, 469 beat(3) local a1, b1 = spot(1), spot(2) cx = 360 beat(3) local a2, b2 = spot(1), spot(2)
+  ok(a2 < a1 and (b1 - b2) > 2 * (a1 - a2), "what is in front moves more: depth", (b1 - b2) / (a1 - a2))
+  f.IsMouseOver = nil
+  if Cost and Cost.Count then
+    local nc = Cost.Count(function() for _ = 1, 60 do now = now + 1 / 60 D.LockTick(1 / 60) end end)
+    ok(nc <= 200, "BUDGET: a second of the locked phone, two pictures", nc)
+    local moved, set = 0, k.pics[1].SetSize k.pics[1].SetSize = function(...) moved = moved + 1 return set(...) end for _ = 1, 60 do now = now + 1 / 60 D.LockTick(1 / 60) end k.pics[1].SetSize = set ok(moved >= 28 and moved <= 31, "thirty looks a second, whatever the screen draws", moved)
+    D.fight = true nc = Cost.Count(function() for _ = 1, 60 do D.LockTick(1 / 60) end end) D.fight = nil ok(nc == 0, "BUDGET: in a fight it stands", nc)
+  end
+  do                                                       -- (painted again: the pictures are not put on again, and nobody is asked each time)
+    local put, asked, set, b = 0, 0, k.pics[1].SetTexture, D.walls[2] local got = b.got
+    k.pics[1].SetTexture = function(...) put = put + 1 return set(...) end b.got = function() asked = asked + 1 return got() end D.Store().wall = "b" D.Paint() put, asked = 0, 0 for _ = 1, 20 do D.Paint() end
+    ok(put == 0 and asked == 0, "twenty paints: nothing put on again, nobody asked", put .. " " .. asked) k.pics[1].SetTexture, b.got = set, got D.SetWall("a") D.Paint()
+  end
+  -- the next one
+  k.scripts.OnClick(k, "RightButton") ok(D.WallNow().key == "c" and k.wait.text == "Third" and k.pics[1].tex == "Interface\\c-back" and not k.pics[2].shown, "right-click: the next one that is yours, and its name", k.wait.text)
+  ok(D.Locked() and k.date.pts[1][5] < -200, "still locked; its clock is at the foot", k.date.pts[1][5])
+  local px, py = spot(1) ok(px <= 0 and py >= 0, "a picture cut from its corner covers too", px .. " " .. py)
+  beat(W.say + 0.2) ok(k.wait.text == "3 things waiting", "the name goes, what waits is back", k.wait.text)
+  mine.b = true now = now + W.ask + 1 D.WallNext() ok(D.WallNow().key == "a", "round again") D.WallNext() ok(D.WallNow().key == "b", "earned now: it is in the round")
+  mine.b = false now = now + W.ask + 1 ok(D.WallNow().key == "a", "not yours any more: the first one") mine.b = true now = now + W.ask + 1
+  D.SetWall("a")
+  -- your race stands in front
+  local ur, us, race, sex = _G.UnitRace, _G.UnitSex, "Troll", 2
+  _G.UnitRace, _G.UnitSex = function() return race, race end, function() return sex end
+  local function front(r, s) race, sex = r, s k.is = nil D.Paint() return k.pics[2].tex end
+  ok(front("Troll", 3) == "Interface\\a-troll" and front("Orc", 3) == "Interface\\a-orc-f" and front("Orc", 2) == "Interface\\a-front", "a front painted for your race, for a woman of it, else the first one")
+  _G.UnitRace, _G.UnitSex = ur, us
+  -- open again
+  f.scripts.OnUpdate(f, 0.01)
+  k.scripts.OnClick(k, "LeftButton")
+  ok(not D.Locked() and not D.Mine().locked and D.page == "BiSWall:p" and D.defs["BiSWall:p"].tab == 2, "a click opens it where you were, on the tab you were on", D.page)
+  local big = find("big") ok(big and big.alpha < 0.05 and big.pts[1][5] < -big.at[3] - W.rise * 0.9 and k.shown, "what was there comes up from under", big and big.alpha)
+  beat(0.25) ok(big.alpha > 0 and big.alpha < 1 and k.alpha < 0.5, "on its way", big.alpha .. " " .. k.alpha) D.Paint() ok(big.alpha < 1, "painted on the way: still on its way", big.alpha)
+  beat(0.6) local wrong = 0 for _, w in ipairs(f.pieces) do if w.shown and (w.alpha ~= 1 or w.pts[1][4] ~= w.at[2] or w.pts[1][5] ~= -w.at[3]) then wrong = wrong + 1 end end
+  ok(wrong == 0 and not k.shown and not D.lockRun, "all of it stands where it belongs, the picture is gone", wrong)
+  -- (the game stutters: one long frame from the middle to the end)
+  D.Lock() beat(1) D.Unlock() beat(0.15) now = now + 1 f.scripts.OnUpdate(f, 1) wrong = 0 for _, w in ipairs(f.pieces) do if w.shown and (w.alpha ~= 1 or w.pts[1][5] ~= -w.at[3]) then wrong = wrong + 1 end end ok(wrong == 0 and not D.lockRun, "one long frame: everything stands where it belongs", wrong)
+  -- (a fight on the way: at once)
+  D.Lock() beat(1) D.Unlock() beat(0.1) D.Fight(true) beat(0.1) wrong = 0 for _, w in ipairs(f.pieces) do if w.shown and w.alpha ~= 1 then wrong = wrong + 1 end end ok(wrong == 0 and not D.lockRun and not k.shown, "a fight on the way: it is there at once", wrong)
+  ok(D.Lock() == false and D.SetWall("c") == false and D.WallNext() == false, "in a fight nothing is locked or changed") D.Fight(false)
+  D.Lock() beat(1) D.Fight(true) ok(k.mouse == false, "locked in a fight: the mouse goes through it") k.scripts.OnClick(k, "LeftButton") ok(D.Locked(), "and it stays locked") D.Fight(false) ok(k.mouse == true, "after it: a click again")
+  -- something opens an app: open
+  D.Open("BiSWall:p") ok(not D.Locked() and not k.shown and D.Showing("BiSWall:p") and find("big").alpha == 1, "an app that is opened opens the phone, at once")
+  D.Lock() beat(1) D.PadBack() ok(not D.Locked(), "the pad's B opens") beat(1)
+  D.Lock() click(home()) ok(not D.Locked(), "so does the bar") beat(1)
+  D.Close() D.Lock() ok(f.shown and D.Locked(), "locked while it was shut: it shows") D.Unlock(true)
+  -- the look: its colours, its ground, the panes
+  ok(not (f.glass and f.glass.on), "another look: no glass") D.SetTheme("wall") D.Paint()
+  local g = f.glass ok(g and g.on and g[1].tex == "Interface\\a-glass" and g[1].shown and not g[2].shown, "the wallpaper soft behind the words", g and g[1].tex)
+  ok(D.Theme().hex.fill == "ffb25c" and find("big").bg.a == 1 and find("tab", 2).bg.a == D.Shape().pane.tabOn[1], "the button is the wallpaper's bright colour, the rest a pane it shows through", find("tab", 2).bg.a)
+  D.SetWall("b") D.Paint() ok(D.Theme().hex.fill == "ffb24d" and g[1].tex == "Interface\\b-glass", "another wallpaper: its colours, its glass")
+  D.SetLook("mode", "light") D.Paint() ok(g[2].shown and find("tab", 2).bg.a == D.Shape().pane.tabOn[2] and D.Theme().hex.ink ~= "ffffff", "by day a veil over it, dark words")
+  D.SetLook("clear", true) D.Paint() ok(not g.on and not g[1].shown and find("tab", 2).bg.a == 1, "high contrast: no picture, solid grounds") D.SetLook("clear", nil) D.SetLook("mode", "dark")
+  for _, w in ipairs(D.walls) do
+    for _, day in ipairs({ false, true }) do
+      local h, low = T.DeckLook.WallHex(w.c, day), 99
+      for _, ink in ipairs({ "ink", "ink2", "dim", "accent", "good", "green", "gold", "warn", "red", "uncommon", "rare", "epic" }) do for _, on in ipairs({ "ground", "card", "sunken" }) do low = math.min(low, T.DeckLook.Contrast(h[ink], h[on])) end end
+      ok(low >= 4.5 and T.DeckLook.Contrast(h.ink, h.ground) >= 7 and T.DeckLook.Contrast(h.onFill, h.fill) >= 4.5, w.name .. (day and " by day" or "") .. ": every word can be read", low)
+    end
+  end
+  -- it stands: nothing more is made or asked
+  D.Paint() local m0 = #made D.Paint() D.Lock() beat(1) D.Unlock() beat(1) local m1 = #made D.Lock() beat(1) D.Unlock() beat(1) ok(#made == m1 and m1 >= m0, "locked and opened again: nothing new is made", #made - m1)
+  D.Lock() D.locked = nil fire("PLAYER_LOGIN") ok(D.Locked(), "locked before a /reload: still") D.Unlock(true)
+  D.SetWall("a") D.NotifyCount = notes D.walls, D.wallIs = {}, nil T.DeckLook.wall = nil D.SetTheme("dark") D.SetLook("mode", nil) D.defs["BiSWall:p"], D.sorted = nil, nil D.page = "home" D.Paint() _G.GetTime = keepT
 end
 
 print(string.format("== deck skin %s (%d checks)", fails == 0 and "ok" or ("FAILED " .. fails), n))
