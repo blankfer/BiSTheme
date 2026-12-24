@@ -1,0 +1,161 @@
+-- BiSTheme / dev / picture.lua -- the phone drawn without the game, by its real code: every texture and word where the kit puts it.
+--   cd BiSTheme && lua5.1 dev/picture.lua out.html      then open it (or: msedge --headless --screenshot=x.png file:///...)
+-- A look at the looks, not a test: letters are the PC's Arial Narrow, pictures are plain squares.
+local ROOT = { kind = "root", x = 0, y = 0, w = 1800, h = 1200 }
+local all = {}
+local AT = { TOPLEFT = { 0, 0 }, TOP = { 0.5, 0 }, TOPRIGHT = { 1, 0 }, LEFT = { 0, 0.5 }, CENTER = { 0.5, 0.5 }, RIGHT = { 1, 0.5 }, BOTTOMLEFT = { 0, 1 }, BOTTOM = { 0.5, 1 }, BOTTOMRIGHT = { 1, 1 } }
+local NARROW = 0.44
+local function node(kind, parent)
+  local f = { kind = kind, parent = parent, shown = true, pts = {}, alpha = 1, level = parent and (parent.level or 0) + (kind == "Texture" and 0 or 1) or 1, scripts = {}, born = #all + 1, px = 12 }
+  all[#all + 1] = f
+  local M = {}
+  function M:Show() if not self.shown then self.shown = true if self.scripts.OnShow then self.scripts.OnShow(self) end end end
+  function M:Hide() if self.shown then self.shown = false if self.scripts.OnHide then self.scripts.OnHide(self) end end end
+  function M:SetShown(v) if v then self:Show() else self:Hide() end end
+  function M:IsShown() return self.shown end
+  function M:IsVisible() local p = self while p do if p.shown == false then return false end p = p.parent end return true end
+  function M:SetScript(k, fn) self.scripts[k] = fn end
+  function M:GetScript(k) return self.scripts[k] end
+  function M:SetPoint(p, rel, rp, x, y)
+    if type(rel) == "number" then x, y, rel, rp = rel, rp, nil, nil elseif type(rp) == "number" then x, y, rp = rp, x, nil end
+    self.pts[p] = { rel or self.parent or ROOT, rp or p, x or 0, y or 0 }
+  end
+  function M:ClearAllPoints() self.pts = {} end
+  function M:SetAllPoints(to) self.pts = { TOPLEFT = { to or self.parent, "TOPLEFT", 0, 0 }, BOTTOMRIGHT = { to or self.parent, "BOTTOMRIGHT", 0, 0 } } end
+  function M:SetSize(w, h) self.w, self.h = w, h end
+  function M:SetWidth(w) self.w = w end
+  function M:SetHeight(h) self.h = h end
+  function M:GetWidth() return self.w or 0 end
+  function M:GetHeight() return self.h or 0 end
+  function M:SetAlpha(a) self.alpha = a end
+  function M:GetAlpha() return self.alpha end
+  function M:SetScale() end
+  function M:GetScale() return 1 end
+  function M:GetEffectiveScale() return 1 end
+  function M:SetFrameLevel(l) self.level = l end
+  function M:GetFrameLevel() return self.level end
+  function M:SetColorTexture(r, g, b, a) self.col, self.solid = { r, g, b, a or 1 }, true end
+  function M:SetVertexColor(r, g, b, a) self.col = { r, g, b, a or 1 } end
+  function M:SetTexture(t) self.tex = t end
+  function M:SetTexCoord(a, b, c, d) self.co = { a, b, c, d } end
+  function M:SetDrawLayer(l, s) self.layer, self.sub = l, s or 0 end
+  function M:SetFont(_, s) self.px = s end
+  function M:SetTextColor(r, g, b) self.col = { r, g, b, 1 } end
+  function M:SetText(t) self.text = t end
+  function M:GetText() return self.text end
+  function M:SetJustifyH(j) self.just = j end
+  function M:SetJustifyV(j) self.justV = j end
+  function M:SetWordWrap(v) self.wrap = v end
+  function M:GetStringWidth() local s = tostring(self.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") local _, caps = s:gsub("[%u%d]", "") return (#s * NARROW + caps * 0.09) * self.px + 2 end
+  function M:IsTruncated() return false end
+  function M:CreateTexture(_, layer, _, sub) local x = node("Texture", self) x.layer, x.sub = layer or "ARTWORK", sub or 0 return x end
+  function M:CreateFontString(_, layer) local x = node("FontString", self) x.layer, x.sub, x.col = layer or "OVERLAY", 0, { 1, 1, 1, 1 } return x end
+  function M:CreateLine() local x = node("Line", self) x.layer, x.sub = "OVERLAY", 0 return x end
+  function M:SetStartPoint(p, _, x, y) self.p1, self.low = { x, y }, p == "BOTTOMLEFT" end
+  function M:SetEndPoint(_, _, x, y) self.p2 = { x, y } end
+  function M:SetThickness(t) self.thick = t end
+  function M:HasFocus() return false end
+  return setmetatable(f, { __index = function(_, k) return M[k] or (type(k) == "string" and k:match("^%u") and function() end) or nil end })
+end
+function CreateFrame(kind, name, parent) local f = node(kind, parent or ROOT) if name then _G[name] = f end return f end
+UIParent = ROOT ROOT.GetWidth = function() return 1800 end ROOT.GetHeight = function() return 1200 end ROOT.shown = true
+UISpecialFrames, issecretvalue = {}, nil
+function GetTime() return 100 end
+function GetServerTime() return 1000 end
+function InCombatLockdown() return false end
+function UnitGUID() return "p" end
+date = function(f) return f == "%H" and "20" or "16:16" end
+RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
+
+for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckNav.lua", "DeckStatus.lua" }) do assert(loadfile(f))() end
+local T = BiSTheme
+local D = T.Deck
+local store = {}
+local function nop() end
+for _, x in ipairs({ "Consumes:9", "Flipper", "Gold", "Processing:4", "PvP", "Recipes", "Shop", "Apps", "BG", "Bosses", "Farm", "FM", "Gamba", "Healing", "Innervate", "Jobs", "Map", "Memories", "Nebbinator:53", "Party", "Rides", "Run:1", "Shell", "Social", "Tools", "XP" }) do
+  local name, n = x:match("^(%a+):?(%d*)$")
+  D.Register{ owner = "Pic", key = name, name = name, store = function() return store end, badge = n ~= "" and function() return tonumber(n) end or nil, about = "x", page = { rows = function() return {} end },
+    card = name == "Consumes" and { prio = function() return 6 end, lines = function() return { "CONSUMES", "", "5 in your bank", "9", "red", hot = true } end, buttons = function() return { { word = "GET", fn = nop } } end } or nil }
+end
+local function item(n, r, ink) return { text = n, right = r, ink = ink, pic = "x", act = { chip = false, fn = nop } } end
+D.Register{ owner = "Pic", key = "con", name = "Consumes", hidden = true, page = { kicker = function() return "Resto, 9 missing" end, tabs = function() return { "TONIGHT", "AUCTION", "SETTINGS" } end,
+  boxes = function() return { { "ON YOU", 1, "good" }, { "LOW", 0 }, { "IN BAGS", 0 }, { "MISSING", 9, "red" } } end,
+  big = function() return { word = "GET 5 FROM THE BANK", fn = nop } end, keys = function() return { { word = "SKIP", fn = nop }, { word = "PRICES", fn = nop } } end,
+  rows = function() return { { text = "FLASK AND ELIXIRS", head = true }, item("Flask of Distilled Wisdom", "In bank 1", "gold"), item("Mageblood Elixir", "In bank 26", "gold"), item("Kreeg's Stout", "Missing", "red"),
+    { text = "HABITS", head = true }, { text = "Cheaper ones count", sw = true, act = { fn = nop } }, { text = "Eat before the pull", sw = false, act = { fn = nop } }, { text = "Priestess", tint = "PRIEST", right = "helps", act = { fn = nop } }, { text = "Totemguy", tint = "SHAMAN", right = "helps" } } end } }
+D.Register{ owner = "Pic", key = "nav", name = "Nav", hidden = true, page = { kicker = function() return "Stop 12 of 81" end, tabs = function() return { "GO", "LIST", "SETTINGS" } end,
+  hero = function() return { art = "nav", share = 0.5, big = "43 yd", small = "Blood of Heroes", file = "arrow", turn = function() return 0 end, map = function() return { reach = 100, line = { 0, 0, 20, 30, -10, 80 }, dots = { { 30, 50, "gold" } } } end } end,
+  big = function() return { word = "NOTHING THERE", fn = nop } end, keys = function() return { { word = "LINES OFF", fn = nop }, { word = "END", fn = nop } } end, rows = function() return { { text = "Got", right = "0" } } end } }
+D.SettingsFrom("Pic", function() return { { key = "a", name = "Consumes", on = function() return true end, set = nop }, { key = "b", name = "Rivals", on = function() return false end, set = nop } } end)
+T.DECK_LOGIN = true
+
+local out = {}
+local LAYER = { BACKGROUND = 0, BORDER = 1, ARTWORK = 2, OVERLAY = 3, HIGHLIGHT = 4 }
+local box
+function box(f)
+  if f == ROOT or not f.pts then return ROOT.x, ROOT.y, ROOT.w, ROOT.h end
+  local l, r, t, b, cx, cy
+  for p, a in pairs(f.pts) do
+    local x, y, w, h = box(a[1])
+    local ax, ay = x + w * AT[a[2]][1] + a[3], y + h * AT[a[2]][2] - a[4]
+    local k = AT[p]
+    if k[1] == 0 then l = ax elseif k[1] == 1 then r = ax else cx = ax end
+    if k[2] == 0 then t = ay elseif k[2] == 1 then b = ay else cy = ay end
+  end
+  local w, h = f.w or 0, f.h or 0
+  if f.kind == "FontString" then w, h = l and r and r - l or f:GetStringWidth(), t and b and b - t or f.px * 1.15 end
+  if l and r then w = r - l elseif l then r = l + w elseif r then l = r - w else l = (cx or 0) - w / 2 end
+  if t and b then h = b - t elseif t then b = t + h elseif b then t = b - h else t = (cy or 0) - h / 2 end
+  return l, t, w, h
+end
+local function rgba(c, a) return ("rgba(%d,%d,%d,%.3f)"):format(c[1] * 255, c[2] * 255, c[3] * 255, (c[4] or 1) * a) end
+local function esc(s) return (tostring(s):gsub("|c%x%x(%x%x%x%x%x%x)", ""):gsub("|r", ""):gsub("&", "&amp;"):gsub("<", "&lt;")) end
+local function under(f, root) local a, p = 1, f while p do if p.shown == false then return nil end a = a * (p.alpha or 1) if p == root then return a end p = p.parent end end
+local function draw(root, ox, oy, name)
+  local list = {}
+  for _, f in ipairs(all) do if f.kind == "Texture" or f.kind == "FontString" or f.kind == "Line" then local a = under(f, root) if a and a > 0 then list[#list + 1] = { f, a } end end end
+  local function rank(f) return f.parent.level, LAYER[f.layer] or 2, f.kind == "FontString" and 99 or f.sub or 0, f.born end
+  table.sort(list, function(x, y) local a, b, c, d = rank(x[1]) local e, g, h, i = rank(y[1]) if a ~= e then return a < e end if b ~= g then return b < g end if c ~= h then return c < h end return d < i end)
+  local rx, ry = box(root)
+  local function put(s) out[#out + 1] = s end
+  put(('<div style="position:absolute;left:%dpx;top:%dpx;color:#fff;font:600 15px Arial">%s</div>'):format(ox, oy - 36, name))
+  for _, x in ipairs(list) do
+    local f, a = x[1], x[2]
+    if f.kind == "Line" then
+      local px, py, _, ph = box(f.parent)
+      if f.low then py = py + ph end
+      if f.p1 and f.p2 then put(('<svg style="position:absolute;left:0;top:0;overflow:visible" width="1" height="1"><line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="%.1f"/></svg>'):format(px - rx + ox + f.p1[1], py - ry + oy - f.p1[2], px - rx + ox + f.p2[1], py - ry + oy - f.p2[2], rgba(f.col or { 1, 1, 1, 1 }, a), f.thick or 1)) end
+    else
+      local l, t, w, h = box(f)
+      local at = ("position:absolute;left:%.2fpx;top:%.2fpx;width:%.2fpx;height:%.2fpx;"):format(l - rx + ox, t - ry + oy, w, h)
+      if f.kind == "FontString" then
+        if f.text and f.text ~= "" then
+          put(('<div style="%sdisplay:flex;align-items:%s;justify-content:%s;color:%s;font:%.1fpx \'Arial Narrow\',Arial;line-height:1.15;white-space:%s;overflow:hidden;text-align:%s"><span>%s</span></div>'):format(at, f.justV == "TOP" and "flex-start" or "center",
+            f.just == "RIGHT" and "flex-end" or f.just == "LEFT" and "flex-start" or "center", rgba(f.col, a), f.px, f.wrap and "normal" or "nowrap", (f.just or "center"):lower(), esc(f.text)))
+        end
+      elseif f.col and w > 0 and h > 0 and (f.solid or f.tex) then
+        local round = ""
+        if f.tex == D.DISC then
+          local c = f.co
+          if c and c[2] - c[1] < 0.9 then local k = (c[1] == 0 and (c[3] == 0 and "top-left" or "bottom-left") or (c[3] == 0 and "top-right" or "bottom-right")) round = ("border-%s-radius:%.2fpx;"):format(k, w) else round = "border-radius:50%;" end
+        elseif f.tex == "arrow" then round = "clip-path:polygon(50% 5%,85% 90%,50% 70%,15% 90%);" end
+        put(('<div style="%s%sbackground:%s"></div>'):format(at, round, rgba(f.col, a)))
+      elseif f.tex then put(('<div style="%sborder-radius:3px;background:linear-gradient(135deg,#3b8f6b,#22406b);opacity:%.2f"></div>'):format(at, a)) end
+    end
+  end
+end
+D.OnEvent("PLAYER_LOGIN")
+local pages = { { "home", "Home" }, { "Pic:con", "Consumes" }, { "Pic:nav", "Nav" }, { "set:look", "Look" }, { "settings", "Settings" }, { "switches", "The phone" } }
+local y = 60
+for _, l in ipairs({ { "dark" }, { "glass", "dark" }, { "glass", "light" }, { "cards", "dark" }, { "cards", "light" }, { "quiet", "dark" }, { "quiet", "light" } }) do
+  D.SetTheme(l[1]) D.SetLook("mode", l[2])
+  for i, p in ipairs(pages) do
+    D.page = p[1] D.Show() D.Paint()
+    draw(D.frame, 30 + (i - 1) * 300, y, l[1] .. " " .. (l[2] or "") .. " - " .. p[2])
+  end
+  y = y + 530
+end
+local fh = assert(io.open(arg[1] or "picture.html", "w"))
+fh:write('<!doctype html><meta charset="utf-8"><body style="margin:0;background:#5b4632;position:relative">' .. table.concat(out, "\n") .. "</body>")
+fh:close()
+print("drawn: " .. #out .. " parts")

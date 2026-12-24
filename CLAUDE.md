@@ -81,6 +81,15 @@ Read ../_bisdev/CLAUDE.md first.
   visit)`: visit = the phone itself is off, so DONE / home / Escape close it all and the save never says open. New on any row:
   `sw` = true / false (a pill, `D.Pill`), `seg = { values, at, pick }` (every choice in sight, DeckLayout 6 `L.SEG`), `flush`
   (words from the left edge), `over(bool)` (told when the mouse is on it or its keys).
+- `DeckLook.lua` (DECKLOOK_MINOR 1, 23 Dec 2026; BiS> OS step 1): THE LOOKS. A look = four small tables: `hex` (dark; `light` = by day), `shape.r`
+  (corners per kind of piece), `shape.faces` (grounds per kind), `shape.slots` (where the parts stand; DeckLayout minor 8 takes them). Pages say
+  WHAT, the look says how: no "is this Glass?" anywhere else. Dark / Night drive / Light / High contrast have no shape and draw as before;
+  Glass, Cards, Quiet (purple) are the new ones, each light, dark or by the PC's clock (`K.DAY` 7 to 19), each with a High contrast layer.
+  Deck minor 18: `D.SetTheme(key)`, `D.SetLook("mode" / "clear", v)` (a fight holds a change), `D.LookCheck()` (day became night), `D.Shape()`,
+  `D.Rad(kind)`, `D.RowGroup` (plain rows stand in one box in a look with `group`), `D.worn` (counts looks: every word asks for its colour again),
+  the BODY (black edge, rim, side key, camera - outside the frame's own box, so the screen keeps its size), the Look page (`set:look`).
+  Colours on the phone come from `D.Kit.rgb`, never `T.rgb`. Never write into `T.hex`.
+- `dev/picture.lua`: the phone drawn by its real code into an HTML page (`lua dev/picture.lua out.html`), every look: look before you ship a look.
 - `DeckNav.lua` (DECKNAV_MINOR 2, 23 Dec 2026): THE BIG ARROW, a hero with `art = "nav"` (BiS Tools' Nav app; Arn picked phone 2): an arrow that turns (`turn` = fn -> radians, + = left, nil = faint), a number, a name, a strip of map (`map` = lines and dots in yards from you). Its own frame turns it, only while shown (`D.NAV_FPS` 20, `D.NAV_MAP` 8). `hero.share` = its part of the page (DeckLayout 7).
 - `DeckRing.lua` (DECKRING_MINOR 1, 23 Dec 2026): THE PHONE RINGS (Arn: "like someone getting a doordash pick up"). `D.Ring{ id, kind, head, title, need, note, secs, yes, no, gone }` = a card with a draining bar, ACCEPT / DECLINE and SILENCE 5 MIN / 1 HOUR / OFF; one at a time, the rest wait; never in a fight. `D.RingQuiet(kind, minutes / true / nil)`, `D.RingDrop(id)` (the job is gone), `D.RingClear(kind)` (the tool goes off). ACCEPT runs the caller's fn in your click; nothing answers by itself.
 - `DeckAct.lua` (DECKACT_MINOR 2: the sweep and the count are ALWAYS small, 22 Dec - a row whose right end is a key of its own (SKIP) is swept over its picture and counts on a small chip beside the key, a button wider than D.ACT_WIDE on a small chip at its right end; a spell aimed at a bag slot is its own press, so one Disenchant does not count on every row. 21 Dec 2026; Arn on Consumes: the GCD, the oil's cast bar, eating's 10 s): WHAT A PRESS IS

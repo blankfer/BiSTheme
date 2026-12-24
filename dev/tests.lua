@@ -872,7 +872,7 @@ do
   end
 
   local okL, why = pcall(function() assert(loadfile("Pad.lua"))() end)
-  ok(okL and T.PAD_MINOR == 1 and T.PadOn and T.EscapeCloses and T.PadNav, "Pad.lua minor 1 loads", why)
+  ok(okL and T.PAD_MINOR == 2 and T.PadOn and T.EscapeCloses and T.PadNav, "Pad.lua minor 2 loads", why)
   local regAtLoad = regCalls
   ok(T.padEvents and T.padEvents.events.PLAYER_REGEN_ENABLED and regAtLoad == 1,
      "one event, registered once at file load", regAtLoad)
@@ -1066,7 +1066,7 @@ do
   BiSTheme = nil
   assert(loadfile("Pad.lua"))()
   local T2 = BiSTheme
-  ok(T2 ~= mainT and T2.PAD_MINOR == 1 and not T2.rgb, "Pad.lua alone loads with no palette")
+  ok(T2 ~= mainT and T2.PAD_MINOR == 2 and not T2.rgb, "Pad.lua alone loads with no palette")
   local w4 = CreateFrame("Frame", "BiSTestWin4", nil)
   local b4 = CreateFrame("Button", nil, w4)
   b4.cx, b4.cy = 10, 10

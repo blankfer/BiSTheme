@@ -37,6 +37,8 @@ local function node(kind, parent, template)
   function M:SetScale(s) self.scale = s end
   function M:GetScale() return self.scale end
   function M:SetFrameStrata(s) self.strata = s end
+  function M:SetHitRectInsets(l) if type(l) ~= "number" then error("SetHitRectInsets", 2) end self.hit = l end
+  function M:SetClampRectInsets(l) if type(l) ~= "number" then error("SetClampRectInsets", 2) end self.clamp = l end
   function M:GetEffectiveScale() return self.scale end
   function M:EnableMouse(v) self.mouse = v and true or false end
   function M:SetFrameLevel(l) self.level = l end
@@ -94,6 +96,7 @@ local function runAfters() local a = afters afters = {} for _, x in ipairs(a) do
 BiSTheme = nil
 assert(loadfile("BiSTheme.lua"))()
 assert(loadfile("DeckLayout.lua"))()
+assert(loadfile("DeckLook.lua"))()
 assert(loadfile("Deck.lua"))()
 local T = BiSTheme
 local D = T.Deck
@@ -1402,7 +1405,26 @@ do
     return 0.2126 * c(1) + 0.7152 * c(3) + 0.0722 * c(5)
   end
   local function ratio(a, b) local x, y = lum(a), lum(b) if x < y then x, y = y, x end return (x + 0.05) / (y + 0.05) end
+  local all = {}
   for _, th in ipairs(D.THEMES) do
+    all[#all + 1] = th
+    if th.shape then
+      ok(th.light and th.about, th.name .. ": by day too, and in words")
+      for _, x in ipairs({ { true, false }, { false, true }, { true, true } }) do local w = T.DeckLook.Resolve(th.key, x[1], x[2]) all[#all + 1] = { name = th.name .. (x[1] and " by day" or "") .. (x[2] and ", clear" or ""), hex = w.hex, shape = th.shape } end
+    end
+  end
+  for _, th in ipairs(all) do
+    if th.shape then
+      ok(ratio(hexOf(th, "onFill"), hexOf(th, "fill")) >= 4.5, th.name .. ": the words on the solid button", string.format("%.2f", ratio(hexOf(th, "onFill"), hexOf(th, "fill"))))
+      ok(ratio(hexOf(th, "ink"), hexOf(th, "tabOn")) >= 4.5, th.name .. ": the open tab", string.format("%.2f", ratio(hexOf(th, "ink"), hexOf(th, "tabOn"))))
+      for name, least in pairs({ accent = 4.5, gold = 4.5, dim = 4.5, good = 4.5, warn = 4.5, red = 4.5 }) do
+        local got = ratio(hexOf(th, name), hexOf(th, "accentSoft"))
+        ok(got >= least, th.name .. ": " .. name .. " on a soft card can be read", string.format("%.2f", got))
+      end
+      for _, name in ipairs({ "red", "green", "uncommon", "rare", "epic" }) do
+        for _, on in ipairs({ "ground", "card" }) do local got = ratio(hexOf(th, name), hexOf(th, on)) ok(got >= 4.5, th.name .. ": " .. name .. " on " .. on, string.format("%.2f", got)) end
+      end
+    end
     for _, on in ipairs({ "ground", "card", "sunken" }) do
       for name, least in pairs({ ink = 7, ink2 = 4.5, dim = 4.5, accent = 4.5, good = 4.5, gold = 4.5, warn = 4.5 }) do
         local got = ratio(hexOf(th, name), hexOf(th, on))
@@ -1445,6 +1467,97 @@ do
   D.Store().theme = "gone" ok(D.Theme().key == "dark", "a saved theme that is gone: dark")
   D.SetTheme("dark")
   ok(D.Store().theme == nil, "back to dark")
+end
+
+-- THE PHONE'S BODY AND ITS LOOKS (23 Dec 2026, BiS> OS step 1): Glass, Cards, Quiet - light, dark, by the clock; nothing changes
+-- for who never picks one
+do
+  local LK, B = T.DeckLook, T.DeckLook.BODY
+  local keepDate, hour = _G.date, 12
+  _G.date = function(f) return f == "%H" and string.format("%02d", hour) or keepDate and keepDate(f) or "12:00" end
+  local classes = _G.RAID_CLASS_COLORS
+  _G.RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
+  local pressed = 0
+  D.Register{ owner = "BiSLook", key = "p", name = "Lookpage", icon = "Lo", about = "x", page = { kicker = function() return "Resto" end, tabs = function() return { "ONE", "TWO", "THREE" } end,
+    big = function() return { word = "GET 5", fn = function() pressed = pressed + 1 end } end,
+    rows = function() return { { text = "On you", head = true }, { text = "Flask", right = "In bank 1", act = { fn = function() end } }, { text = "Priestess", tint = "PRIEST" }, { text = "Stout", sw = true, act = { fn = function() end } },
+      { text = "Later", head = true }, { text = "Gum", pic = "Interface\\Icons\\X" } } end } }
+  D.Store().theme, D.Store().mode, D.Store().clear, D.Store().sw = nil, nil, nil, {}
+  D.dayNow = nil
+  D.Skin()
+  D.page = "home" D.Show() D.Flip() D.Size(260, 462)
+  local f = D.frame
+  ok(D.Theme().key == "dark" and not D.Theme().slots and not f.edge:IsShown() and not f.rim:IsShown() and not f.key.shown and f.bg.R == D.RADIUS.phone, "nobody picked a look: the phone as it was")
+  D.Open("BiSLook:p")
+  local old = { row = find("row", 2).h, tab = find("tab").pts[1][5], big = find("big").pts[1][5] }
+  ok(find("row", 2).h == 24 and old.tab > old.big and find("pill") == nil, "its tabs on top, its button at the foot, no camera")
+  -- GLASS by day
+  ok(D.SetTheme("glass") and D.Theme().day and D.Theme().hex.ground == "f2f2f7", "Glass at noon: light, by itself")
+  ok(f.edge:IsShown() and f.rim:IsShown() and f.key.shown and f.bg.R == B.screen and D.W == 260 and D.H == 462, "the body stands round the screen; the screen is as big as it was")
+  ok(f.edge.top.pts[1][5] == B.edge and f.rim.top.pts[1][5] == B.edge + B.rim and f.edge.sub > f.rim.sub and f.bg.sub > f.edge.sub, "outside the frame's own box: rim, edge, screen over each other in that order")
+  ok(f.hit == -9 and f.clamp == -9, "held by its edge, and kept on the screen with it", f.hit)
+  ok(find("pill") and find("pill").bg.r == 0 and find("close") == nil, "the camera, no x beside it")
+  click(find("pill")) ok(D.foot.shown and not f.shown, "pressed: the phone folds") D.Show()
+  local big, tab, row = find("big"), find("tab"), find("row", 2)
+  ok(big.pts[1][5] > row.pts[1][5] and tab.pts[1][5] < find("row", 6).pts[1][5], "the button under the title, the tabs at the foot")
+  ok(big.bg.a == 1 and big.a.tone == "onFill" and big.a.col == 1 and row.h == 32, "a solid button, white words, taller rows", big.a.tone)
+  click(big) ok(pressed == 1, "one press, one time")
+  ok(tab.bar.shown == false and tab.bg.a == 1 and find("tab", 2).bg.a == 0, "the open tab is the filled one, no bar at its left")
+  local boxes = 0 for _, b in ipairs(f.cardBoxes) do if b.shown then boxes = boxes + 1 end end
+  ok(boxes == 2 and find("row", 3).hair and find("row", 3).hair.shown and not (row.hair and row.hair.shown), "rows stand in a box each side of a heading, a hairline between two", boxes)
+  ok(find("row", 3).a.col < 0.5, "a priest's name is not white on white", find("row", 3).a.col)
+  local pr = { LK.Readable(1, 1, 1, "e5e5ea") } ok(pr[1] < 0.5 and pr[1] > 0.3, "only as dark as it must be", pr[1])
+  ok(find("row", 4).pill.a.tone == "onFill", "a switch that is on is filled")
+  local a = big
+  -- the clock: evening
+  hour = 20
+  D.LookCheck()
+  ok(not D.Theme().day and f.bg.r == 0 and find("title").a.col == 1, "at eight in the evening: dark, by itself", f.bg.r)
+  ok(find("row", 3).a.col == 1, "and the priest is white again")
+  local n0 = D.dirtyN D.LookCheck() ok(D.dirtyN == n0, "nothing changed: nothing painted")
+  D.SetLook("mode", "light") ok(D.Theme().day and D.Store().mode == "light", "picked: light, whatever the clock")
+  hour = 21 D.LookCheck() ok(D.Theme().day, "and it stays")
+  -- a fight holds it
+  D.Fight(true)
+  local worn = D.worn
+  ok(D.SetTheme("quiet") and D.Theme().key == "glass" and D.worn == worn, "in a fight nothing moves")
+  D.SetLook("mode", "auto")
+  ok(f.key.mouse == false, "nor can the side key be pressed")
+  D.Fight(false)
+  ok(D.Theme().key == "quiet" and not D.Theme().day and D.Store().mode == nil, "after it: Quiet, and by the clock", D.Theme().key)
+  ok(D.Theme().hex.accent == "a9adf8" and D.Theme().hex.fill == "4f52b2", "Quiet is purple")
+  boxes = 0 for _, b in ipairs(f.cardBoxes) do if b.shown then boxes = boxes + 1 end end
+  ok(boxes == 0 and find("tab").bg.a == 0 and find("tab").fill.shown, "no boxes; the open tab has a line under its word", boxes)
+  ok(find("big").pts[1][5] < find("row", 6).pts[1][5], "its button at the foot")
+  D.SetTheme("cards") ok(find("big").bg.g and find("big").a.tone == "onFill" and find("row", 2).h == 32, "Cards")
+  D.SetLook("clear", true) ok(D.Theme().hex.dim == "ffffff" and D.Theme().hex.ground == "000000", "High contrast on any of them")
+  D.SetLook("clear", nil)
+  -- every kind of page, every look, day and night: painted without a word on another look's colour
+  for _, key in ipairs({ "glass", "cards", "quiet" }) do for _, mode in ipairs({ "light", "dark" }) do
+    D.SetTheme(key) D.SetLook("mode", mode)
+    for _, pg in ipairs({ "home", "switches", "settings", "set:look", "BiSLook:p" }) do
+      D.page = pg D.Paint()
+      for _, w in ipairs(f.pieces) do if w.shown then for _, fs in ipairs({ w.a, w.b, w.c }) do if fs.said and fs.said ~= "" and fs.worn ~= D.worn then ok(false, "a word in the last look's colour", key .. " " .. pg .. " " .. w.kind .. " " .. fs.said) end end end end
+    end
+  end end
+  -- the Look page
+  D.SetTheme("dark") D.SetLook("mode", nil)
+  D.page = "set:look" D.Dirty(true)
+  ok(find("title").a.text == "Look" and count("seg") == 7 and find("seg", 1).a.text == "Glass" and find("seg", 3).a.text == "Quiet", "the Look page: the three, and the ones from before", count("seg"))
+  click(find("seg", 1)) ok(D.Theme().key == "glass" and count("seg") == 12, "pressed: at once, and now light or dark too", count("seg"))
+  click(find("seg", 5)) ok(D.Store().mode == "dark" and find("seg", 5).lit, "dark")
+  click(find("seg", 6)) ok(D.Store().mode == nil and find("seg", 6).lit, "auto")
+  click(f.key) ok(D.foot.shown and not f.shown, "the side key folds the phone")
+  ok(D.foot.bg.R == 20, "the header wears it too", D.foot.bg.R)
+  local worn1 = D.worn
+  D.SetLook("mode", "light") ok(D.foot.bg.r > 0.9 and D.foot.a.col < 0.6 and D.worn > worn1, "and changes with it: dark words on a light plate", D.foot.a.col)
+  ok(T.hex.ground == "08060d" and T.hex.ink == "ece8f6", "the family's own colours are never touched")
+  D.SetLook("mode", nil) D.SetTheme("dark")
+  ok(D.foot.bg.r == 0 and D.foot.bg.R == D.RADIUS.head, "back to the one from before")
+  D.Show() D.Fight(false)
+  D.defs["BiSLook:p"], D.sorted = nil, nil
+  _G.date, _G.RAID_CLASS_COLORS = keepDate, classes
+  D.dayNow = nil D.page = "home" D.Paint()
 end
 
 -- AN APP PULLED OUT (Arn, 22 Nov: "i want them to open in the phone like apps ... its only when i drag a window out that it becomes an
@@ -2286,17 +2399,17 @@ do
   D.SettingsFrom("BiSBad", function() error("no list") end)
   local before = #said
   D.page = "home" D.Dirty(true) click(find("gear"))
-  ok(D.page == "settings" and count("settile") == 3 and find("title").a.text == "Settings", "SETTINGS: a tile for the phone and each tool; a list that breaks takes nothing with it", count("settile"))
+  ok(D.page == "settings" and count("settile") == 4 and find("title").a.text == "Settings", "SETTINGS: a tile for the phone and each tool; a list that breaks takes nothing with it", count("settile"))
   ok(#said == before + 1, "(and is said once)", #said - before)
   ok(find("kicker").a.text == "1 OF 1 ON", "how many are on", find("kicker").a.text)
-  local own, a = find("settile", 2), find("settile", 3)
+  local own, a = find("settile", 3), find("settile", 4)
   ok(own.a.text == "Addon" and own.a.tone == "gold" and own.b.text == "" and not (own.dot and own.dot.shown) and not own.hush, "the addon's own page: gold, no lamp, nothing to switch")
   ok(a.dot.shown and a.b.text == "" and a.tip:find("The first.", 1, true) and a.tip:find("turn it off", 1, true), "on: a dot; what it does under the mouse", a.tip)
   a.scripts.OnClick(a, "RightButton")
-  a = find("settile", 3)
+  a = find("settile", 4)
   ok(onA == false and a.b.text == "OFF" and not a.dot.shown and a.a.tone == "dim", "a right-click: off, said in a word", a.b.text)
   a.scripts.OnClick(a, "RightButton") ok(onA == true, "and on")
-  click(find("settile", 3))
+  click(find("settile", 4))
   ok(D.page == "set:BiSOne:a" and find("title").a.text == "Alpha" and count("row") == 4, "a click: its page", D.page)
   local r1, r2, r3 = find("row", 1), find("row", 2), find("row", 3)
   ok(r1.a.text == "Switched on" and r1.pill.shown and r1.pill.a.text == "ON" and r1.b.text == "", "the tool's switch first: a pill, its word on it")
@@ -2396,7 +2509,7 @@ end
 do
   local keep, want = BiSTheme, BiSTheme.hex
   BiSTheme = nil
-  for _, x in ipairs({ "Console.lua", "DeckLayout.lua", "Deck.lua" }) do assert(loadfile(x))() end
+  for _, x in ipairs({ "Console.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua" }) do assert(loadfile(x))() end
   local h = BiSTheme.hex
   for _, k in ipairs({ "uncommon", "rare", "epic" }) do ok(h[k] and h[k] == want[k], "an embedded kit has the colour of " .. k, h[k]) end
   for _, th in ipairs(BiSTheme.Deck.THEMES) do if th.key == "light" then ok(th.hex.uncommon and th.hex.rare and th.hex.epic, "darker ones on the light theme") end end
