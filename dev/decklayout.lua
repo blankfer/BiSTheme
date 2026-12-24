@@ -22,6 +22,7 @@ local VIEWS = {
   bosses = { kind = "page", boxes = 3, tabs = 2, rows = 21, keys = 2, big = true, hero = true, say = true, strip = true, apps = 12 },
   sounds = { kind = "page", find = true, boxes = 2, tabs = 3, rows = 60, keys = 2, big = true, apps = 12 },
   long = { kind = "page", say = true, sayN = 130, rows = 30, keys = 2, big = true, apps = 12, titleN = 14, kickN = 18, lens = function(i) return i % 3 == 0 and 60 or 8, 40 end },
+  chat = { kind = "page", find = true, write = true, rows = 30, keys = 4, apps = 12, titleN = 14, kickN = 13, lens = function(i) return i % 4 == 0 and 105 or 12, 52 end },
   tour = { kind = "steps", steps = 2, textLines = 3, note = true, titleN = 9, kickN = 15, lens = function() return 95, 8 end },
   huge = { kind = "page", say = true, rows = 9, keys = 2, apps = 12, lens = function(i) return 400, 40 end },
   number = { kind = "page", number = true, hero = true, icons = { 4, 3 }, rows = 8, tabs = 4, keys = 3, big = true, say = true, apps = 12 },

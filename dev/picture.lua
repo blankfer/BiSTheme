@@ -67,7 +67,7 @@ function UnitGUID() return "p" end
 date = function(f) return f == "%H" and "20" or "16:16" end
 RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
 
-for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckNav.lua", "DeckStatus.lua" }) do assert(loadfile(f))() end
+for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckNav.lua", "DeckStatus.lua", "DeckRing.lua" }) do assert(loadfile(f))() end
 local T = BiSTheme
 local D = T.Deck
 local store = {}
@@ -130,8 +130,8 @@ local function draw(root, ox, oy, name)
       local at = ("position:absolute;left:%.2fpx;top:%.2fpx;width:%.2fpx;height:%.2fpx;"):format(l - rx + ox, t - ry + oy, w, h)
       if f.kind == "FontString" then
         if f.text and f.text ~= "" then
-          put(('<div style="%sdisplay:flex;align-items:%s;justify-content:%s;color:%s;font:%.1fpx \'Arial Narrow\',Arial;line-height:1.15;white-space:%s;overflow:hidden;text-align:%s"><span>%s</span></div>'):format(at, f.justV == "TOP" and "flex-start" or "center",
-            f.just == "RIGHT" and "flex-end" or f.just == "LEFT" and "flex-start" or "center", rgba(f.col, a), f.px, f.wrap and "normal" or "nowrap", (f.just or "center"):lower(), esc(f.text)))
+          put(('<div style="%sdisplay:flex;align-items:%s;justify-content:%s;color:%s;font:%.1fpx \'Arial Narrow\',Arial;line-height:1.15;white-space:%s;overflow:%s;text-align:%s"><span>%s</span></div>'):format(at, f.justV == "TOP" and "flex-start" or "center",
+            f.just == "RIGHT" and "flex-end" or f.just == "LEFT" and "flex-start" or "center", rgba(f.col, a), f.px, f.wrap and "normal" or "nowrap", f.wrap and "visible" or "hidden", (f.just or "center"):lower(), esc(f.text)))
         end
       elseif f.col and w > 0 and h > 0 and (f.solid or f.tex) then
         local round = ""
@@ -144,14 +144,39 @@ local function draw(root, ox, oy, name)
     end
   end
 end
+-- a conversation as BiS Tools' Messages hands it over (`lua dev/picture.lua out.html chat`)
+local function talk(mine)
+  return { { mark = "<", text = "Back", act = { word = "back", peek = true, fn = function() end } }, { bubble = "time", text = "Wed 19:42" },
+    { bubble = "them", text = "hey, you an enchanter?" }, { bubble = mine, text = "Yes, what do you need?" }, { bubble = "note", mine = true, text = "Read" },
+    { bubble = "them", text = "can you make the 15 agi on gloves? i have the mats, i am in org by the bank" },
+    { text = "Gloves Greater Agility", sub = "Wants an enchant", verb = "SHOP", card = "offer", cardInk = "gold", act = { word = "SHOP", peek = true, fn = function() end } },
+    { bubble = mine, text = "omw" }, { bubble = "note", mine = true, text = "Test: likes it", ink = "gold" }, { bubble = "them", text = ". . ." } }
+end
+local function chat(key, mine)
+  D.Register{ owner = "Pic", key = key, name = "Messages", hidden = true, page = { title = function() return "Test Friend" end, kicker = function() return mine == "blue" and "has the phone" or "Shaman" end,
+    last = function() return key end, rows = function() return talk(mine) end, keys = function() return { { word = "YES", fn = print }, { word = "5 MIN", fn = print }, { word = "NO", fn = print }, { word = "INVITE", fn = print } } end,
+    find = function() return { low = true, max = 500, hint = "write to Test Friend", get = function() return "" end, set = function() end, enter = function() end } end } }
+end
+chat("blue", "blue") chat("green", "green")
+D.Register{ owner = "Pic", key = "list", name = "Messages", hidden = true, page = { kicker = function() return "3 new" end, find = function() return { hint = "a name, or words", get = function() return "" end, set = function() end } end,
+  rows = function() local o = {} for i, x in ipairs({ { "Totemguy Storm", "can you get me 20 candles?", "NEW 2" }, { "Test Friend", "You: omw", "now" }, { "Priestess Light", "ty!", "12 min" }, { "Mike", "you on tonight?", "3 h" }, { "Somebody Withalongname", "lf crusader, my mats, 10g tip if you can do it now", "2 d" } }) do
+    o[i] = { text = x[1], sub = x[2], right = x[3], ink = i == 1 and "gold" or "dim", pic = "Interface\\Icons\\INV_Letter_15", verb = ">", act = { word = "read", peek = true, fn = print } } end return o end } }
 D.OnEvent("PLAYER_LOGIN")
-local pages = { { "home", "Home" }, { "Pic:con", "Consumes" }, { "Pic:nav", "Nav" }, { "set:look", "Look" }, { "settings", "Settings" }, { "switches", "The phone" } }
+local pages = arg[2] == "chat" and { { "Pic:list", "The list" }, { "Pic:blue", "Two phones" }, { "Pic:green", "Everybody else" } } or { { "home", "Home" }, { "Pic:con", "Consumes" }, { "Pic:nav", "Nav" }, { "set:look", "Look" }, { "settings", "Settings" }, { "switches", "The phone" } }
 local y = 60
 for _, l in ipairs({ { "dark" }, { "glass", "dark" }, { "glass", "light" }, { "cards", "dark" }, { "cards", "light" }, { "quiet", "dark" }, { "quiet", "light" } }) do
   D.SetTheme(l[1]) D.SetLook("mode", l[2])
   for i, p in ipairs(pages) do
     D.page = p[1] D.Show() D.Paint()
     draw(D.frame, 30 + (i - 1) * 300, y, l[1] .. " " .. (l[2] or "") .. " - " .. p[2])
+  end
+  if arg[2] == "chat" and D.Ring then
+    local function b(w, main) return { word = w, main = main, fn = print } end
+    D.Ring{ id = l[1] .. tostring(l[2]), kind = "messages", head = "Message", title = "Test Friend", need = "can you make the 15 agi on gloves? i have the mats", note = "has the phone", ink = "accent", rings = 0, secs = 15,
+      row = { b("OPEN SHOP", true), b("READ"), b("YES"), b("5 MIN") } }
+    D.ringFrame:SetAlpha(1)
+    draw(D.ringFrame, 960, y, "The card")
+    D.RingNext()
   end
   y = y + 530
 end

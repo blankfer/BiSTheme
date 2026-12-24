@@ -2548,6 +2548,30 @@ do
   click(f.yes) ok(took == 1 and f.need.text == "Told her" and not f.yes.shown and not f.no.shown and not f.quiet[1].shown and how == "a yes", "taken: it says what it did", f.need.text)
   click(f.yes) ok(took == 1, "one click, one answer")
   pass(R.SAID + 0.1) ok(not f.shown and not D.ring, "and goes")
+  do -- A MESSAGE (minor 4): a row of answers, no notes of its own, renewed by the next line of the same person
+    local read, yes = 0, 0
+    local function msg(words, n)
+      local row = { { word = "OPEN SHOP", main = true, fn = function() read = read + 1 end }, { word = "YES", fn = function() yes = yes + 1 return "You: Yes" end }, { word = "NO", fn = function() end }, { word = "X" }, { word = "TOO MANY" } }
+      for i = #row, n + 1, -1 do row[i] = nil end
+      return job("m", { need = words, row = row, rings = 0, renew = true, secs = 15 })
+    end
+    local before = rang
+    ok(D.Ring(msg("hi", 5)) == true and f.row[1].shown and f.row[4].shown and not f.yes.shown and not f.no.shown and f.quiet[1].shown, "a row of answers, four at most, in place of the two")
+    pass(5) ok(rang == before, "no notes: the game has its own sound for a whisper", rang)
+    local w = 0 for i = 1, 4 do w = w + f.row[i].w end ok(w <= R.W - 28 + 1e-6 and f.row[4].pts[1][4] + f.row[4].w <= R.W - 14 + 1e-6, "they fit side by side", w)
+    ok(D.Ring(msg("you there?", 2)) == true and f.need.text == "you there?" and f.secs.text == "0:10", "the next line of the same one: its words now", f.need.text)
+    ok(f.row[2].shown and not f.row[3].shown, "and its answers")
+    ok(f.row[1].w > f.row[2].w * 1.5, "the button with the long word is the wide one", f.row[1].w)
+    f.need.GetUnboundedStringWidth = function(self) return #self.text * self.size * 0.5 end
+    local words = ("can you make it "):rep(8) D.Ring(msg(words, 2)) ok(f.need.text == words and f.need.wrap == true and f.note.text == "", "long words: two lines, the note gives way", f.note.text)
+    D.Ring(msg("you there?", 2)) ok(f.need.wrap == false and f.note.text ~= "", "short ones: one line, the note is back") f.need.GetUnboundedStringWidth = nil
+    click(f.row[2]) ok(yes == 0, "not in the moment it changed") pass(0.2) ok(f.secs.text == "0:15" and f.alpha == 1, "the bar is full again, no second slide", f.secs.text)
+    click(f.row[2]) ok(yes == 1 and f.need.text == "You: Yes" and not f.row[1].shown, "an answer: it says what went out", f.need.text) pass(R.SAID + 0.1) ok(not f.shown, "and goes")
+    D.Ring(msg("again", 2)) pass(1) click(f.row[1]) ok(read == 1 and not f.shown and how == "m yes", "one that opens something: away at once", how)
+    D.Ring(job("first")) ok(D.Ring(msg("one", 2)) == "waits" and D.Ring(msg("two", 2)) == "waits" and #D.ringLine == 1, "waiting behind a job: only its newest words", #D.ringLine)
+    pass(1) click(f.no) ok(f.shown and f.need.text == "two" and not f.no.shown, "then it comes", f.need.text) D.RingDrop("m") ok(not f.shown, "read elsewhere: gone")
+    D.Ring(job("after")) ok(f.yes.shown and f.no.shown and not f.row[1].shown, "a job after it has its two again") pass(1) click(f.no)
+  end
   D.Ring(job("b")) ok(f.shown and f.yes.shown and f.quiet[3].shown and f.need.text == "Needs: HEALER, DPS", "the next one has its buttons again") pass(1) click(f.no) ok(not f.shown and how == "b no" and took == 1, "declined", how)
   rang = 0 D.Ring(job("c")) pass(20.2) ok(not f.shown and how == "c missed" and rang == 4, "nobody answered: missed", how)
   -- what it pays: on the right, and the words on the left make room
