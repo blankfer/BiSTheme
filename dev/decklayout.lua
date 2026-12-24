@@ -271,7 +271,7 @@ for _, size in ipairs({ { L.MIN_W, L.MIN_H }, { 260, 462 }, { 300, 533 }, { 600,
         ok(l.px >= 0 and l.px <= l.max and l.max == math.max(0, l.total - l.h), "never past an end: " .. what, l.px)
         if skip == 999 then ok(z.i == l.n and (l.max == 0 or math.abs(z.y + z.h - l.y - l.h) < 1e-6), "the end = the last row's foot: " .. what, z.y + z.h) end
         if skip % 1 == 0 and l.px < l.max then ok(a.i == skip + 1 and math.abs(a.y - l.y) < 1e-6, "a whole number: that row at the top: " .. what, a.i) end
-        local w = {} for k, x in pairs(v) do w[k] = x end w.again = true ok(#(T.DeckLayout(w, size[1], size[2])) > 0 and w.list == l and w.list.px == l.px, "asked again: the same list")
+        local b = l.box(l.n) ok(b.i == l.n and b.glides and not b.cut and math.abs(b.y - (l.y + l.pad + l.tops[l.n] - l.px)) < 1e-6 and b.h == l.high[l.n], "a row out of sight has its place too: " .. what)
       end
     end
   end

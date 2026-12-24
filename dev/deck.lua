@@ -344,12 +344,18 @@ do
   local names = {}
   for _ = 1, 30 do
     for i = 1, count("switch") do names[find("switch", i).a.text] = true end
-    if not find("more") then break end
-    click(find("more"))
+    if not D.list or D.list.px >= D.list.max then break end
+    wheel(D.frame, -1)
   end
   local want, got = 0, 0
   for _, g in ipairs(D.SWITCHES) do for _, s in ipairs(g[2]) do want = want + 1 if names[s[2]] then got = got + 1 end end end
-  ok(got == want, "the smallest deck: every switch by MORE", got .. " of " .. want)
+  ok(got == want, "the smallest deck: every switch by the wheel", got .. " of " .. want)
+  -- (Arn, 23 Dec: "it should start bouncing when the last thing on the list is at the bottom, not when its the only line")
+  do
+    local low, l = 0, D.list for _, w in ipairs(D.frame.pieces) do if w.shown and w.kind == "switch" then low = math.max(low, -w.pts[1][5] + w.h) end end
+    ok(l.px == l.max and math.abs(low - (l.y + l.h)) < 1 and count("switch") > 1, "at the end: the last switch at the foot, the ones before it over it", low .. " " .. l.y + l.h .. " " .. count("switch"))
+    wheel(D.frame, -5) ok(D.list.px == D.list.max, "further: it only gives") wheel(D.frame, 30) ok(D.list.px == 0 and D.skip == 0)
+  end
   D.Store().sw.words = false                                -- (the ICONS from here: their pages; the words have their own part)
   for i = 1, 14 do D.Register{ owner = "BiSMany", key = "p" .. i, name = "P" .. i, order = 200 + i, page = { rows = function() return {} end } } end
   D.page = "home" D.Size(220, 300)
@@ -3110,7 +3116,7 @@ do
   local function frame(s) now = now + (s or 1 / 60) f.scripts.OnUpdate(f, s or 1 / 60) end
   local function rest() for _ = 1, 200 do frame() end end
   local function notch(d) f.scripts.OnMouseWheel(f, d) end
-  local function all() local t = {} for _, w in ipairs(f.pieces) do if w.shown and w.kind == "row" then t[#t + 1] = w end end return t end
+  local function all() local t = {} for _, w in ipairs(f.pieces) do if w.shown and w.kind == "row" then t[#t + 1] = w end end table.sort(t, function(a, b) return a.pts[1][5] > b.pts[1][5] end) return t end
   local function txt(i) local t = all() return t[i < 0 and #t + 1 + i or i].a.text end
   local l = D.list
   local c = f.list
@@ -3129,7 +3135,7 @@ do
   frame() ok(D.list.px + c.off > o1 and c.bar.shown and c.bar.alpha == G.bar.shown and c.bar.h >= G.bar.least and c.bar.h < l.h, "on it goes, with the little bar") ok(asked == asks, "no app is asked on the way")
   local most, was = 0, D.paints for _ = 1, 60 do local p0 = D.paints frame() most = math.max(most, D.paints - p0) end
   ok(not D.glide and math.abs(D.list.px - G.notch) < 1 and D.list.px % 1 == 0 and c.off == 0 and D.skip > 0.5 and D.skip < 2, "it stands a notch further, on a whole pixel", D.list.px)
-  ok(most == 1 and D.paints - was <= 4, "a paint when a row comes in, one at the end", D.paints - was) rest()
+  ok(most == 1 and D.paints - was == 1, "one paint, when it stands", D.paints - was) rest()
   ok(not c.bar.shown and D.barAt == nil, "the bar fades") paints = D.paints local pts = 0 local sp = c.body.SetPoint c.body.SetPoint = function(...) pts = pts + 1 return sp(...) end for _ = 1, 30 do frame() end ok(pts == 0 and D.paints - paints <= 1, "at rest: nothing runs") c.body.SetPoint = nil
   -- quick notches push harder, slow ones are a notch each
   local function spin(n, s) D.skip = 0 D.Paint() for _ = 1, n do notch(-1) for _ = 1, math.max(1, math.floor(s * 60)) do frame() end end rest() return D.list.px end
@@ -3172,6 +3178,60 @@ do
   D.skip = 3 D.Paint() ok(-b.pts[1][5] < D.list.y - 15, "cut between two rows: the same", -b.pts[1][5] - D.list.y)
   local L2 = D.list D.skip = D.ListSkip(L2, L2.tops[12] + L2.high[12] - L2.h) D.Paint() ok(D.list.last == 12 and -b.pts[1][5] + b.h > D.list.y + D.list.h + 15, "at the foot too", D.list.last)
   D.skip = 0 D.Paint() ok(-b.pts[1][5] >= D.list.y - G.edge, "at the top: its own corners") for i = 1, 30 do rows[i].card = nil end
+  -- ONLY WHAT COMES IN IS DRAWN: a row that stands in sight keeps its piece and its words; the ones that left give theirs
+  do
+    D.skip = 0 D.Paint() local owner, moved, bad, high = {}, 0, nil, #f.pieces
+    for _ = 1, 5 do notch(-1) for _ = 1, 9 do
+      frame() local L2, t, mine = D.list, all(), {}
+      for i, w in ipairs(t) do
+        local n = tonumber(w.a.text:match("%d+")) mine[n] = w
+        if n ~= L2.first + i - 1 then bad = bad or w.a.text .. " at " .. i end
+        if owner[n] and owner[n] ~= w then moved = moved + 1 end
+      end
+      if #t ~= L2.last - L2.first + 1 then bad = bad or #t .. " rows for " .. L2.first .. "-" .. L2.last end
+      owner = mine
+    end end
+    ok(not bad and moved == 0 and D.list.first > 3, "row after row, each once, each on its own piece while it is in sight", tostring(bad) .. " " .. moved) ok(#f.pieces - high <= 6, "no pile of pieces", #f.pieces - high)
+    local L2, drawn, come = D.list, 0, D.list.draw L2.draw = function(o) drawn = drawn + 1 return come(o) end
+    local a, z = L2.first, L2.last notch(-1) for _ = 1, 12 do frame() end ok(L2 == D.list and L2.last > z and drawn == L2.last - z, "a row drawn for a row come in, not one more", drawn) rest()
+  end
+  -- the boxes round rows go along
+  do
+    for i = 1, 30 do rows[i].card = "k" .. math.floor((i - 1) / 2) end D.skip = 0 D.Paint() local bad = nil
+    for _ = 1, 4 do notch(-1) for _ = 1, 9 do
+      frame() local L2, n, want = D.list, 0, {} for i = L2.first, L2.last do want[math.floor((i - 1) / 2)] = true end local w = 0 for _ in pairs(want) do w = w + 1 end
+      for _, b in ipairs(f.cardBoxes) do if b.shown then n = n + 1 end end if n ~= w then bad = bad or n .. " for " .. w end
+    end end
+    ok(not bad and D.list.first > 2, "their boxes come and go with them", bad) rest() for i = 1, 30 do rows[i].card = nil end D.skip = 0 D.Paint()
+  end
+  -- a press on what has slid under the edge is not for it
+  do
+    local hits, over = 0, false for i = 1, 30 do if rows[i].act then rows[i].act.fn = function() hits = hits + 1 end end end
+    D.Paint() c.IsMouseOver = function() return over end local w = all()[1] w.scripts.OnClick(w, "LeftButton") local still = hits
+    ok(still == 1, "standing: a row is pressed as ever", still) notch(-1) frame() w = all()[2] w.scripts.OnClick(w, "LeftButton") ok(hits == still, "moving, the mouse outside the list: not") over = true w.scripts.OnClick(w, "LeftButton") ok(hits == still + 1, "on it: yes") over = false
+    local big = find("big") ok(D.InSight(big), "the button under the list: always") c.IsMouseOver = nil rest() D.skip = 0 D.Paint()
+  end
+  -- whole pixels of your screen, all the way
+  do
+    local kp, off = rawget(_G, "PixelUtil"), nil _G.PixelUtil = { GetPixelToUIUnitFactor = function() return 0.6 end } f.GetEffectiveScale = function() return 0.8 end      -- (a pixel = 0.75)
+    notch(-1) for _ = 1, 20 do frame() local x = c.off / 0.75 if math.abs(x - math.floor(x + 0.5)) > 1e-6 then off = x end end ok(not off, "the sheet stands on whole pixels", off) rest() local x = D.list.px / 0.75 ok(D.list.px > 50 and math.abs(x - math.floor(x + 0.5)) < 1e-3, "and stops on one", x)
+    _G.PixelUtil, f.GetEffectiveScale = kp, nil D.skip = 0 D.Paint()
+  end
+  -- softer on the way back than on the way there; the game's tooltip does not hang over a moving list
+  do
+    local function back(k) local kk = G.back G.back = k notch(1) notch(1) for _ = 1, 8 do frame() end local n = 0 while D.glide and n < 300 do frame() n = n + 1 end G.back = kk return n end
+    ok(back(8) > back(15) and back(15) > back(40), "how stiff it comes back is a number") rest()
+    local hid, kt = 0, GameTooltip _G.GameTooltip = setmetatable({ Hide = function() hid = hid + 1 end }, { __index = kt }) notch(-1) _G.GameTooltip = kt ok(hid == 1, "the tooltip goes") rest() D.skip = 0 D.Paint()
+  end
+  -- STEPS: the one you are on is where it opens; the wheel goes on from there
+  do
+    local st = {} for i = 1, 24 do st[i] = { phase = "P", text = "Step " .. i, done = i < 10 } end
+    D.Register{ owner = "BiSGlide", key = "s", name = "Steps", page = { steps = function() return st end } } D.Open("BiSGlide:s") D.Paint()
+    local function first() local t = {} for _, w in ipairs(f.pieces) do if w.shown and w.kind == "step" then t[#t + 1] = w end end table.sort(t, function(a, b) return a.pts[1][5] > b.pts[1][5] end) return t[1] and t[1].a.text, #t end
+    local L2 = D.list ok(L2 and L2.base > 0 and L2.px == L2.tops[L2.base + 1], "steps glide too, and open where you are", first()) local px = L2.px notch(-1) for _ = 1, 3 do frame() end ok(D.glide and D.list.px + c.off > px and D.list.px + c.off < px + G.notch, "a notch from there, no jump", D.list.px + c.off - px)
+    local mid = D.list.px + c.off D.Paint() ok(D.glide and math.abs(D.list.px + c.off - mid) < 1, "painted afresh on the way: it stands where it was", D.list.px + c.off - mid) ok(math.abs(D.list.px - mid) < 2, "and the rows are the ones in sight there", D.list.px - mid)
+    rest() ok(math.abs(D.list.px - px - G.notch) < 1, "a notch further", D.list.px - px) for _ = 1, 40 do notch(1) now = now + 0.03 end rest() ok(D.list.px == 0 and first():find("Step 1"), "up to the first", first()) D.Open(id) D.skip = 0 D.Paint()
+  end
   -- a head that sticks out is not seen
   if D.Face then
     for i = 1, 30 do rows[i].face, rows[i].pic = { key = "f" .. i, display = 10 + i }, "Interface\\Icons\\x" end D.skip = 0 D.Paint()
@@ -3187,14 +3247,14 @@ do
           frame() local L2 = D.list
           for i, h in pairs(L2.heads or {}) do if h.shown then
             local y = L2.y + 12 + L2.tops[i] - L2.px - c.off
-            local up, dn = y - 12 < L2.y - G.edge - 1, y + L2.high[i] > L2.y + L2.h + G.edge
-            over, under = over + (up and 1 or 0), under + (dn and 1 or 0)
-            if (h.alpha == 0) ~= (up or dn) then wrong = wrong + 1 end
+            local up, dn = L2.y - G.edge - (y - 12), y + L2.high[i] - (L2.y + L2.h + G.edge)
+            over, under = over + (up > 0 and 1 or 0), under + (dn > 0 and 1 or 0)
+            if math.abs(h.alpha - math.max(0, 1 - math.max(up, dn, 0) / G.fade)) > 1e-6 then wrong = wrong + 1 end
           end end
         end
       end
     end
-    ok(wrong == 0 and over > 0 and under > 0, "a head that sticks out is not seen, the others are", wrong .. " " .. over .. " " .. under) rest()
+    ok(wrong == 0 and over > 0 and under > 0, "a head fades as it goes over an edge, the others stand", wrong .. " " .. over .. " " .. under) rest()
     for i = 1, 30 do rows[i].face, rows[i].pic = nil, nil end D.skip = 0 D.Paint()
   end
   -- (the button over a row that is cut covers only what is in sight; none while the list moves)
