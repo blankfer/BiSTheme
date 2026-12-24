@@ -2844,6 +2844,7 @@ function D.Fight(on)
   if on and D.PinDrop then D.PinDrop() end                 -- (a held card stays where it is)
   D.fight = on and true or false
   if D.PinsPaint then D.PinsPaint() end
+  if D.RingFight then D.RingFight(D.fight) end             -- (DeckRing.lua: no job rings in a fight)
   local f = D.frame
   if not f then return end
   if on then D.DragEnd() D.GripEnd() D.Focus(false) end

@@ -20,6 +20,7 @@ DeckWindows.lua
 DeckOverlay.lua
 DeckAct.lua
 DeckNav.lua
+DeckRing.lua
 DeckStatus.lua
 DeckApps.lua
 DeckAPI.lua
