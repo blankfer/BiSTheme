@@ -1687,6 +1687,23 @@ do
   s.frame.scripts.OnDragStart(s.frame) s.frame.scripts.OnDragStop(s.frame)
   ok(not s.frame.shown and not D.IsOut("BiSWin:a"), "dropped on the phone: back into it")
   over = false
+  -- IT STAYS IN A FIGHT (Arn, 23 Dec: "let me click the move on to next if i am in combat")
+  do
+    local stay, next1, end1 = true, 0, 0
+    D.Register{ owner = "BiSWin", key = "s", name = "Stay", order = 0.4, page = { fight = function() return stay end, big = function() return { word = "NEXT", fight = true, fn = function() next1 = next1 + 1 end } end,
+      keys = function() return { { word = "MAP", fn = function() end1 = end1 + 1 end } } end } }
+    D.Show() D.Open("BiSWin:s") D.Fight(true)
+    local f = D.frame
+    ok(f.alpha == 1 and not f.mouse and find("big").mouse and not find("key").mouse and not find("back").mouse, "a fight: it stays in sight, only its own key takes the mouse", f.alpha)
+    click(find("big")) click(find("key")) ok(next1 == 1 and end1 == 0, "pressed in the fight; the others are dead", next1 .. "/" .. end1)
+    stay = false D.Dirty(true) ok(f.alpha == D.FIGHT_ALPHA and not find("big").mouse, "no trip any more: faint like the rest") click(find("big")) ok(next1 == 1, "and not to be pressed")
+    stay = true D.Dirty(true) D.Phone(function() D.page = "BiSWin:b" end) D.Paint() ok(f.alpha == D.FIGHT_ALPHA, "another page: faint")
+    D.Fight(false) ok(f.alpha == 1, "after it: as ever")
+    D.WinOut("BiSWin:s") local sw = D.winSurfs["BiSWin:s"] D.Fight(true)
+    ok(sw.frame.alpha == 1 and wfind(sw, "big").mouse and not sw.frame.mouse, "out of the phone: the same", sw.frame.alpha)
+    click(wfind(sw, "big")) ok(next1 == 2, "pressed there") stay = false D.WinPaint("BiSWin:s", true) ok(sw.frame.alpha == D.FIGHT_ALPHA, "and faint when it is over")
+    D.Fight(false) D.WinClose("BiSWin:s") D.defs["BiSWin:s"], D.sorted = nil, nil D.page = "home" D.Paint()
+  end
   -- SEVERAL APPS AT ONCE (Arn, 23 Dec: "need multi app support pop this window out so i can use other apps")
   D.WinOut("BiSWin:a") D.Phone(D.Open, "BiSWin:b")
   ok(find("out").a.text == "POP OUT" and s.frame.shown and D.page == "BiSWin:b" and D.Showing("BiSWin:a") and D.Showing("BiSWin:b") and not D.Showing("BiSWin:c"), "one out, another on the phone: both in front of you")
