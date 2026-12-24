@@ -153,14 +153,14 @@ local function talk(mine)
     { bubble = mine, text = "omw" }, { bubble = "note", mine = true, text = "Test: likes it", ink = "gold" }, { bubble = "them", text = ". . ." } }
 end
 local function chat(key, mine)
-  D.Register{ owner = "Pic", key = key, name = "Messages", hidden = true, page = { title = function() return "Test Friend" end, kicker = function() return mine == "blue" and "has the phone" or "Shaman" end,
+  D.Register{ owner = "Pic", key = key, name = "Messages", hidden = true, page = { title = function() return "Test Friend" end, kicker = function() return mine == "blue" and "In a fight, Tirisfal Glades" or "Away, Orgrimmar" end, kickInk = function() return mine == "blue" and "red" or "gold" end,
     last = function() return key end, rows = function() return talk(mine) end, keys = function() return { { word = "YES", fn = print }, { word = "5 MIN", fn = print }, { word = "NO", fn = print }, { word = "INVITE", fn = print } } end,
     find = function() return { low = true, max = 500, hint = "write to Test Friend", get = function() return "" end, set = function() end, enter = function() end } end } }
 end
 chat("blue", "blue") chat("green", "green")
 D.Register{ owner = "Pic", key = "list", name = "Messages", hidden = true, page = { kicker = function() return "3 new" end, find = function() return { hint = "a name, or words", get = function() return "" end, set = function() end } end,
   rows = function() local o = {} for i, x in ipairs({ { "Totemguy Storm", "can you get me 20 candles?", "NEW 2" }, { "Test Friend", "You: omw", "now" }, { "Priestess Light", "ty!", "12 min" }, { "Mike", "you on tonight?", "3 h" }, { "Somebody Withalongname", "lf crusader, my mats, 10g tip if you can do it now", "2 d" } }) do
-    o[i] = { text = x[1], sub = x[2], right = x[3], ink = i == 1 and "gold" or "dim", pic = "Interface\\Icons\\INV_Letter_15", verb = ">", act = { word = "read", peek = true, fn = print } } end return o end } }
+    o[i] = { text = x[1], sub = x[2], right = x[3], ink = i == 1 and "gold" or "dim", pic = "Interface\\Icons\\INV_Letter_15", dot = ({ "red", "good", "gold", "dim" })[i], verb = ">", act = { word = "read", peek = true, fn = print } } end return o end } }
 D.WinCan = function(id) local d = D.defs[id] return d and d.page and d or nil end      -- (these pages are hidden ones, and still show POP OUT)
 D.OnEvent("PLAYER_LOGIN")
 local pages = arg[2] == "chat" and { { "Pic:list", "The list" }, { "Pic:blue", "Two phones" }, { "Pic:green", "Everybody else" } } or { { "home", "Home" }, { "Pic:con", "Consumes" }, { "Pic:nav", "Nav" }, { "set:look", "Look" }, { "settings", "Settings" }, { "switches", "The phone" } }

@@ -2226,6 +2226,18 @@ ok(D.Bare("|cff8fe3a8W|r |cffff8a80L|r") == "W L" and D.Bare(nil) == "" and D.Ba
   D.Store().headPos = nil
   D.Hide()
 end
+do  -- HOW SOMEBODY IS (Deck MINOR 22, 23 Dec 2026): a light on a row's picture, the kicker in its colour
+  local row, ink = { text = "Somebody", pic = 7, dot = "red" }, "red"
+  D.Register{ owner = "BiSHow", key = "l", name = "People", hidden = true, page = { title = function() return "People" end, kicker = function() return "In a fight" end, kickInk = function() return ink end, rows = function() return { row } end } }
+  local page0 = D.page
+  D.page = "BiSHow:l" D.Show() D.Paint()
+  local function one(kind) for _, w in ipairs(D.frame.pieces) do if w:IsShown() and w.kind == kind then return w end end end
+  local w = one("row")
+  ok(w.how and w.how.shown and w.howRim.shown, "a row's dot: a light on its picture")
+  row.dot = nil D.Paint() ok(not one("row").how.shown and not one("row").howRim.shown, "none: none")
+  row.dot = "good" D.Paint() ok(one("row").how.shown, "and back") row.pic = nil D.Paint() ok(not one("row").how.shown, "no picture: no light in the air")
+  D.page = page0 D.Paint() D.defs["BiSHow:l"] = nil
+end
 do  -- THE APPS AS WORDS, ROUND CORNERS (Deck MINOR 9, 21 Dec 2026, Arn: "i liked the icons but half the time i dont even know what
     -- they do, lets just use words?"; "no more pages of apps only 1 page"; "no more hard corners"; the "*": "i didnt even know it was settings")
   print("== the apps as words, round corners")
