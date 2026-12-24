@@ -1694,13 +1694,14 @@ do
       keys = function() return { { word = "MAP", fn = function() end1 = end1 + 1 end } } end } }
     D.Show() D.Open("BiSWin:s") D.Fight(true)
     local f = D.frame
+    ok(f.strata == D.STRATA, "and in front, so the press arrives", f.strata)
     ok(f.alpha == 1 and not f.mouse and find("big").mouse and not find("key").mouse and not find("back").mouse, "a fight: it stays in sight, only its own key takes the mouse", f.alpha)
     click(find("big")) click(find("key")) ok(next1 == 1 and end1 == 0, "pressed in the fight; the others are dead", next1 .. "/" .. end1)
-    stay = false D.Dirty(true) ok(f.alpha == D.FIGHT_ALPHA and not find("big").mouse, "no trip any more: faint like the rest") click(find("big")) ok(next1 == 1, "and not to be pressed")
+    stay = false D.Dirty(true) ok(f.alpha == D.FIGHT_ALPHA and f.strata == D.FIGHT_STRATA and not find("big").mouse, "no trip any more: faint like the rest") click(find("big")) ok(next1 == 1, "and not to be pressed")
     stay = true D.Dirty(true) D.Phone(function() D.page = "BiSWin:b" end) D.Paint() ok(f.alpha == D.FIGHT_ALPHA, "another page: faint")
     D.Fight(false) ok(f.alpha == 1, "after it: as ever")
     D.WinOut("BiSWin:s") local sw = D.winSurfs["BiSWin:s"] D.Fight(true)
-    ok(sw.frame.alpha == 1 and wfind(sw, "big").mouse and not sw.frame.mouse, "out of the phone: the same", sw.frame.alpha)
+    ok(sw.frame.alpha == 1 and sw.frame.strata == D.STRATA and wfind(sw, "big").mouse and not sw.frame.mouse, "out of the phone: the same", sw.frame.alpha)
     click(wfind(sw, "big")) ok(next1 == 2, "pressed there") stay = false D.WinPaint("BiSWin:s", true) ok(sw.frame.alpha == D.FIGHT_ALPHA, "and faint when it is over")
     D.Fight(false) D.WinClose("BiSWin:s") D.defs["BiSWin:s"], D.sorted = nil, nil D.page = "home" D.Paint()
   end
@@ -2049,6 +2050,39 @@ do  -- A PAINTED PICTURE ON TOP (21 Dec 2026, the BiS Tools redo: look A = a pai
   ok(find("hero").h == full, "rolled down by you: it stays this visit")
   find("hero").act() now = now + D.ROLL_SECS + 0.1 tick(0.02)
   ok(find("hero").h == 40, "a click on the words rolls it up at once")
+  -- WITH ANOTHER APP OUT (Arn, 23 Dec: "clicking this is not rolling it up"): its window is painted between two paints of the phone
+  do
+    local login = T.DECK_LOGIN T.DECK_LOGIN = true
+    D.WinOut("BiSPaint:b") local sw = D.winSurfs["BiSPaint:b"]
+    D.Open("BiSPaint:a") D.Paint() find("hero").act() D.WinPaint("BiSPaint:b", true) now = now + D.ROLL_SECS + 0.1 tick(0.02)
+    local was = find("hero").h D.WinPaint("BiSPaint:b", true) D.Paint()
+    ok(D.roll and find("hero").h == was, "a window painted: the phone's picture stays as it was", find("hero").h)
+    if find("hero").h ~= 40 then find("hero").act() D.WinPaint("BiSPaint:b", true) now = now + D.ROLL_SECS + 0.1 D.Paint() D.WinPaint("BiSPaint:b", true) D.Paint() end
+    ok(find("hero").h == 40, "a click rolls it up, whatever is out", find("hero").h)
+    D.fly = "x" D.WinPaint("BiSPaint:b", true) ok(D.fly == "x", "nor is a pop-out of the phone shut") D.fly = nil
+    D.WinClose("BiSPaint:b") T.DECK_LOGIN = login
+  end
+  -- a window's own picture rolls too: by itself, and by a click
+  do
+    local login = T.DECK_LOGIN T.DECK_LOGIN = true
+    D.Open("BiSPaint:b") D.Paint() D.WinOut("BiSPaint:a") local sw = D.winSurfs["BiSPaint:a"] D.WinPaint("BiSPaint:a", true)
+    local function wh() for _, w in ipairs(sw.frame.pieces) do if w.shown and w.kind == "hero" then return w end end end
+    local whole, beat = wh().h, D.winRoot.scripts.OnUpdate
+    now = now + 4 beat(D.winRoot, 1.1) ok(wh().h == whole and not sw.roll.to, "out, 4 s: whole")
+    now = now + 1.5 beat(D.winRoot, 1.1) ok(sw.roll.to == 1, "5 s: it rolls") now = now + D.ROLL_SECS / 3 beat(D.winRoot, 0.02) local part = wh().h
+    now = now + D.ROLL_SECS beat(D.winRoot, 0.02) ok(part < whole and wh().h < part and not sw.roll.t0, "a paint a frame, then still", part .. " " .. wh().h)
+    local w = wh() w.scripts.OnClick(w, "LeftButton") now = now + D.ROLL_SECS + 0.1 beat(D.winRoot, 0.02) ok(wh().h == whole, "a click: the picture again", wh().h)
+    D.WinClose("BiSPaint:a") T.DECK_LOGIN = login
+  end
+  -- a pop-out in a window: a cast from it shuts it there, and leaves the phone's alone
+  do
+    local login = T.DECK_LOGIN T.DECK_LOGIN = true
+    D.Register{ owner = "BiSPaint", key = "f", name = "Fly", page = { hero = function() return { art = "number", big = "32" } end, rows = function() return { { text = "a" } } end, icons = function() return { { { pic = 1, word = "Fire", flyKey = "k", fly = { { pic = 2, word = "Nova", act = { word = "n", spell = "Fire Nova Totem" } } } } } } end } }
+    D.WinOut("BiSPaint:f") local sw = D.winSurfs["BiSPaint:f"] sw.fly = "BiSPaint:f:k" D.WinPaint("BiSPaint:f", true) D.fly = "mine"
+    local nova for _, w in ipairs(sw.frame.pieces) do if w.shown and w.sec and w.sec.after then nova = w end end
+    ok(nova and sw.fly == "BiSPaint:f:k", "its pop-out is open") nova.sec.after() ok(sw.fly == nil and D.fly == "mine", "a cast from it: that one is shut", tostring(sw.fly)) D.fly = nil
+    D.WinClose("BiSPaint:f") D.defs["BiSPaint:f"], D.sorted = nil, nil T.DECK_LOGIN = login
+  end
   D.Open("BiSPaint:b") D.Paint() D.Open("BiSPaint:a") D.Paint()
   ok(find("hero").h == full and D.roll.k == 0, "another visit: the whole picture first")
   D.fight = true now = now + 30 tick(1)
