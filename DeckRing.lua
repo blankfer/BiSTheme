@@ -11,6 +11,7 @@
             yes = { word = "ACCEPT", fn = fn -> words to show ("Told her") },    -- a click, so it may whisper
             no = { word = "DECLINE", fn = fn }, gone = fn(how) }                 -- how = "yes" | "no" | "missed" | "off" | "fight"
       -> true (shown), "waits" (behind another), or nil and why: "quiet" | "fight" | "twice" | "words" | "not ready"
+    D.RingClear(kind)                         a tool goes off: its card and the ones that wait
     D.RingDrop(id)                            the job is gone (they are full): the card goes, without "missed"
     D.RingQuiet(kind or nil, minutes)         nil = every kind; true = until you turn it on; nil / false minutes = it rings again
     D.RingLeft(kind)                          seconds left of a silence, true = until you turn it on, nil = it rings
@@ -69,18 +70,20 @@ function D.RingLeft(kind)
   if a == true or b == true then return true end
   return a and b and math.max(a, b) or a or b
 end
+--- All of a kind (nil = every one) goes, the waiting ones first: the next must not come up as this one leaves.
+function D.RingClear(kind)
+  local out = {}
+  for i = #(D.ringLine or {}), 1, -1 do if not kind or D.ringLine[i].kind == kind then out[#out + 1] = table.remove(D.ringLine, i) end end
+  if D.ring and (not kind or D.ring.kind == kind) and not D.ringSaid then D.RingEnd("off") end
+  for _, o in ipairs(out) do call(o.gone, "off") end
+end
 function D.RingQuiet(kind, minutes)
   local q = store().quiet
   local v = nil
   if minutes == true then v = true elseif type(minutes) == "number" and minutes > 0 then v = wall() + minutes * 60 end
   q[kind or ALL] = v
   D.Save()
-  if v then                                                 -- (those that wait first: the next one must not come up as this one goes)
-    local out = {}
-    for i = #(D.ringLine or {}), 1, -1 do if not kind or D.ringLine[i].kind == kind then out[#out + 1] = table.remove(D.ringLine, i) end end
-    if D.ring and (not kind or D.ring.kind == kind) and not D.ringSaid then D.RingEnd("off") end
-    for _, o in ipairs(out) do call(o.gone, "off") end
-  end
+  if v then D.RingClear(kind) end
   D.Dirty()
 end
 --- "Silent for 4 min", "Silent until you turn it on", nil = it rings.
@@ -269,7 +272,7 @@ function D.Ring(o)
   return "waits"
 end
 function D.RingDrop(id)
-  for i = #(D.ringLine or {}), 1, -1 do if D.ringLine[i].id == id then table.remove(D.ringLine, i) end end
+  for i = #(D.ringLine or {}), 1, -1 do if D.ringLine[i].id == id then table.remove(D.ringLine, i) return true end end
   if D.ring and D.ring.id == id and not D.ringSaid then D.RingNext() return true end
   return false
 end

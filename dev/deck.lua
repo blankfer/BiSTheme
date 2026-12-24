@@ -2439,7 +2439,7 @@ do
   rang = 0 D.Ring(job("c")) pass(20.2) ok(not f.shown and how == "c missed" and rang == 4, "nobody answered: missed", how)
   -- a line of them
   D.Ring(job("d")) ok(D.Ring(job("e")) == "waits" and select(2, D.Ring(job("e"))) == "twice" and D.Ring(job("g")) == "waits" and D.Ring(job("h")) == "waits" and select(2, D.Ring(job("i"))) == "full", "one at a time, three wait")
-  pass(1) click(f.no) ok(f.shown and D.ring.id == "e", "then the next") D.RingDrop("g") ok(#D.ringLine == 1, "a job that is gone leaves the line")
+  pass(1) click(f.no) ok(f.shown and D.ring.id == "e", "then the next") ok(D.RingDrop("g") == true and D.RingDrop("g") == false and #D.ringLine == 1, "a job that is gone leaves the line")
   how = nil ok(D.RingDrop("e") and D.ring.id == "h" and how == nil, "or the screen, without a word")
   -- the silences
   D.Ring(job("k", { kind = "shop" })) D.Ring(job("l"))
