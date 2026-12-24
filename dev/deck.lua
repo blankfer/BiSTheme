@@ -2039,10 +2039,10 @@ do  -- A PAINTED PICTURE ON TOP (21 Dec 2026, the BiS Tools redo: look A = a pai
   local full = find("hero").h
   local function topOf(w) local pt = w.pts[#w.pts] return -pt[5] end      -- (a piece sits TOPLEFT of the deck at x, -y)
   local rowY = topOf(find("row"))
-  tick(1) now = now + 4 tick(1)
-  ok(find("hero").h == full and D.roll and not D.roll.t0, "4 s on the page: the whole picture still", find("hero").h)
-  now = now + 1.1 tick(1)
-  ok(D.roll.t0 and D.roll.to == 1, "5 s: it starts to roll up by itself")
+  tick(0.02) now = now + D.ROLL_AFTER - 0.05 tick(0.02)
+  ok(find("hero").h == full and D.roll and not D.roll.t0, "just opened: the whole picture still", find("hero").h)
+  now = now + 0.06 tick(0.02)
+  ok(D.roll.t0 and D.roll.to == 1 and D.ROLL_AFTER == 0.25, "a quarter second: it starts to roll up by itself, not a beat later")
   now = now + D.ROLL_SECS / 3 tick(0.02)
   local mid = find("hero").h
   ok(mid < full and mid > 40 and find("hero").paint.alpha < 1 and find("hero").paint.alpha > 1 - D.ROLL_DIM, "a third of the way: rolling, dimming (not a jump)", mid)
@@ -2078,8 +2078,8 @@ do  -- A PAINTED PICTURE ON TOP (21 Dec 2026, the BiS Tools redo: look A = a pai
     D.Open("BiSPaint:b") D.Paint() D.WinOut("BiSPaint:a") local sw = D.winSurfs["BiSPaint:a"] D.WinPaint("BiSPaint:a", true)
     local function wh() for _, w in ipairs(sw.frame.pieces) do if w.shown and w.kind == "hero" then return w end end end
     local whole, beat = wh().h, D.winRoot.scripts.OnUpdate
-    now = now + 4 beat(D.winRoot, 1.1) ok(wh().h == whole and not sw.roll.to, "out, 4 s: whole")
-    now = now + 1.5 beat(D.winRoot, 1.1) ok(sw.roll.to == 1, "5 s: it rolls") now = now + D.ROLL_SECS / 3 beat(D.winRoot, 0.02) local part = wh().h
+    now = now + D.ROLL_AFTER - 0.05 beat(D.winRoot, 0.02) ok(wh().h == whole and not sw.roll.to, "out, just now: whole")
+    now = now + 0.06 beat(D.winRoot, 0.02) ok(sw.roll.to == 1, "then it rolls") now = now + D.ROLL_SECS / 3 beat(D.winRoot, 0.02) local part = wh().h
     now = now + D.ROLL_SECS beat(D.winRoot, 0.02) ok(part < whole and wh().h < part and not sw.roll.t0, "a paint a frame, then still", part .. " " .. wh().h)
     local w = wh() w.scripts.OnClick(w, "LeftButton") now = now + D.ROLL_SECS + 0.1 beat(D.winRoot, 0.02) ok(wh().h == whole, "a click: the picture again", wh().h)
     D.WinClose("BiSPaint:a") T.DECK_LOGIN = login
@@ -2097,6 +2097,7 @@ do  -- A PAINTED PICTURE ON TOP (21 Dec 2026, the BiS Tools redo: look A = a pai
   ok(find("hero").h == full and D.roll.k == 0, "another visit: the whole picture first")
   D.fight = true now = now + 30 tick(1)
   ok(find("hero").h == full and not D.roll.to, "in a fight it never moves (secure keys would)")
+  local fp = D.paints D.dirty = true tick(1) ok(D.paints > fp, "and does not hold up the page")
   D.fight = nil
   _G.GetTime = keepT
   D.Hide()
@@ -2718,7 +2719,11 @@ do
   D.Paint() ok(v.sc.cams == cams + 1, "the same size: nothing asked again") D.Size(260, 462)
   box = nil hero.look = { file = 219437 } D.Paint() ok(v.it.file == 219437 and v.it.alpha == 0 and not v.icon.shown, "another thing: the last one is not left standing there")
   hero.look = { npc = 3323, icon = 9 } D.Paint() ok(who and who.is == 3323 and who.shown and v.sc.on == false and v.icon.shown, "a creature: by its number, and its picture until it is there")
+  local cam = {} who.SetCamDistanceScale = function(_, k) cam[#cam + 1] = k end for _ = 1, 10 do tick2(v, 1 / 60) end ok(#cam == 0, "not there yet: the camera waits")
   who.drawn = 119 for _ = 1, 10 do tick2(v, 1 / 60) end ok(not v.icon.shown and who.yaw == v.yaw, "there: it turns too")
+  ok(#cam == 1 and cam[1] == D.NAV_BACK and who.w == v.stage.h and who.h == v.stage.h, "a square and a step back, asked once: head to feet", #cam)
+  D.Size(300, 520) D.Paint() ok(#cam == 2 and who.h == v.stage.h, "another size: asked again", #cam) D.Size(260, 462) D.Paint()
+  local before = #cam hero.look = { npc = 3324 } D.Paint() local had = #cam ok(had == before + 1, "the next one gets his own step back", had) for _ = 1, 10 do tick2(v, 1 / 60) end ok(who.is == 3324 and cam[had] and #cam == had, "somebody else: asked for them", #cam)
   hero.look = { file = 203722 } box = { 0, 0, 0, 1, 1, 1 } D.Paint() ok(not who.shown and v.sc.on == true and v.it.alpha == 1, "and back to a thing")
   local side = v.arrow.h
   hero.look = nil D.Paint() ok(not v.stage.shown and v.sc.on == false and v.arrow.h > side, "nothing known: no empty box, a bigger arrow", v.arrow.h .. " > " .. side)
@@ -2951,7 +2956,7 @@ do
   ok(D.light.w == D.pillAt.w and D.light.pts[1][4] == D.pillAt.x and D.light.pts[1][5] == -D.pillAt.y, "the light is the pill")
   pass(0.5) ok(up() == "A" and D.ring.small and not D.light.shown, "a moment later its card, the light steps aside") pass(R.SMALL + 1) ok(not up() and D.light.shown, "it goes after its seconds, the light is back")
   ok(note("a") == "list" and D.NotifyCount() == 1, "the same thing again: its words, no second card") D.NotifyDone("a") ok(D.NotifyCount() == 0 and D.Mine().past[1].title == "A" and not D.light.shown, "over: down to EARLIER, the light is out")
-  pass(N.GAP) ok(note("a") == "list", "back within the half hour: only the list") D.NotifyDone("a", "drop") ok(#D.Mine().past == 1, "dropped without a trace") pass(N.AGAIN) ok(note("a") == "card", "later: a card again") clean()
+  pass(N.GAP) ok(note("a") == "list", "back within the half hour: only the list") ok(#D.Mine().past == 0, "in NOW, so not in EARLIER") D.NotifyDone("a", "drop") ok(#D.Mine().past == 0, "dropped without a trace") pass(N.AGAIN) ok(note("a") == "card", "later: a card again") clean()
   note("a", { again = true }) pass(0.5) D.RingClear() D.NotifyDone("a", "drop") pass(N.GAP) ok(note("a", { again = true }) == "card", "somebody who writes again: no half hour") clean()
   note("a") pass(1) D.RingRow(1) ok(went == 1, "GO") clean() note("a") pass(1) D.RingRow(2) ok(went == 1 and D.NotifyCount() == 1, "LATER: still in the list") clean()
 
@@ -3027,6 +3032,55 @@ do
   clean() for _, k in ipairs({ "a", "b", "c", "r", "l", "o" }) do D.kinds[k] = nil end D.defs["BiSNote:app"] = nil
   D.Moments = keepM D.SetTheme("dark") D.Close()
   _G.GetTime, _G.C_Timer, _G.UnitIsAFK, _G.GetCurrentKeyBoardFocus = keepT, keepC, nil, nil
+end
+
+-- RIGHT-CLICK PUTS A ROW AWAY, AND WHERE YOU WERE
+do
+  local keepT, clock = _G.GetTime, 5000
+  _G.GetTime = function() return clock end
+  local gone, went = {}, 0
+  local function def(key) D.Register{ owner = "BiSBack", key = key, name = "Back " .. key, page = { tabs = function() return { "One", "Two" } end, rows = function(tab) return {
+    { text = "a" .. tab, tip = "words", gone = function() gone[#gone + 1] = "a" end, act = { word = "GO", peek = true, fn = function() went = went + 1 end } }, { text = "b" }, { text = "c", gone = function() error("broken") end } } end } } end
+  def("x") D.fight = nil D.Phone(function() D.Open("BiSBack:x") end) D.Paint()
+  local w = find("row", 1) ok(w.hush and w.tip == "words\nRight-click: put it away" and find("row", 3).tip == "Right-click: put it away" and not find("row", 2).hush, "a row that can be put away says so", w.tip)
+  ok(find("row", 3).mouse ~= false, "and hears the mouse though it does nothing else")
+  local np = D.paints w.scripts.OnClick(w, "RightButton") ok(#gone == 1 and went == 0 and D.paints > np, "right-click: away, not pressed, painted again") w = find("row", 1) w.scripts.OnClick(w, "LeftButton") ok(went == 1 and #gone == 1, "left: its press")
+  D.fight = true w.scripts.OnClick(w, "RightButton") ok(#gone == 1, "not in a fight") D.fight = nil
+  -- the page over a /reload
+  local function reload() D.OnEvent("PLAYER_LOGOUT") D.page, D.back = "home", nil local d = D.defs["BiSBack:x"] if d then d.tab = nil end end
+  D.defs["BiSBack:x"].tab = 2 D.Show() reload() ok(D.Mine().at.page == "BiSBack:x" and D.Mine().at.tab == 2, "written down per character")
+  D.OnEvent("PLAYER_LOGIN") ok(D.page == "BiSBack:x" and find("row", 1).a.text == "a2" and D.back == nil, "a /reload: the same app, the same tab", D.page)
+  D.Fold() reload() D.OnEvent("PLAYER_LOGIN") ok(D.Store().folded and not D.frame:IsShown()) clock = clock + 500 D.Show() ok(D.page == "BiSBack:x", "folded over it: there when you open it", D.page)
+  D.page = "switches" reload() D.OnEvent("PLAYER_LOGIN") D.Show() ok(D.page == "switches", "the phone's own pages too", D.page)
+  D.page = "home" reload() ok(D.Mine().at == nil) D.OnEvent("PLAYER_LOGIN") D.Show() ok(D.page == "home" and D.back == nil, "home: home")
+  D.Mine().at = { page = "BiSBack:late" } D.OnEvent("PLAYER_LOGIN") D.Show() ok(D.page == "home", "its addon is not there yet: home") clock = clock + 3 def("late") D.Paint() ok(D.page == "BiSBack:late", "a moment later: there")
+  D.page = "home" D.back = { page = "BiSBack:later" } D.Paint() clock = clock + D.BACK + 1 def("later") D.Paint() ok(D.page == "home" and not D.back, "too late: your phone is not taken from you")
+  D.back = { page = "BiSBack:never" } D.page = "switches" D.Paint() def("never") D.page = "home" D.Paint() ok(D.page == "home", "you went somewhere by yourself: the same")
+  D.back = { page = "BiSBack:latest" } D.Paint() D.Open("BiSBack:x") def("latest") D.page = "home" D.Paint() ok(D.page == "home", "you opened something: that ends it")
+  D.Mine().at = "junk" D.OnEvent("PLAYER_LOGIN") ok(D.back == nil, "a broken save: home") D.Mine().at = { page = 5 } D.OnEvent("PLAYER_LOGIN") ok(D.back == nil)
+  D.page, D.visit = "BiSBack:x", true D.Leave() ok(D.Mine().at == nil, "only its settings were asked for: not where you were") D.visit = nil
+  -- the list: right-click on a line = not now
+  D.page = "home" D.Show() D.Kind{ key = "bk", name = "Bk", level = "list" } local opened = 0 D.Notify{ kind = "bk", id = "b1", title = "Thing", open = function() opened = opened + 1 end } D.List(true)
+  local l, line = D.ringFrame.list, nil for _, r in ipairs(l.rows) do if r.note and r.note.id == "b1" then line = r end end
+  line.scripts.OnClick(line, "RightButton") local still for _, x in ipairs((D.NotifyList())) do still = still or x.id == "b1" end ok(opened == 0 and not still, "right-click: down to EARLIER, not opened") D.List(false)
+  -- PUT AWAY STAYS AWAY (Arn's picture: the same line in NOW and in EARLIER - put away, and the next look brought it back)
+  do
+    local function n(o) o = o or {} o.kind, o.id, o.title = "bk", o.id or "b2", o.title or "2 things" return D.Notify(o) end
+    local function now(id) for _, x in ipairs((D.NotifyList())) do if x.id == (id or "b2") then return true end end return false end
+    local function was(t) local c = 0 for _, x in ipairs(D.Mine().past) do if x.title == t then c = c + 1 end end return c end
+    local function x() for _, v in ipairs((D.NotifyList())) do if v.id == "b2" then D.ListDo(v, "x") end end end
+    D.Mine().past, D.Mine().away = {}, nil
+    n() x() ok(not now() and was("2 things") == 1, "x: down to EARLIER") ok(n() == "away" and not now() and was("2 things") == 1, "still so at the next look: it stays there")
+    ok(n{ title = "3 things" } == "list" and now() and was("2 things") == 0, "something new to say: in NOW, and only there") ok(n{ title = "3 things", line = "a" } == "list") x() ok(n{ title = "3 things", line = "b" } == "list", "a new line is news too")
+    D.NotifyDone("b2") ok(n{ title = "3 things", line = "b" } == "list" and was("3 things") == 0, "over by itself, and so again: it comes")
+    x() D.NotifyDone("b2", "drop") ok(n{ title = "3 things", line = "b" } == "list", "over while it was away: new again") x() ok(n{ title = "3 things", line = "b", again = true } == "list", "`again`: always")
+    D.NotifyDone("b2", "drop") n{ look = { "a", "b" } } x() ok(n{ title = "1 thing", look = { "b" } } == "away", "one less of them is no news") ok(n{ look = { "b", "c" } } == "list", "one more is")
+    x() D.Mine().away.b2.at = D.Mine().away.b2.at - D.NOTE.DAY - 1 D.Mine().away.old = 5 ok(n{ look = { "b" } } == "list" and next(D.Mine().away) == nil, "not for ever, and nothing piles up")
+    x() n{ title = "4 things" } ok(n{ look = { "b" } } == "list" and D.NotifyList()[1].title == "2 things", "once it came again it is a line like any other")
+    for i = 1, 2 do n{ id = "p" .. i, title = "Same words", past = true } end ok(was("Same words") == 1, "the same words once in EARLIER")
+    n{ id = "b3", title = "Other" } D.ListDo((D.NotifyList())[1], "x") ok(was("Other") == 1 and now() and not now("b3"), "each for itself") D.NotifyDone("b2", "drop") D.Mine().past, D.Mine().away = {}, {}
+  end
+  _G.GetTime = keepT D.page = "home"
 end
 
 print(string.format("== deck skin %s (%d checks)", fails == 0 and "ok" or ("FAILED " .. fails), n))
