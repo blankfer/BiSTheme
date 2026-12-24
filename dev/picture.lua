@@ -50,6 +50,7 @@ local function node(kind, parent)
   function M:IsTruncated() return false end
   M.GetUnboundedStringWidth = M.GetStringWidth
   function M:SetParent(p) self.parent = p end
+  function M:SetClipsChildren(v) self.clips = v end
   function M:GetParent() return self.parent end
   function M:CreateTexture(_, layer, _, sub) local x = node("Texture", self) x.layer, x.sub = layer or "ARTWORK", sub or 0 return x end
   function M:CreateFontString(_, layer) local x = node("FontString", self) x.layer, x.sub, x.col = layer or "OVERLAY", 0, { 1, 1, 1, 1 } return x end
@@ -70,7 +71,7 @@ function UnitGUID() return "p" end
 date = function(f) return f == "%H" and "20" or "16:16" end
 RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
 
-for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckNav.lua", "DeckFace.lua", "DeckStatus.lua", "DeckRing.lua", "DeckNotify.lua", "DeckWindows.lua" }) do assert(loadfile(f))() end
+for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckStatus.lua", "DeckRing.lua", "DeckNotify.lua", "DeckWindows.lua" }) do assert(loadfile(f))() end
 local T = BiSTheme
 local D = T.Deck
 local store = {}
@@ -131,6 +132,12 @@ local function draw(root, ox, oy, name)
     else
       local l, t, w, h = box(f)
       local at = ("position:absolute;left:%.2fpx;top:%.2fpx;width:%.2fpx;height:%.2fpx;"):format(l - rx + ox, t - ry + oy, w, h)
+      local cut = f.parent while cut and cut ~= root and not cut.clips do cut = cut.parent end      -- (a window that cuts: DeckScroll.lua)
+      if cut and cut.clips then
+        local cl, ct, cw, ch = box(cut)
+        if t + h <= ct or t >= ct + ch then at = at .. "display:none;" .. "visibility:hidden;"
+        elseif t < ct or t + h > ct + ch then at = at .. ("clip-path:inset(%.2fpx -99px %.2fpx -99px);"):format(math.max(0, ct - t), math.max(0, t + h - ct - ch)) end
+      end
       if f.kind == "FontString" then
         if f.text and f.text ~= "" then
           put(('<div style="%sdisplay:flex;align-items:%s;justify-content:%s;color:%s;font:%.1fpx \'Arial Narrow\',Arial;line-height:1.15;white-space:%s;overflow:%s;text-align:%s"><span>%s</span></div>'):format(at, f.justV == "TOP" and "flex-start" or "center",
@@ -224,6 +231,20 @@ if arg[2] == "isle" then
   end
   D.SetTheme("glass") D.page = "set:notify" D.Show() D.Paint() draw(D.frame, 700, y, "Settings") D.page = "settings" D.Paint() draw(D.frame, 1000, y, "Settings")
   D.Fold() D.Light() draw(D.foot, 30, y + 20, "Folded, something waits") D.Ring(job) pass(1) draw(D.ringFrame, 350, y, "Folded or shut: it drops from the header or the screen's top")
+end
+-- the list on its way (`lua dev/picture.lua out.html glide`): at the top, half a row on, past the top, at the end
+if arg[2] == "glide" then
+  out = {}
+  local y = 60
+  for _, l in ipairs({ { "glass", "dark" }, { "cards", "light" }, { "dark" } }) do
+    D.SetTheme(l[1]) D.SetLook("mode", l[2])
+    for i, at in ipairs({ 0, 0.5, 1.4, 99, "past" }) do
+      D.page = "Pic:con" D.glide, D.barAt = nil, nil D.skip = 0 D.Show() D.Paint()
+      if at == "past" then D.GlideBy(-1) D.glide.raw = -40 D.ListSlide(D.frame) else D.skip = at D.Paint() D.GlideBy(1) D.ListSlide(D.frame) end
+      draw(D.frame, 30 + (i - 1) * 300, y, l[1] .. " - " .. at .. " rows on")
+    end
+    y = y + 540
+  end
 end
 local fh = assert(io.open(arg[1] or "picture.html", "w"))
 fh:write('<!doctype html><meta charset="utf-8"><body style="margin:0;background:#5b4632;position:relative">' .. table.concat(out, "\n") .. "</body>")

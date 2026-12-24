@@ -253,6 +253,29 @@ do
   for _, b in ipairs((T.DeckLayout(VIEWS.long, 260, 462))) do if b.kind == "row" then if b.two then two = two + 1 else one = one + 1 end end end
   ok(two >= 2 and one >= 4, "a long row: two lines; a short one: one", two .. " " .. one)
 end
+-- BY THE PIXEL (23 Dec, DeckScroll.lua): at any spot the rows in sight stand one under another with no hole, whole numbers are where the
+-- old list stood, and the end is the last row's foot
+for _, size in ipairs({ { L.MIN_W, L.MIN_H }, { 260, 462 }, { 300, 533 }, { 600, 420 } }) do
+  for name, v0 in pairs({ bosses = VIEWS.bosses, full = VIEWS.full, long = VIEWS.long }) do
+    for _, skip in ipairs({ 0, 0.5, 1, 3, 3.7, 8.2, 999 }) do
+      local v = {} for k, x in pairs(v0) do v[k] = x end v.skip, v.smooth = skip, true
+      local rows = {}
+      for _, b in ipairs((T.DeckLayout(v, size[1], size[2]))) do if b.kind == "row" then rows[#rows + 1] = b end end
+      local l, what = v.list, name .. " " .. size[1] .. "x" .. size[2] .. " at " .. skip
+      if #rows > 0 and l then
+        local a, z, fine = rows[1], rows[#rows], true
+        for i = 2, #rows do if rows[i].i ~= rows[i - 1].i + 1 or math.abs(rows[i].y - (rows[i - 1].y + rows[i - 1].h) - (l.tops[rows[i].i] - l.tops[rows[i].i - 1] - l.high[rows[i].i - 1])) > 1e-6 then fine = false end end
+        ok(fine, "one under another: " .. what)
+        ok(a.i == l.first and z.i == l.last and (a.i == 1 or a.y <= l.y + 14) and (z.i == l.n or z.y + z.h >= l.y + l.h - 14), "from edge to edge: " .. what, a.y .. " " .. z.y + z.h)
+        ok((a.cut or false) == (a.y < l.y or a.y + a.h > l.y + l.h), "cut or whole: " .. what)
+        ok(l.px >= 0 and l.px <= l.max and l.max == math.max(0, l.total - l.h), "never past an end: " .. what, l.px)
+        if skip == 999 then ok(z.i == l.n and (l.max == 0 or math.abs(z.y + z.h - l.y - l.h) < 1e-6), "the end = the last row's foot: " .. what, z.y + z.h) end
+        if skip % 1 == 0 and l.px < l.max then ok(a.i == skip + 1 and math.abs(a.y - l.y) < 1e-6, "a whole number: that row at the top: " .. what, a.i) end
+        local w = {} for k, x in pairs(v) do w[k] = x end w.again = true ok(#(T.DeckLayout(w, size[1], size[2])) > 0 and w.list == l and w.list.px == l.px, "asked again: the same list")
+      end
+    end
+  end
+end
 -- NOTHING IS OUT OF REACH (22 Nov: the accessibility switches did not fit, and nothing led to them): every row, step and
 -- switch comes up at some scroll, at the smallest size and the everyday one
 for _, size in ipairs({ { L.MIN_W, L.MIN_H }, { 300, 533 }, { L.MIN_LW, L.MIN_LH }, { 600, 420 }, { 560, 900 } }) do

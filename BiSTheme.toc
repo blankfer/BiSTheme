@@ -16,6 +16,7 @@ Pad.lua
 DeckLayout.lua
 DeckLook.lua
 Deck.lua
+DeckScroll.lua
 DeckPins.lua
 DeckWindows.lua
 DeckOverlay.lua
