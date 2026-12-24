@@ -2851,5 +2851,48 @@ do
   _G.GetTime, _G.PlaySound = keepT, keepP
 end
 
+-- SHIFT-CLICK A LINK (23 Dec 2026; Arn: "i cant shift click to link stuff in messages app")
+do
+  local keepT, keepC = _G.GetTime, _G.C_Timer
+  local t, later = 9000, {}
+  _G.GetTime = function() return t end
+  _G.C_Timer = { After = function(_, fn) later[#later + 1] = fn end }
+  local function next_() local l = later later = {} for _, fn in ipairs(l) do fn() end t = t + 1 end
+  local put, most, low = "", 200, true
+  D.Register{ owner = "BiSLink", key = "w", name = "Writer", order = 1, page = { rows = function() return {} end,
+    find = function() return { low = low, max = most, hint = "write", get = function() return put end, set = function(v) put = v end } end } }
+  D.Hide() D.lines, D.linkDoor = {}, nil D.frame.find = nil
+  local took
+  _G.ChatFrameUtil = { InsertLink = function(l) return took and true or false end }
+  _G.ChatEdit_InsertLink = _G.ChatFrameUtil.InsertLink
+  D.Show() D.Open("BiSLink:w") D.Paint()
+  local e = D.frame.find
+  local focus = false
+  e.HasFocus = function() return focus end e.SetFocus = function() focus = true end e.IsVisible = function() return true end
+  e.Insert = function(self, x) self.text = (self.text or "") .. x self.scripts.OnTextChanged(self, false) end    -- (the client: not "typed")
+  local LINK = "|cff0070dd|Hitem:18332::::::::60|h[Libram of Rapidity]|h|r"
+  ok(#D.lines == 1 and D.linkDoor, "the line is known")
+  ChatFrameUtil.InsertLink(LINK) ok(put == "" and #later == 0, "no cursor in it: the click is none of ours")
+  focus = true
+  ok(ChatFrameUtil.InsertLink(LINK) == false and put == LINK and e.text == LINK, "the cursor in it: the whole link, and the page knows", put)
+  ChatEdit_InsertLink(LINK) ok(put == LINK, "one click by both doors: once", put) next_() most = 60 D.Paint()
+  ChatEdit_InsertLink("|Hspell:1|h[X]|h") ok(put == LINK, "it does not fit: left out, never half a link", put) next_()
+  most = 200 D.Paint() ChatEdit_InsertLink("|Hspell:1|h[X]|h") ok(put == LINK .. "|Hspell:1|h[X]|h", "the old door (other addons) works too, behind what is there", put) next_()
+  -- a stack: the split window of the same click is shut, the cursor comes back; one that stood there stays
+  local function win(is) local w = { is = is } function w:IsShown() return self.is end function w:Hide() self.is = false end return w end
+  _G.StackSplitFrame, _G.EUI_BagsStackSplitFrame = win(false), win(false)
+  e.text, put = "", "" ChatFrameUtil.InsertLink("[a]") EUI_BagsStackSplitFrame.is, focus = true, false next_()
+  ok(not EUI_BagsStackSplitFrame.is and focus, "the split window is shut, the cursor is back")
+  StackSplitFrame.is = true ChatFrameUtil.InsertLink("[b]") focus = false next_() ok(StackSplitFrame.is and not focus, "one that was open before is not ours to shut") StackSplitFrame.is = false
+  focus = true ChatFrameUtil.InsertLink("[c]") focus = false next_() ok(not focus, "no split window: the cursor is where you put it")
+  -- a search line: the name
+  low = nil D.Paint() e = D.frame.find focus = true ChatFrameUtil.InsertLink(LINK) ok(put == "Libram of Rapidity" and e.text == put, "a search line takes the name", put) next_()
+  ChatFrameUtil.InsertLink("Healing Wave") ok(put == "Healing Wave", "words without a link as they are", put) next_()
+  local keepS = _G.issecretvalue _G.issecretvalue = function(v) return v == LINK end ok(pcall(ChatFrameUtil.InsertLink, LINK) and put == "Healing Wave", "secret: nothing, no error") _G.issecretvalue = keepS
+  ChatFrameUtil.InsertLink(nil) ok(put == "Healing Wave", "nothing: nothing")
+  D.defs["BiSLink:w"] = nil D.Hide()
+  _G.GetTime, _G.C_Timer, _G.StackSplitFrame, _G.EUI_BagsStackSplitFrame, _G.ChatFrameUtil, _G.ChatEdit_InsertLink = keepT, keepC, nil, nil, nil, nil
+end
+
 print(string.format("== deck skin %s (%d checks)", fails == 0 and "ok" or ("FAILED " .. fails), n))
 os.exit(fails == 0 and 0 or 1)
