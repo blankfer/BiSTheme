@@ -3305,7 +3305,8 @@ do
   D.Wall{ key = "b", name = "Second", c = { "07192c", "1b4a73", "ffb24d" }, dir = "Interface\\", glass = "b-glass", how = "Do it", got = function() return mine.b, "3 of 5" end, layers = { { "b-back", a = 0.66, d = 4 }, "clock" } }
   D.Wall{ key = "c", name = "Third", c = { "35210e", "7d5426", "ffd27d" }, dir = "Interface\\", glass = "c-glass", clock = "low", layers = { { "c-back", a = 0.66, d = 6, zoom = 1.5, fx = 0, fy = 0 }, "clock" } }
   ok(D.WallNow().key == "a" and D.SetWall("b") == false and D.WallNow().key == "a", "the first one that is yours; one that is not is refused")
-  local rows = D.WallRows() ok(#rows == 4 and rows[1].act.word == "LOCK" and rows[2].right == "ON" and rows[3].right == "LOCKED" and rows[3].sub == "Do it: 3 of 5" and not rows[3].act, "the list says what earns it, and how far you are", rows[3].sub)
+  local rows = D.WallRows() ok(#rows == 4 and rows[1].act.word == "LOCK" and rows[2].right == "ON" and rows[3].text == "Third" and rows[4].right == "LOCKED" and rows[4].sub == "Do it: 3 of 5" and not rows[4].act, "yours first; the list says what earns the rest, and how far you are", rows[4].sub)
+  D.walls[2].hint = "Be kind" rows = D.WallRows() ok(rows[4].text == "A secret one" and rows[4].sub == "Be kind" and not rows[4].tip:find("Do it", 1, true), "a secret one: only its hint", rows[4].text) D.walls[2].hint = nil
   -- three clicks
   D.Paint() ok(home().tip:find("Three quick clicks"), "the bar says so") D.Open("BiSWall:p") D.defs["BiSWall:p"].tab = 2 D.Paint()
   three(1) ok(D.page == "home" and not D.locked, "three slow ones are three times home") D.Open("BiSWall:p") D.defs["BiSWall:p"].tab = 2 D.Paint()
@@ -3352,6 +3353,18 @@ do
   mine.b = true now = now + W.ask + 1 D.WallNext() ok(D.WallNow().key == "a", "round again") D.WallNext() ok(D.WallNow().key == "b", "earned now: it is in the round")
   mine.b = false now = now + W.ask + 1 ok(D.WallNow().key == "a", "not yours any more: the first one") mine.b = true now = now + W.ask + 1
   D.SetWall("a")
+  -- a painting that grows
+  do
+    local have, asked = { true, false }, 0
+    D.Wall{ key = "g", name = "Grows", c = C, dir = "Interface\\", glass = "g-glass", got = function() return true, "1 of 2" end, has = function(i) asked = asked + 1 return have[i] end,
+      layers = { { "g-back", a = 0.66 }, "clock", { "g-1", a = 0.3, w = 0.3, x = 0.3, top = 0.3, part = 1 }, { "g-2", a = 0.3, w = 0.3, x = 0.7, top = 0.3, part = 2 } } }
+    D.SetWall("g") D.Paint() for i = 1, 3 do k.pics[i].SetVertexColor = function(t, r) t.tone = r end end k.is = nil D.Paint() local function dark(i) return k.pics[i].tone end
+    ok(k.pics[3].tex == "Interface\\g-2" and dark(2) == 1 and dark(3) < 0.1 and dark(1) == 1, "a part that is not yours yet is a dark shape", tostring(dark(2)) .. " " .. tostring(dark(3)))
+    asked = 0 for _ = 1, 20 do D.Paint() end ok(asked == 0, "twenty paints: nobody asked again", asked)
+    have[2] = true now = now + W.ask + 1 D.Paint() ok(dark(3) == 1, "earned: it is there")
+    local r for _, x in ipairs(D.WallRows()) do if x.text == "Grows" then r = x end end ok(r and r.sub == "1 of 2" and r.act, "the list says how much of it you have")
+    table.remove(D.walls) D.SetWall("a") D.Paint()
+  end
   -- your race stands in front
   local ur, us, race, sex = _G.UnitRace, _G.UnitSex, "Troll", 2
   _G.UnitRace, _G.UnitSex = function() return race, race end, function() return sex end

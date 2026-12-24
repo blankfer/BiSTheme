@@ -153,8 +153,8 @@ local function draw(root, ox, oy, name)
         local u, v = math.abs(c[2] - c[1]), math.abs(c[4] - c[3])
         local u0, v0 = math.min(c[1], c[2]), math.min(c[3], c[4])
         if f.mask and not at:find("clip%-path") then at = at .. "clip-path:inset(0 round 20px);" elseif f.mask then at = at:gsub("clip%-path:inset%((.-)%);", "clip-path:inset(%1 round 20px);") end
-        put(('<div style="%sopacity:%.3f;background:url(%s.png);background-size:%.2f%% %.2f%%;background-position:%.2f%% %.2f%%;transform:scale(%d,%d);%s"></div>'):format(at, a, f.tex, 100 / u, 100 / v,
-          u < 0.999 and u0 / (1 - u) * 100 or 0, v < 0.999 and v0 / (1 - v) * 100 or 0, c[1] > c[2] and -1 or 1, c[3] > c[4] and -1 or 1, f.tex == "walls/corner" and "filter:brightness(0)" or ""))
+        put(('<div style="%sopacity:%.3f;background:url(%s.png);background-size:%.2f%% %.2f%%;background-position:%.2f%% %.2f%%;transform:scale(%d,%d);%s"></div>'):format(at, a * (f.col and f.col[4] or 1), f.tex, 100 / u, 100 / v,
+          u < 0.999 and u0 / (1 - u) * 100 or 0, v < 0.999 and v0 / (1 - v) * 100 or 0, c[1] > c[2] and -1 or 1, c[3] > c[4] and -1 or 1, (f.tex == "walls/corner" or f.col and f.col[1] < 0.2) and "filter:brightness(" .. (f.col and f.tex ~= "walls/corner" and f.col[1] * 1.3 or 0) .. ")" or ""))
       elseif f.grad then
         put(('<div style="%sbackground:linear-gradient(to top,%s,%s)"></div>'):format(at, rgba(f.grad[1], a), rgba(f.grad[2], a)))
       elseif f.col and w > 0 and h > 0 and (f.solid or f.tex) then
@@ -272,6 +272,31 @@ if arg[2] == "walls" then
       y = y + 530
     end
   end
+end
+-- every wallpaper small, locked and home, eight a line; one that grows also with only its first part (`lua dev/picture.lua out.html sheet ../BiSTools/Tools/WallData.lua`)
+if arg[2] == "sheet" then
+  out = {}
+  function CreateColor(r, g, b, a) return { r, g, b, a } end
+  local ns, n = {}, 0
+  assert(loadfile(arg[3]))("x", ns)
+  D.WallCorner("walls/corner", "walls/mask")
+  local clock, all = 100, true
+  function GetTime() return clock end
+  D.NotifyCount = function() return 0 end
+  for _, w in ipairs(ns.WallData) do w.dir = "walls/" w.has = function(i) return all or i == 1 end D.Wall(w) end
+  D.SetTheme("wall") D.SetLook("mode", "dark")
+  local function one(w, page)
+    D.SetWall(w.key) D.page = "home" D.Show()
+    if page then D.Unlock(true) D.page = page D.Paint() else D.Lock() D.LockRest() D.LockPaint(D.frame) end
+    draw(D.frame, 20 + n % 8 * 280, 50 + math.floor(n / 8) * 520, w.name .. (page and " - " .. page or all and "" or " - one part"))
+    n = n + 1
+  end
+  for _, w in ipairs(D.walls) do
+    if w.layers[3] and w.layers[3].part then all = false clock = clock + 99 one(w) all = true clock = clock + 99 end
+    one(w)
+  end
+  n = math.ceil(n / 8) * 8
+  for _, w in ipairs(D.walls) do one(w, "home") end
 end
 -- the list on its way (`lua dev/picture.lua out.html glide`): at the top, half a row on, past the top, at the end
 if arg[2] == "glide" then
