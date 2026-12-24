@@ -146,7 +146,7 @@ local function draw(root, ox, oy, name)
       if f.kind == "FontString" then
         if f.text and f.text ~= "" then
           put(('<div style="%sdisplay:flex;align-items:%s;justify-content:%s;color:%s;font:%.1fpx \'Arial Narrow\',Arial;line-height:1.15;white-space:%s;overflow:%s;text-align:%s"><span>%s</span></div>'):format(at, f.justV == "TOP" and "flex-start" or "center",
-            f.just == "RIGHT" and "flex-end" or f.just == "LEFT" and "flex-start" or "center", rgba(f.col, a), f.px, f.wrap and "normal" or "nowrap", f.wrap and "visible" or "hidden", (f.just or "center"):lower(), esc(f.text)))
+            f.just == "RIGHT" and "flex-end" or f.just == "LEFT" and "flex-start" or "center", rgba(f.col, a), f.px, f.wrap and "normal" or "nowrap", (f.wrap or not (l and r)) and "visible" or "hidden", (f.just or "center"):lower(), esc(f.text)))
         end
       elseif f.tex and tostring(f.tex):find("^walls/") then    -- (a real picture: its cut, or turned over)
         local c = f.co or { 0, 1, 0, 1 }
