@@ -1241,7 +1241,7 @@ do
   _G.CreateFrame = function(kind, _, parent) return Frame(kind, parent) end
   assert(loadfile("Scene.lua"))()
   local Sc = BiSTheme.Scene
-  ok(BiSTheme.SCENE_MINOR == 1 and Sc and Sc.New and events and events.ev.PLAYER_REGEN_DISABLED, "Scene.lua alone loads (minor 1), one event frame")
+  ok(BiSTheme.SCENE_MINOR == 2 and Sc and Sc.New and events and events.ev.PLAYER_REGEN_DISABLED, "Scene.lua alone loads (minor 2), one event frame")
   BiSTheme.Scene.mark = true
   assert(loadfile("Scene.lua"))()
   ok(BiSTheme.Scene.mark == true, "loading the same minor again is a no-op (guard)")
@@ -1292,12 +1292,14 @@ do
   ok(Sc.Take(small, "one") and Sc.Take(small, "two") == nil, "no more than its max")
 
   -- the guard
+  local stays = Sc.New(host, { max = 1, fight = true })
   events.OnEvent(events, "PLAYER_REGEN_DISABLED")
+  ok(stays.f.shown, "a scene for a page that is used while fighting stays (Nav's one small thing)")
   ok(not sc.f.shown and not small.f.shown, "a fight: every scene hidden (a model ignores its parent's alpha)")
   events.OnEvent(events, "PLAYER_REGEN_ENABLED")
   ok(sc.f.shown, "after it: back")
   UIParent:SetAlpha(0)
-  ok(not sc.f.shown, "the interface faded (a clean screenshot): hidden")
+  ok(not sc.f.shown and not stays.f.shown, "the interface faded (a clean screenshot): hidden")
   UIParent:SetAlpha(1)
   ok(sc.f.shown, "and back with it")
   sc.off = true Sc.Guard(sc)

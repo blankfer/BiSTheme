@@ -84,7 +84,7 @@ D.Register{ owner = "Pic", key = "con", name = "Consumes", hidden = true, page =
   rows = function() return { { text = "FLASK AND ELIXIRS", head = true }, item("Flask of Distilled Wisdom", "In bank 1", "gold"), item("Mageblood Elixir", "In bank 26", "gold"), item("Kreeg's Stout", "Missing", "red"),
     { text = "HABITS", head = true }, { text = "Cheaper ones count", sw = true, act = { fn = nop } }, { text = "Eat before the pull", sw = false, act = { fn = nop } }, { text = "Priestess", tint = "PRIEST", right = "helps", act = { fn = nop } }, { text = "Totemguy", tint = "SHAMAN", right = "helps" } } end } }
 D.Register{ owner = "Pic", key = "nav", name = "Nav", hidden = true, page = { kicker = function() return "Stop 12 of 81" end, tabs = function() return { "GO", "LIST", "SETTINGS" } end,
-  hero = function() return { art = "nav", share = 0.5, big = "43 yd", small = "Blood of Heroes", file = "arrow", turn = function() return 0 end, map = function() return { reach = 100, line = { 0, 0, 20, 30, -10, 80 }, dots = { { 30, 50, "gold" } } } end } end,
+  hero = function() return { art = "nav", share = 0.5, big = "43 yd", small = "Blood of Heroes", file = "arrow", turn = function() return 0 end, look = { icon = "blood" } } end,
   big = function() return { word = "NOTHING THERE", fn = nop } end, keys = function() return { { word = "LINES OFF", fn = nop }, { word = "END", fn = nop } } end, rows = function() return { { text = "Got", right = "0" } } end } }
 D.SettingsFrom("Pic", function() return { { key = "a", name = "Consumes", on = function() return true end, set = nop }, { key = "b", name = "Rivals", on = function() return false end, set = nop } } end)
 T.DECK_LOGIN = true

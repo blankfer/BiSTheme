@@ -2526,10 +2526,10 @@ end
 -- THE BIG ARROW (23 Dec 2026, DeckNav.lua: Arn picked "phone 2", one huge arrow and a number)
 do
   assert(loadfile("DeckNav.lua"))()
-  local turn, asked, big, mapped = 0.5, 0, "112 yd", 0
+  local turn, asked, big = 0.5, 0, "112 yd"
   local hero = { art = "nav", share = 0.55, file = "Interface\\AddOns\\X\\Media\\NavArrow", big = big, small = "Blood of Heroes",
     turn = function() asked = asked + 1 return turn end,
-    map = function() mapped = mapped + 1 return { reach = 100, line = { 0, 0, 0, 60, 500, 60, 900, 900, 950, 900 }, dots = { { 0, 60, "gold", 6 }, { 900, 0, "gold" } } } end }
+    look = { file = 203722, icon = 7 } }
   D.Register{ owner = "BiSNav", key = "n", name = "Nav", order = 0.1, page = { hero = function() return hero end,
     boxes = function() return { { "A", "1" } } end, keys = function() return { { word = "END", fn = function() end } } end } }
   D.Store().sw = {}
@@ -2538,16 +2538,56 @@ do
   local v = w and w.nav
   ok(v and v.shown and v.arrow.tex == hero.file and v.a.text == "112 yd" and v.c.text == "Blood of Heroes", "the arrow, the number, the name")
   ok(w.h > 462 * 0.4, "it takes more of the page than a picture does", w.h)
-  asked, mapped = 0, 0 D.Paint()
-  ok(asked == 1 and mapped == 1, "painted: asked once each", asked .. "/" .. mapped)
-  local function shown(list) local k = 0 for _, x in ipairs(list) do if x.shown then k = k + 1 end end return k end
-  ok(shown(v.lines) == 2 and shown(v.dots) == 1, "the strip: what is inside it, no more", shown(v.lines) .. "/" .. shown(v.dots))
-  for _, l in ipairs(v.lines) do if l.shown then for _, e in ipairs({ l.from, l.to }) do
-    ok(e[1] >= v.sx - 0.01 and e[1] <= v.sx + v.sw + 0.01 and e[2] >= v.sy - 0.01 and e[2] <= v.sy + v.sh + 0.01, "a line never leaves the strip", e[1] .. "," .. e[2]) end end end
+  asked = 0 D.Paint()
+  ok(asked == 1, "painted: asked once", asked)
+  ok(v.stage.shown and v.icon.shown and v.icon.tex == 7, "a client with no 3D scene: the thing's picture, under the name")
+  -- THE THING ITSELF, TURNING (23 Dec 2026: "a 3d model thats rotating so we know what we are looking for")
+  local Sc, box, who = nil, nil, nil
+  local realCF, made = CreateFrame, 0
+  CreateFrame = function(kind, ...)
+    local f = realCF(kind, ...)
+    if kind == "PlayerModel" then
+      who = f
+      f.ClearModel = function() end f.SetCreature = function(_, id) f.is = id end f.SetPortraitZoom = function() end f.SetFacing = function(_, y) f.yaw = y end
+      f.GetModelFileID = function() return f.drawn end
+    end
+    return f
+  end
+  Sc = { SCENE_FIGHT = true, New = function(p, o) made = made + 1 return { f = p, o = o, lens = 0.8, w = 240, h = 90 } end, Camera = function(sc) sc.w, sc.h = v.sizeW, v.sizeH sc.cams = (sc.cams or 0) + 1 end,
+    Take = function() return { alpha = 1, dressed = 0 } end, Dress = function(a, x) a.file = x.file a.dressed = a.dressed + 1 end, Box = function() if box then return unpack(box) end end,
+    call = function(a, m, x) if m == "SetAlpha" then a.alpha = x end end, Place = function(_, a, x, y, z, yaw, k) a.x, a.y, a.z, a.yaw, a.k = x, y, z, yaw, k end,
+    Guard = function(sc) sc.on = not sc.off end }
+  local was = T.Scene
+  T.Scene, v.sc = Sc, nil D.Paint()
+  ok(made == 1 and v.sc.o.fight == true and v.it.file == 203722, "its model asked for, in a scene that stays in a fight")
+  ok(v.it.alpha == 0 and v.icon.shown, "not drawn yet: unseen, the picture stands there")
+  box = { -2.3, -2.5, 0, 2.5, 2.7, 0.9 }                      -- (Blood of Heroes: a flat pool)
   local tick2 = v.scripts.OnUpdate
-  asked, mapped = 0, 0
+  asked = 0 local yaw = v.yaw or 0
   for _ = 1, 60 do tick2(v, 1 / 60) end
-  ok(asked <= D.NAV_FPS and asked >= 10 and mapped <= D.NAV_MAP and mapped >= 4, "a second: at most 20 turns and 8 maps", asked .. "/" .. mapped)
+  ok(asked <= D.NAV_FPS and asked >= 10, "a second: at most 20 turns", asked)
+  ok(v.it.alpha == 1 and not v.icon.shown and v.it.dressed == 1, "drawn: the model, no picture; dressed once")
+  ok(v.it.yaw - yaw > 0.4 and v.it.yaw - yaw < 0.8, "it turns, slowly", v.it.yaw - yaw)
+  local c, s = math.cos(v.it.yaw), math.sin(v.it.yaw)
+  ok(math.abs(v.it.x + 0.1 * c - 0.1 * s) < 0.001 and math.abs(v.it.y + 0.1 * s + 0.1 * c) < 0.001 and math.abs(v.it.z + 0.45) < 0.001, "round its own middle", v.it.x .. "," .. v.it.y)
+  local function fits(b)
+    local k = D.NavFit(v.sc, unpack(b))
+    local H = 2 * D.NAV_DIST * math.tan(0.4)
+    local flat, high = math.sqrt((b[4] - b[1]) ^ 2 + (b[5] - b[2]) ^ 2), b[6] - b[3]
+    local up, wide = k * (high * math.cos(D.NAV_PITCH) + flat * math.sin(D.NAV_PITCH)) / H, k * flat / (H * v.sc.w / v.sc.h)
+    return math.max(up, wide) < 0.9 and math.max(up, wide) > 0.8
+  end
+  ok(fits(box) and fits({ 0, 0, 0, 0.3, 0.3, 4 }) and fits({ -9, -9, 0, 9, 9, 0.1 }) and fits({ -0.1, -0.1, 0, 0.1, 0.1, 0.1 }), "flat, tall, huge or tiny: it fills its room and stays in it")
+  local cams = v.sc.cams
+  D.Size(300, 520) D.Paint() ok(v.sc.cams == cams + 1 and v.sc.w == v.stage.w and v.it.dressed == 1, "another size: measured again, not dressed again")
+  D.Paint() ok(v.sc.cams == cams + 1, "the same size: nothing asked again") D.Size(260, 462)
+  box = nil hero.look = { file = 219437 } D.Paint() ok(v.it.file == 219437 and v.it.alpha == 0 and not v.icon.shown, "another thing: the last one is not left standing there")
+  hero.look = { npc = 3323, icon = 9 } D.Paint() ok(who and who.is == 3323 and who.shown and v.sc.on == false and v.icon.shown, "a creature: by its number, and its picture until it is there")
+  who.drawn = 119 for _ = 1, 10 do tick2(v, 1 / 60) end ok(not v.icon.shown and who.yaw == v.yaw, "there: it turns too")
+  hero.look = { file = 203722 } box = { 0, 0, 0, 1, 1, 1 } D.Paint() ok(not who.shown and v.sc.on == true and v.it.alpha == 1, "and back to a thing")
+  local side = v.arrow.h
+  hero.look = nil D.Paint() ok(not v.stage.shown and v.sc.on == false and v.arrow.h > side, "nothing known: no empty box, a bigger arrow", v.arrow.h .. " > " .. side)
+  hero.look = { file = 203722 } CreateFrame, T.Scene, v.sc = realCF, was, false
   turn = nil D.NavTurn(v) ok(v.arrow.alpha == 0.25, "nothing to point at: faint, never a wrong way")
   turn = 0 D.NavTurn(v) ok(v.arrow.alpha == 1, "and back")
   hero.turn = function() error("broken") end D.NavTurn(v) ok(v.arrow.alpha == 0.25, "an addon that breaks does not take the phone with it")
