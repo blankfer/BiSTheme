@@ -3223,6 +3223,35 @@ do
     ok(back(8) > back(15) and back(15) > back(40), "how stiff it comes back is a number") rest()
     local hid, kt = 0, GameTooltip _G.GameTooltip = setmetatable({ Hide = function() hid = hid + 1 end }, { __index = kt }) notch(-1) _G.GameTooltip = kt ok(hid == 1, "the tooltip goes") rest() D.skip = 0 D.Paint()
   end
+  -- EVEN (24 Dec 2026): a hand turns a wheel with a notch every 0.10 to 0.14 s, never quite the same: the list may not go four times as fast for it
+  do
+    local step = 1 / 100
+    local function turn(gaps, n)                           -- -> where it ended, its slowest and fastest px a second on the way
+      D.skip = 0 D.Paint() rest() local at, due, k, was, lo, hi = 0, 0, 0, D.list.px + c.off, 1e9, 0
+      while k < n or at < due - 0.1 do
+        if at >= due - 1e-6 then notch(-1) due = due + gaps[k % #gaps + 1] k = k + 1 end
+        frame(step) at = at + step local p = D.list.px + c.off if at > 0.5 and at < due - 0.15 then lo, hi = math.min(lo, (p - was) / step), math.max(hi, (p - was) / step) end was = p
+      end
+      return D.glide.to, lo, hi
+    end
+    local a, b, d = turn({ 0.10 }, 8), turn({ 0.13 }, 8), turn({ 0.16 }, 8)
+    ok(a > b and b > d - 1 and a < 1.6 * b and b < 1.3 * d and math.abs(d - 8 * G.notch) < 1, "a little faster by hand: a little further, no border anywhere", math.floor(a) .. " " .. math.floor(b) .. " " .. math.floor(d))
+    local far, lo, hi = turn({ 0.14 }, 12) ok(lo > 0.55 * hi, "one notch runs into the next", math.floor(lo) .. " " .. math.floor(hi)) far, lo, hi = turn({ 0.10, 0.13, 0.11, 0.15, 0.12 }, 14) ok(lo > 0.5 * hi, "an uneven hand too", math.floor(lo) .. " " .. math.floor(hi))
+    ok(D.glide.k < 13, "soft while it turns", D.glide.k) for _ = 1, 45 do frame(step) end ok(not D.glide or D.glide.k > 13, "and firm again after", D.glide and D.glide.k) rest()
+    D.skip = 0 D.Paint() rest() notch(-1) ok(D.glide.k == G.run and D.glide.mult == 1, "the first notch: at once") for _ = 1, 5 do frame(step) end now = now + G.spin notch(-1) ok(D.glide.mult == 1 and D.glide.stiff == G.run, "a new turn of the hand starts afresh") rest()
+    -- notch by notch: nothing is painted between them; one paint when your hand is off it, and not two in that frame
+    D.skip = 0 D.Paint() rest() local p0 = D.paints for _ = 1, 5 do notch(-1) for _ = 1, 40 do D.dirty = true frame(step) end end ok(D.glide and D.glide.stood and D.paints == p0, "it stands between two notches: not painted", D.paints - p0)
+    local most = 0 for _ = 1, 60 do D.dirty = true local q = D.paints frame(step) most = math.max(most, D.paints - q) end ok(not D.glide and most == 1 and math.abs(D.list.px - 5 * G.notch) < 1, "then once", most .. " " .. D.list.px)
+    most = 0 for _ = 1, 12 do notch(-1) for _ = 1, 90 do local q = D.paints frame(step) most = math.max(most, D.paints - q) end frame(1) end ok(most == 1, "and never twice in one frame, whatever the slow beat had waiting", most)
+    -- how hard and how soft change little by little
+    D.skip = 0 D.Paint() rest() notch(-1) for _ = 1, 5 do frame(step) end notch(-1) ok(D.glide.mult > 1.3 and D.glide.mult < 0.6 * G.most, "the second quick notch is not at once the hardest", D.glide.mult) rest()
+    D.skip = 0 D.Paint() rest() notch(-1) for _ = 1, 14 do frame(step) end notch(-1) frame(step) ok(D.glide.k < G.run and D.glide.k > G.run - 2, "nor the spring at once the softest", D.glide.k) rest()
+    -- a list in a window of its own: its beat waits
+    D.dirty = nil D.WinOut(id) local s = D.winSurfs[id] local tick, wp, n = D.winRoot.scripts.OnUpdate, D.WinsPaint, 0 D.On(s, function() D.skip = 0 D.Paint() end) D.WinsPaint = function(...) n = n + 1 return wp(...) end
+    local function wframe() now = now + step tick(D.winRoot, step) end for _ = 1, 105 do wframe() end ok(n == 1, "a window: its beat", n)
+    for _ = 1, 20 do s.frame.scripts.OnMouseWheel(s.frame, -1) for _ = 1, 10 do wframe() end end ok(n == 1 and s.glide, "none while its list moves", n) for _ = 1, 300 do wframe() end ok(n >= 2 and not s.glide, "and again after", n)
+    D.WinsPaint = wp D.WinClose(id) D.Open(id) D.skip = 0 D.Paint() rest()
+  end
   -- STEPS: the one you are on is where it opens; the wheel goes on from there
   do
     local st = {} for i = 1, 24 do st[i] = { phase = "P", text = "Step " .. i, done = i < 10 } end
