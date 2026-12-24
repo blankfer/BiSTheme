@@ -2403,5 +2403,77 @@ do
   BiSTheme = keep
 end
 
+-- THE PHONE RINGS (DeckRing.lua, 23 Dec 2026): a job slides in, counts down, is taken or not; silences; never in a fight
+do
+  local keepT, keepP, t, rang = _G.GetTime, _G.PlaySound, 5000, 0
+  _G.GetTime = function() return t end
+  _G.PlaySound = function(id, ch) if type(id) ~= "number" or type(ch) ~= "string" then error("PlaySound", 2) end rang = rang + 1 end
+  assert(loadfile("DeckRing.lua"))()
+  local R = D.RING
+  local how, took = nil, 0
+  local function job(id, more)
+    local o = { id = id, kind = "jobs", head = "New job", title = "Scholomance", need = "Needs: HEALER, DPS", note = "A name, you go as healer", ink = "gold", secs = 20,
+      yes = { word = "ACCEPT", fn = function() took = took + 1 return "Told her" end }, gone = function(h) how = id .. " " .. h end }
+    for k, v in pairs(more or {}) do o[k] = v end
+    return o
+  end
+  local f
+  local function pass(s) while s > 1e-6 do local d = math.min(s, 0.05) t = t + d s = s - d if f.shown then f.scripts.OnUpdate(f, d) end end end
+  GAME.fight = false D.Fight(false) D.Close()
+  ok(D.ringFrame == nil and not select(1, D.Ring{ title = "x" }) and not select(1, D.Ring{ id = 1, title = "" }), "no words or no id: no ring, and no frame before the first one")
+  ok(D.Ring(job("a")) == true, "it rings with the phone shut")
+  f = D.ringFrame
+  ok(f.shown and f.parent == UIParent and f.pts[1][2] == UIParent and f.title.text == "Scholomance" and f.need.text == "Needs: HEALER, DPS" and f.head.text == "NEW JOB", "the card: what, who is needed", f.title.text)
+  ok(f.yes.a.text == "ACCEPT" and f.no.a.text == "DECLINE" and f.quiet[1].a.text == "SILENT 5 MIN" and f.quiet[2].a.text == "1 HOUR" and f.quiet[3].a.text == "UNTIL I SAY", "take it, leave it, three silences")
+  ok(secureMade >= 0 and not f.secure and not f.yes.secure, "nothing secure on it")
+  local a0, y0 = f.alpha, f.pts[1][5]
+  click(f.yes) ok(took == 0 and f.shown, "a click as it slides in does nothing (you were clicking something else)")
+  pass(0.1) ok(f.alpha > a0 and f.pts[1][5] < y0, "it slides in") pass(0.4) ok(f.alpha == 1 and f.pts[1][5] == -140, "and stands", f.pts[1][5])
+  ok(rang == 2, "two notes", rang) pass(4) ok(rang == 4, "and two more after a while", rang)
+  local w = f.bar.w pass(5) ok(f.bar.w < w and f.secs.text == "0:11", "the bar runs out with the seconds", f.secs.text)
+  ok(select(2, D.Ring(job("a"))) == "twice", "the same job twice: once")
+  click(f.yes) ok(took == 1 and f.need.text == "Told her" and not f.yes.shown and not f.no.shown and not f.quiet[1].shown and how == "a yes", "taken: it says what it did", f.need.text)
+  click(f.yes) ok(took == 1, "one click, one answer")
+  pass(R.SAID + 0.1) ok(not f.shown and not D.ring, "and goes")
+  D.Ring(job("b")) ok(f.shown and f.yes.shown and f.quiet[3].shown and f.need.text == "Needs: HEALER, DPS", "the next one has its buttons again") pass(1) click(f.no) ok(not f.shown and how == "b no" and took == 1, "declined", how)
+  rang = 0 D.Ring(job("c")) pass(20.2) ok(not f.shown and how == "c missed" and rang == 4, "nobody answered: missed", how)
+  -- a line of them
+  D.Ring(job("d")) ok(D.Ring(job("e")) == "waits" and select(2, D.Ring(job("e"))) == "twice" and D.Ring(job("g")) == "waits" and D.Ring(job("h")) == "waits" and select(2, D.Ring(job("i"))) == "full", "one at a time, three wait")
+  pass(1) click(f.no) ok(f.shown and D.ring.id == "e", "then the next") D.RingDrop("g") ok(#D.ringLine == 1, "a job that is gone leaves the line")
+  how = nil ok(D.RingDrop("e") and D.ring.id == "h" and how == nil, "or the screen, without a word")
+  -- the silences
+  D.Ring(job("k", { kind = "shop" })) D.Ring(job("l"))
+  pass(1) click(f.quiet[1]) ok(D.ring and D.ring.id == "k" and how == "l off", "five minutes of silence for that kind alone: the other kind still rings, those waiting go", how)
+  ok(D.RingLeft("jobs") == 300 and not D.RingLeft("shop") and D.RingWords("jobs") == "Silent for 5 min" and select(2, D.Ring(job("m"))) == "quiet", "it says how long", D.RingWords("jobs"))
+  GAME.now = GAME.now + 299 ok(D.RingLeft("jobs") == 1, "still") GAME.now = GAME.now + 1 ok(D.RingLeft("jobs") == nil and D.RingWords("jobs") == nil, "over by itself")
+  pass(1) click(f.quiet[3]) ok(D.RingLeft("shop") == true and D.RingWords("shop") == "Silent until you turn it on", "until I say") GAME.now = GAME.now + 1e6 ok(D.RingLeft("shop") == true, "it stays")
+  D.RingQuiet("shop", nil) ok(not D.RingLeft("shop") and D.Ring(job("n", { kind = "shop" })) == true, "turned on again: it rings")
+  D.Ring(job("o")) D.RingQuiet(nil, 60) ok(not f.shown and #D.ringLine == 0 and D.RingLeft("jobs") == 3600 and D.RingLeft("shop") == 3600, "an hour for all of them", D.RingLeft("jobs"))
+  D.RingQuiet("jobs", 5) ok(D.RingLeft("jobs") == 3600, "the longer of two silences") D.RingQuiet("jobs", nil) D.RingQuiet(nil, nil)
+  GAME.now = GAME.now - 1e6 D.RingQuiet("jobs", 60) GAME.now = GAME.now - 2e5 ok(D.RingLeft("jobs") == nil, "a clock that jumped back never silences for days") GAME.now = GAME.now + 2e5
+  D.RingQuiet("jobs", nil)
+  -- a fight
+  D.Ring(job("p")) D.Ring(job("q")) GAME.fight = true D.Fight(true) ok(not f.shown and #D.ringLine == 0 and how == "q fight", "a fight: away with them", how)
+  ok(select(2, D.Ring(job("r"))) == "fight" and not f.shown, "and none comes in one") GAME.fight = false D.Fight(false) ok(not f.shown, "nor back after it")
+  -- where it stands
+  D.Show() D.Ring(job("s")) pass(1) ok(f.pts[1][2] == D.frame and f.pts[1][1] == "BOTTOM" and f.pts[1][3] == "TOP", "the phone is open: on top of it")
+  f.scripts.OnDragStart(f) ok(f.isMoving) f.scripts.OnDragStop(f) ok(not f.isMoving and D.Store().ring.pos and D.Store().ring.pos[3] == -33, "dragged: it keeps its spot") click(f.no)
+  D.Ring(job("t")) pass(1) ok(f.pts[1][1] == "RIGHT" and f.pts[1][4] == -33 and f.pts[1][5] == 12, "and comes back there") click(f.no) D.Store().ring.pos = nil D.Close()
+  -- a guest's mistake
+  local n0 = #said D.Ring(job("u", { yes = { fn = function() error("oops") end } })) pass(1) click(f.yes) ok(#said == n0 + 1 and f.need.text == "Done", "a guest's error is reported, the card goes on") pass(3) ok(not f.shown)
+  D.Store().ring.mute = true rang = 0 D.Ring(job("v")) pass(5) ok(rang == 0 and f.shown, "sound off: the card alone") click(f.no) D.Store().ring.mute = nil
+  D.Ring(job("w", { secs = 500 })) ok(D.ring.secs == 59) pass(1) click(f.no) D.Ring(job("x", { secs = "a" })) ok(D.ring.secs == R.SECS, "seconds that make sense") pass(1) click(f.no)
+  -- what it costs
+  local Cost = dofile("../_bisdev/dev/cost.lua")
+  if Cost and Cost.Count then
+    D.Ring(job("y")) pass(5)
+    local before = calls for _ = 1, 60 do t = t + 1 / 60 f.scripts.OnUpdate(f, 1 / 60) end
+    ok(calls - before <= 2, "a second of it: the words set once or twice", calls - before)
+    local nc = Cost.Count(function() for _ = 1, 60 do t = t + 1 / 60 f.scripts.OnUpdate(f, 1 / 60) end end)
+    ok(nc <= 200, "BUDGET: a second of the ringing card", nc) click(f.no)
+  end
+  _G.GetTime, _G.PlaySound = keepT, keepP
+end
+
 print(string.format("== deck skin %s (%d checks)", fails == 0 and "ok" or ("FAILED " .. fails), n))
 os.exit(fails == 0 and 0 or 1)

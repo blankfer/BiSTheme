@@ -40,6 +40,13 @@ local function clock() return ask(GetTime) or 0 end
 local function wall() return ask(GetServerTime) or ask(time) or 0 end      -- (a silence outlives a /reload)
 local function fighting() return D.fight or ask(InCombatLockdown) and true or false end
 
+local function call(fn, ...)
+  if type(fn) ~= "function" then return nil end
+  local ok, v = pcall(fn, ...)
+  if ok then return v end
+  if geterrorhandler then pcall(geterrorhandler(), v) end
+end
+
 -- SILENCE ----------------------------------------------------------------------------------------------------------------------
 local function store()
   local st = D.Store()
@@ -68,8 +75,12 @@ function D.RingQuiet(kind, minutes)
   if minutes == true then v = true elseif type(minutes) == "number" and minutes > 0 then v = wall() + minutes * 60 end
   q[kind or ALL] = v
   D.Save()
-  if v and D.ring and (not kind or D.ring.kind == kind) then D.RingEnd("off") end
-  if v and D.ringLine then for i = #D.ringLine, 1, -1 do if not kind or D.ringLine[i].kind == kind then table.remove(D.ringLine, i) end end end
+  if v then                                                 -- (those that wait first: the next one must not come up as this one goes)
+    local out = {}
+    for i = #(D.ringLine or {}), 1, -1 do if not kind or D.ringLine[i].kind == kind then out[#out + 1] = table.remove(D.ringLine, i) end end
+    if D.ring and (not kind or D.ring.kind == kind) and not D.ringSaid then D.RingEnd("off") end
+    for _, o in ipairs(out) do call(o.gone, "off") end
+  end
   D.Dirty()
 end
 --- "Silent for 4 min", "Silent until you turn it on", nil = it rings.
@@ -80,12 +91,6 @@ function D.RingWords(kind)
 end
 
 -- THE CARD ---------------------------------------------------------------------------------------------------------------------
-local function call(fn, ...)
-  if type(fn) ~= "function" then return nil end
-  local ok, v = pcall(fn, ...)
-  if ok then return v end
-  if geterrorhandler then pcall(geterrorhandler(), v) end
-end
 local function build()
   if D.ringFrame then return D.ringFrame end
   local f = CreateFrame("Frame", "BiSDeckRing", UIParent)
@@ -199,7 +204,7 @@ local function show(o)
 end
 local function sound()
   if store().mute or not PlaySound then return end
-  pcall(PlaySound, RING.SOUND, "SFX")
+  pcall(PlaySound, RING.SOUND, "Master")
 end
 --- A frame of it: the slide, the bar running out, the ring's four notes. Only while it is up.
 function D.RingTick()
