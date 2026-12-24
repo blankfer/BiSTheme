@@ -2378,6 +2378,13 @@ do
   hero.turn = nil
   D.Size(220, 300) D.Paint()
   w = find("hero")
+  if v and w then
+    local a = v.arrow
+    local ap, np = a.pts[#a.pts], v.a.pts[#v.a.pts]
+    local mid, swing = -ap[5], a.h * D.NAV_SWING
+    ok(mid - swing >= 3 and ap[1] == "CENTER", "turned any way, it stays under the card's top", mid - swing)
+    ok(mid + swing <= -np[5] - v.a.size + 1, "and off its number", mid + swing)
+  end
   if w then ok(w.nav.arrow.h + 40 <= w.h, "a small phone: the arrow stays in its card", w.nav.arrow.h .. " in " .. w.h) end
   D.Size(260, 462) D.page = "home" D.Paint()
   for _, x in ipairs(D.frame.pieces) do ok(not (x.shown and x.nav and x.nav.shown), "another page: no arrow left on it") end
