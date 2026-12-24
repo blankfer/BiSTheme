@@ -1633,8 +1633,7 @@ do
   -- its own tab, search, scroll; the phone's own beside it
   click(wfind(s, "tab", 2))
   ok(wfind(s, "row").a.text == "T2" and D.defs["BiSWin:a"].tab ~= 2, "its own tab")
-  D.Open("BiSWin:a") ok(find("row").a.text == "T1" and D.frame ~= s.frame, "the phone has its own")
-  click(find("back"))
+  D.Open("BiSWin:a") ok(D.page == "home" and wfind(s, "row").a.text == "T2" and D.defs["BiSWin:a"].tab ~= 2, "asked for again: no second one on the phone, and its tab stays")
   local e = s.frame.find
   e.text = "bell" e.scripts.OnTextChanged(e, true)
   ok(words == "bell" and D.surf == D.mainSurf, "its own search line")
@@ -1688,6 +1687,19 @@ do
   s.frame.scripts.OnDragStart(s.frame) s.frame.scripts.OnDragStop(s.frame)
   ok(not s.frame.shown and not D.IsOut("BiSWin:a"), "dropped on the phone: back into it")
   over = false
+  -- SEVERAL APPS AT ONCE (Arn, 23 Dec: "need multi app support pop this window out so i can use other apps")
+  D.WinOut("BiSWin:a") D.Phone(D.Open, "BiSWin:b")
+  ok(find("out").a.text == "POP OUT" and s.frame.shown and D.page == "BiSWin:b" and D.Showing("BiSWin:a") and D.Showing("BiSWin:b") and not D.Showing("BiSWin:c"), "one out, another on the phone: both in front of you")
+  s.tab, s.phoneTab = 2, D.defs["BiSWin:a"].tab
+  D.winRoot.scripts.OnUpdate(D.winRoot, 1.1)                 -- (a look just went by, nothing is waiting)
+  ok(D.Open("BiSWin:a") and D.page == "BiSWin:b" and s.frame.alpha == 0.35 and s.tab == 2, "opened again: its window comes forward, the phone keeps its page, the window its tab")
+  D.winRoot.scripts.OnUpdate(D.winRoot, 0.16) ok(s.frame.alpha == 1, "one blink", s.frame.alpha)
+  local was = D.defs["BiSWin:a"].tab
+  D.defs["BiSWin:a"].tab = was == 1 and 2 or 1 s.tab = was or 2 D.Open("BiSWin:a") ok(s.tab == D.defs["BiSWin:a"].tab, "opened at a tab: the window goes there") D.defs["BiSWin:a"].tab = was
+  D.page = "home" D.Hide()
+  D.winRoot.scripts.OnUpdate(D.winRoot, 1.1) words = "zz" D.Dirty(true) D.winRoot.scripts.OnUpdate(D.winRoot, 0.16)
+  ok(wfind(s, "row", 1).a.said:find("zz", 1, true) and D.Showing("BiSWin:a") and not D.Showing("BiSWin:b"), "the phone shut: what changed is on the window at once", wfind(s, "row", 1).a.said)
+  words = "" D.Show() D.WinClose("BiSWin:a")
   D.WinOut("BiSWin:a") click(wfind(s, "row", 3)) ok(not D.IsOut("BiSWin:a") and not s.frame.shown, "it goes home: the window closes")
   -- its tool is switched off: gone, its place kept
   D.WinOut("BiSWin:b") local sb = D.winSurfs["BiSWin:b"]
@@ -1780,7 +1792,7 @@ do
   D.PinBack("BiSCast:a") ok(not D.overOf[pf], "back: gone from there")
   -- a window, and what it covers
   D.Open("BiSCast:a") lay(D.frame) D.Paint() lay(D.frame) D.Paint()
-  D.WinOut("BiSCast:a") local s = D.winSurfs["BiSCast:a"] D.Open("BiSCast:a") lay(s.frame) D.WinPaint("BiSCast:a", true) lay(s.frame) D.WinPaint("BiSCast:a", true)
+  D.WinOut("BiSCast:a") local s = D.winSurfs["BiSCast:a"] D.page = "BiSCast:a" lay(s.frame) D.WinPaint("BiSCast:a", true) lay(s.frame) D.WinPaint("BiSCast:a", true)
   ok(D.overOf[s] and #D.overOf[s] == 3, "a window has its own")
   lay(D.frame) D.Paint() ok(not D.overOf[D.mainSurf] or #D.overOf[D.mainSurf] < 3, "the phone's under it are put away")
   D.WinClose("BiSCast:a") ok(not D.overOf[s], "closed: gone")
