@@ -23,6 +23,7 @@ DeckAct.lua
 DeckNav.lua
 DeckFace.lua
 DeckRing.lua
+DeckNotify.lua
 DeckStatus.lua
 DeckApps.lua
 DeckAPI.lua

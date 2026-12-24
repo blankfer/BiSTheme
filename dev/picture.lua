@@ -48,10 +48,13 @@ local function node(kind, parent)
   function M:SetWordWrap(v) self.wrap = v end
   function M:GetStringWidth() local s = tostring(self.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") local _, caps = s:gsub("[%u%d]", "") return (#s * NARROW + caps * 0.09) * self.px + 2 end
   function M:IsTruncated() return false end
+  M.GetUnboundedStringWidth = M.GetStringWidth
+  function M:SetParent(p) self.parent = p end
+  function M:GetParent() return self.parent end
   function M:CreateTexture(_, layer, _, sub) local x = node("Texture", self) x.layer, x.sub = layer or "ARTWORK", sub or 0 return x end
   function M:CreateFontString(_, layer) local x = node("FontString", self) x.layer, x.sub, x.col = layer or "OVERLAY", 0, { 1, 1, 1, 1 } return x end
   function M:CreateLine() local x = node("Line", self) x.layer, x.sub = "OVERLAY", 0 return x end
-  function M:SetStartPoint(p, _, x, y) self.p1, self.low = { x, y }, p == "BOTTOMLEFT" end
+  function M:SetStartPoint(p, _, x, y) self.p1, self.low, self.mid = { x, y }, p == "BOTTOMLEFT", p == "CENTER" end
   function M:SetEndPoint(_, _, x, y) self.p2 = { x, y } end
   function M:SetThickness(t) self.thick = t end
   function M:HasFocus() return false end
@@ -67,7 +70,7 @@ function UnitGUID() return "p" end
 date = function(f) return f == "%H" and "20" or "16:16" end
 RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
 
-for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckNav.lua", "DeckFace.lua", "DeckStatus.lua", "DeckRing.lua", "DeckWindows.lua" }) do assert(loadfile(f))() end
+for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckNav.lua", "DeckFace.lua", "DeckStatus.lua", "DeckRing.lua", "DeckNotify.lua", "DeckWindows.lua" }) do assert(loadfile(f))() end
 local T = BiSTheme
 local D = T.Deck
 local store = {}
@@ -122,8 +125,8 @@ local function draw(root, ox, oy, name)
   for _, x in ipairs(list) do
     local f, a = x[1], x[2]
     if f.kind == "Line" then
-      local px, py, _, ph = box(f.parent)
-      if f.low then py = py + ph end
+      local px, py, pw, ph = box(f.parent)
+      if f.low then py = py + ph elseif f.mid then px, py = px + pw / 2, py + ph / 2 end
       if f.p1 and f.p2 then put(('<svg style="position:absolute;left:0;top:0;overflow:visible" width="1" height="1"><line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="%.1f"/></svg>'):format(px - rx + ox + f.p1[1], py - ry + oy - f.p1[2], px - rx + ox + f.p2[1], py - ry + oy - f.p2[2], rgba(f.col or { 1, 1, 1, 1 }, a), f.thick or 1)) end
     else
       local l, t, w, h = box(f)
@@ -181,6 +184,45 @@ for _, l in ipairs({ { "dark" }, { "glass", "dark" }, { "glass", "light" }, { "c
     D.RingNext()
   end
   y = y + 530
+end
+-- the black pill (`lua dev/picture.lua out.html isle`): the light, a call, a message, a note, the list; on the phone, folded, shut
+if arg[2] == "isle" then
+  out = {}
+  local clock = 100
+  function GetTime() return clock end
+  local function b(w, main) return { word = w, main = main, fn = nop } end
+  local function pass(s) for _ = 1, 10 do clock = clock + s / 10 if D.ringFrame and D.ringFrame.shown then D.RingTick(s / 10) end end end
+  for _, k in ipairs({ { "repair", "Worn gear" }, { "bags", "Bags almost full" }, { "messages", "Whispers" }, { "jobs", "Guild jobs", "ring" }, { "consumes", "Raid consumables" } }) do D.Kind{ key = k[1], name = k[2], level = k[3], about = "A few words on it." } end
+  local function fill()
+    D.notes = {}
+    D.Notify{ kind = "repair", title = "Repair", line = "Worst piece", number = "28%", yes = b("GO") }
+    D.Notify{ kind = "bags", title = "Bags almost full", line = "2 slots free", yes = b("VENDOR") }
+    D.Notify{ kind = "messages", title = "Test Friend", line = "2 messages", yes = b("READ") }
+    D.NotifyClear()
+    D.Notify{ kind = "jobs", title = "Lower Blackrock Spire", line = "Totemguy Storm, no answer", past = true } D.Notify{ kind = "repair", title = "Repaired", line = "All of it", past = true }
+  end
+  local job = { id = "j", kind = "jobs", head = "New trip", title = "Scholomance", need = "Needs: HEALER, DPS", note = "Totemguy Storm  -  You go as: HEALER", ink = "gold", secs = 20, pay = "+15g", paySub = "51 min", pic = "x", yes = b("ACCEPT"), no = b("DECLINE") }
+  local long = {} for k, v in pairs(job) do long[k] = v end long.title, long.need = "Lower Blackrock Spire", "Needs: TANK, HEALER, DPS"
+  local call = { id = "c", kind = "calls", head = "Calling", title = "Totemguy Storm", secs = 20, pic = "x", yes = b("ACCEPT"), no = b("DECLINE") }
+  local msg = { id = "m", kind = "messages", head = "Message", title = "Test Friend", need = "can you make the 15 agi on gloves? i have the mats, i am in org by the bank", note = "has the phone", ink = "accent", secs = 15, rings = 0, pic = "x", row = { b("OPEN SHOP", true), b("READ"), b("YES"), b("5 MIN") } }
+  local note = { id = "n", kind = "repair", small = true, title = "Repair", need = "Worst piece of gear", number = "28%", row = { b("GO", true), b("LATER") } }
+  local y = 60
+  for _, l in ipairs({ { "glass", "dark" }, { "cards", "light" }, { "quiet", "dark" }, { "dark" } }) do
+    D.SetTheme(l[1]) D.SetLook("mode", l[2])
+    fill()
+    for i, x in ipairs({ { "The light" }, { "A call", call }, { "A trip", job }, { "Long, with the mouse on it", long, true }, { "Somebody writes", msg }, { "A note", note }, { "Pulled down", "list" }, { "On its way", job, nil, 0.1 } }) do
+      D.page = "home" D.Show() D.Paint()
+      if x[2] == "list" then D.List(true) elseif x[2] then D.Ring(x[2]) end
+      if D.ringFrame then D.ringFrame.IsMouseOver = function() return x[3] end end
+      pass(x[4] or 1) pass(x[4] and 0.001 or 1)
+      local ox = 30 + (i - 1) * 300
+      draw(D.frame, ox, y, l[1] .. " " .. (l[2] or "") .. " - " .. x[1])
+      if x[2] then local fx, fy = box(D.ringFrame) local px, py = box(D.frame) draw(D.ringFrame, ox + fx - px, y + fy - py, "") end
+      D.List(false) D.RingClear() if D.ringFrame then D.ring = nil D.ringFrame.leaving = nil D.ringFrame:Hide() end
+    end
+    y = y + 540
+  end
+  D.Fold() D.Light() draw(D.foot, 30, y + 20, "Folded, something waits") D.Ring(job) pass(1) draw(D.ringFrame, 350, y, "Folded or shut: it drops from the header or the screen's top")
 end
 local fh = assert(io.open(arg[1] or "picture.html", "w"))
 fh:write('<!doctype html><meta charset="utf-8"><body style="margin:0;background:#5b4632;position:relative">' .. table.concat(out, "\n") .. "</body>")

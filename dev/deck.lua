@@ -2769,23 +2769,29 @@ do
     return o
   end
   local f
+  local function up() return f.shown and not f.leaving end      -- (shrinking back into the pill is not "up")
+  local over = false
+  local function near(a, b) return math.abs(a - b) < 0.01 end
   local function pass(s) while s > 1e-6 do local d = math.min(s, 0.05) t = t + d s = s - d if f.shown then f.scripts.OnUpdate(f, d) end end end
   GAME.fight = false D.Fight(false) D.Close()
   ok(D.ringFrame == nil and not select(1, D.Ring{ title = "x" }) and not select(1, D.Ring{ id = 1, title = "" }), "no words or no id: no ring, and no frame before the first one")
   ok(D.Ring(job("a")) == true, "it rings with the phone shut")
   f = D.ringFrame
-  ok(f.shown and f.parent == UIParent and f.pts[1][2] == UIParent and f.title.text == "Scholomance" and f.need.text == "Needs: HEALER, DPS" and f.head.text == "NEW JOB", "the card: what, who is needed", f.title.text)
-  ok(f.yes.a.text == "ACCEPT" and f.no.a.text == "DECLINE" and f.quiet[1].a.text == "SILENT 5 MIN" and f.quiet[2].a.text == "1 HOUR" and f.quiet[3].a.text == "UNTIL I SAY", "take it, leave it, three silences")
+  f.IsMouseOver = function() return over end
+  ok(f.shown and f.parent == UIParent and f.pts[1][1] == "TOP" and f.pts[1][2] == UIParent and f.pts[1][5] == R.TOP and f.title.text == "Scholomance" and f.need.text == "Needs: HEALER, DPS" and f.head.text == "NEW JOB", "the card: what, who is needed", f.title.text)
+  ok(f.w == R.PILL_W and f.h == R.PILL_H and f.body.alpha == 0, "it starts as the pill, no words yet", f.w)
+  ok(f.yes.shown and f.no.shown and f.yes.w == f.yes.h and not f.row[1].shown and not f.quiet[1].shown and f.quiet[1].a.text == "SILENT 5 MIN" and f.quiet[2].a.text == "1 HOUR" and f.quiet[3].a.text == "UNTIL I SAY", "two round ones; the silences only under the mouse")
   ok(secureMade >= 0 and not f.secure and not f.yes.secure, "nothing secure on it")
-  local a0, y0 = f.alpha, f.pts[1][5]
-  click(f.yes) ok(took == 0 and f.shown, "a click as it slides in does nothing (you were clicking something else)")
-  pass(0.1) ok(f.alpha > a0 and f.pts[1][5] < y0, "it slides in") pass(0.4) ok(f.alpha == 1 and f.pts[1][5] == -140, "and stands", f.pts[1][5])
+  click(f.yes) ok(took == 0 and f.shown, "a click as it grows does nothing (you were clicking something else)")
+  pass(0.1) ok(f.w > R.PILL_W and f.w < R.MOST_W and f.h > R.PILL_H and f.body.alpha < 1, "it grows out of the pill", f.w) pass(0.4) ok(f.w == R.MOST_W and f.h == R.HEAD + 42 and f.body.alpha == 1 and f.alpha == 1 and f.r == R.CORNER, "and stands", f.h)
+  over = true pass(0.4) ok(f.quiet[1].shown and f.quiet[3].shown and f.h == R.HEAD + 42 + R.QUIET and f.yes.shown, "the mouse on it: the silences, under everything else", f.h)
+  over = false pass(0.4) ok(not f.quiet[1].shown and f.h == R.HEAD + 42, "off it: gone again", f.h) t = t - 0.8 D.ringAt = D.ringAt - 0.8
   ok(rang == 2, "two notes", rang) pass(4) ok(rang == 4, "and two more after a while", rang)
-  local w = f.bar.w pass(5) ok(f.bar.w < w and f.secs.text == "0:11", "the bar runs out with the seconds", f.secs.text)
+  local w = f.bar.w pass(5) ok(f.bar.w < w and f.secs.text == "0:1" .. tostring(math.ceil(20 - (t - D.ringAt)) - 10), "the bar runs out with the seconds", f.secs.text)
   ok(select(2, D.Ring(job("a"))) == "twice", "the same job twice: once")
-  click(f.yes) ok(took == 1 and f.need.text == "Told her" and not f.yes.shown and not f.no.shown and not f.quiet[1].shown and how == "a yes", "taken: it says what it did", f.need.text)
+  click(f.yes) ok(took == 1 and f.need.text == "Told her" and f.h > R.HEAD and not f.yes.shown and not f.no.shown and not f.quiet[1].shown and how == "a yes", "taken: it says what it did", f.need.text)
   click(f.yes) ok(took == 1, "one click, one answer")
-  pass(R.SAID + 0.1) ok(not f.shown and not D.ring, "and goes")
+  pass(0.3) ok(f.h == R.HEAD, "smaller: only the name and the answer", f.h) pass(R.SAID - 0.25) ok(f.shown and f.leaving and not D.ring and not f.body.shown and f.mouse == false, "then back into the pill") pass(0.3) ok(not f.shown and f.w == R.PILL_W and f.h == R.PILL_H, "and goes", f.w)
   do -- A MESSAGE (minor 4): a row of answers, no notes of its own, renewed by the next line of the same person
     local read, yes = 0, 0
     local function msg(words, n)
@@ -2794,38 +2800,38 @@ do
       return job("m", { need = words, row = row, rings = 0, renew = true, secs = 15 })
     end
     local before = rang
-    ok(D.Ring(msg("hi", 5)) == true and f.row[1].shown and f.row[4].shown and not f.yes.shown and not f.no.shown and f.quiet[1].shown, "a row of answers, four at most, in place of the two")
+    ok(D.Ring(msg("hi", 5)) == true and f.row[1].shown and f.row[4].shown and not f.yes.shown and not f.no.shown and f.off.shown, "a row of answers, four at most, in place of the two")
     pass(5) ok(rang == before, "no notes: the game has its own sound for a whisper", rang)
-    local w = 0 for i = 1, 4 do w = w + f.row[i].w end ok(w <= R.W - 28 + 1e-6 and f.row[4].pts[1][4] + f.row[4].w <= R.W - 14 + 1e-6, "they fit side by side", w)
-    ok(D.Ring(msg("you there?", 2)) == true and f.need.text == "you there?" and f.secs.text == "0:10", "the next line of the same one: its words now", f.need.text)
+    local w = 0 for i = 1, 4 do w = w + f.row[i].w end ok(w <= f.wide - 32 + 1e-6 and f.row[4].pts[1][4] + f.row[4].w <= f.wide - 16 + 1e-6, "they fit side by side", w)
+    ok(D.Ring(msg("you there?", 2)) == true and f.need.text == "you there?", "the next line of the same one: its words now", f.need.text)
     ok(f.row[2].shown and not f.row[3].shown, "and its answers")
     ok(f.row[1].w > f.row[2].w * 1.5, "the button with the long word is the wide one", f.row[1].w)
     f.need.GetUnboundedStringWidth = function(self) return #self.text * self.size * 0.5 end
-    local words = ("can you make it "):rep(8) D.Ring(msg(words, 2)) ok(f.need.text == words and f.need.wrap == true and f.note.text == "", "long words: two lines, the note gives way", f.note.text)
-    D.Ring(msg("you there?", 2)) ok(f.need.wrap == false and f.note.text ~= "", "short ones: one line, the note is back") f.need.GetUnboundedStringWidth = nil
-    click(f.row[2]) ok(yes == 0, "not in the moment it changed") pass(0.2) ok(f.secs.text == "0:15" and f.alpha == 1, "the bar is full again, no second slide", f.secs.text)
-    click(f.row[2]) ok(yes == 1 and f.need.text == "You: Yes" and not f.row[1].shown, "an answer: it says what went out", f.need.text) pass(R.SAID + 0.1) ok(not f.shown, "and goes")
-    D.Ring(msg("again", 2)) pass(1) click(f.row[1]) ok(read == 1 and not f.shown and how == "m yes", "one that opens something: away at once", how)
+    local words = ("can you make it "):rep(8) D.Ring(msg(words, 2)) ok(f.need.text == words and f.need.wrap == true and f.h1 == R.HEAD + 3 * 16 + 42, "long words: three lines at most", f.h1)
+    D.Ring(msg("you there?", 2)) ok(f.need.wrap == false and f.h1 == R.HEAD + 16 + 42 and f.head.text:find("MESSAGE", 1, true) == nil and f.head.text:find("A name", 1, true), "short ones: one line; the note stands beside the head", f.h1) f.need.GetUnboundedStringWidth = nil
+    click(f.row[2]) ok(yes == 0, "not in the moment it changed") pass(0.24) ok(f.secs.text == "0:15" and f.alpha == 1, "the bar is full again, no second slide", f.secs.text)
+    click(f.row[2]) ok(yes == 1 and f.need.text == "You: Yes" and not f.row[1].shown, "an answer: it says what went out", f.need.text) pass(R.SAID + 0.1) ok(not up(), "and goes")
+    D.Ring(msg("again", 2)) pass(1) click(f.row[1]) ok(read == 1 and not up() and how == "m yes", "one that opens something: away at once", how)
     D.Ring(job("first")) ok(D.Ring(msg("one", 2)) == "waits" and D.Ring(msg("two", 2)) == "waits" and #D.ringLine == 1, "waiting behind a job: only its newest words", #D.ringLine)
-    pass(1) click(f.no) ok(f.shown and f.need.text == "two" and not f.no.shown, "then it comes", f.need.text) D.RingDrop("m") ok(not f.shown, "read elsewhere: gone")
+    pass(1) click(f.no) ok(up() and f.need.text == "two" and not f.no.shown, "then it comes", f.need.text) D.RingDrop("m") ok(not up(), "read elsewhere: gone")
     D.Ring(job("after")) ok(f.yes.shown and f.no.shown and not f.row[1].shown, "a job after it has its two again") pass(1) click(f.no)
   end
-  D.Ring(job("b")) ok(f.shown and f.yes.shown and f.quiet[3].shown and f.need.text == "Needs: HEALER, DPS", "the next one has its buttons again") pass(1) click(f.no) ok(not f.shown and how == "b no" and took == 1, "declined", how)
-  rang = 0 D.Ring(job("c")) pass(20.2) ok(not f.shown and how == "c missed" and rang == 4, "nobody answered: missed", how)
+  D.Ring(job("b")) ok(up() and f.yes.shown and not f.off.shown and f.need.text == "Needs: HEALER, DPS", "the next one has its buttons again") pass(1) click(f.no) ok(not up() and how == "b no" and took == 1, "declined", how)
+  rang = 0 D.Ring(job("c")) pass(20.2) ok(not up() and how == "c missed" and rang == 4, "nobody answered: missed", how)
   -- what it pays: on the right, and the words on the left make room
   local widthOf = function(self) return #(self.text or "") * (self.size or 12) * 0.55 end      -- (this game's letters, roughly: here the words are measured)
   for _, k in ipairs({ "pay", "paySub", "title", "need" }) do f[k].GetStringWidth, f[k].GetUnboundedStringWidth = widthOf, widthOf end
   local x = job("pay") x.pay, x.paySub, x.title = "+15g", "51 min", "Lower Blackrock Spire" D.Ring(x)
-  local wide = R.W - 28
+  local wide = f.wide - 32
   local function right(s) for i = #s.pts, 1, -1 do if s.pts[i][1] == "TOPRIGHT" then return s.pts[i][4] end end end
-  ok(f.pay.text == "+15g" and f.paySub.text == "51 min" and f.title:GetStringWidth() + 8 + f.pay:GetStringWidth() <= wide and f.need:GetStringWidth() + 8 + f.paySub:GetStringWidth() <= wide, "the fare and the title side by side", f.title:GetStringWidth())
-  ok(math.abs(right(f.title) + 14 + f.pay:GetStringWidth() + 8) < 0.01, "the title ends where the fare begins", right(f.title))
-  pass(1) click(f.yes) ok(f.pay.text == "" and f.paySub.text == "" and right(f.need) == -14, "taken: only the answer") pass(R.SAID + 0.1)
-  D.Ring(job("nopay")) ok(f.pay.text == "" and right(f.title) == -14, "no fare: the title has the whole line") pass(1) click(f.no)
+  ok(f.pay.text == "+15g" and f.paySub.text == "51 min" and f.need:GetStringWidth() + 8 + f.pay:GetStringWidth() <= wide and right(f.need) == -16 - 8 - f.pay:GetStringWidth(), "the fare and the words side by side", right(f.need))
+  ok(f.title.wrap == true and f.title.size == 13 and right(f.title) <= -(12 + 2 * R.BTN + 8), "a long name: two lines, never under the buttons", right(f.title))
+  pass(1) click(f.yes) ok(f.pay.text == "" and f.paySub.text == "" and right(f.need) == -16, "taken: only the answer") pass(R.SAID + 0.1)
+  D.Ring(job("nopay")) ok(f.pay.text == "" and right(f.need) == -16 and f.title.size == 18 and f.title.wrap == false, "no fare: the words have the whole line", f.title.size) pass(1) click(f.no)
   for _, k in ipairs({ "pay", "paySub", "title", "need" }) do f[k].GetStringWidth, f[k].GetUnboundedStringWidth = nil, nil end
   -- a line of them
   D.Ring(job("d")) ok(D.Ring(job("e")) == "waits" and select(2, D.Ring(job("e"))) == "twice" and D.Ring(job("g")) == "waits" and D.Ring(job("h")) == "waits" and select(2, D.Ring(job("i"))) == "full", "one at a time, three wait")
-  pass(1) click(f.no) ok(f.shown and D.ring.id == "e", "then the next") ok(D.RingDrop("g") == true and D.RingDrop("g") == false and #D.ringLine == 1, "a job that is gone leaves the line")
+  pass(1) click(f.no) ok(up() and D.ring.id == "e", "then the next") ok(D.RingDrop("g") == true and D.RingDrop("g") == false and #D.ringLine == 1, "a job that is gone leaves the line")
   how = nil ok(D.RingDrop("e") and D.ring.id == "h" and how == nil, "or the screen, without a word")
   -- the silences
   D.Ring(job("k", { kind = "shop" })) D.Ring(job("l"))
@@ -2834,20 +2840,27 @@ do
   GAME.now = GAME.now + 299 ok(D.RingLeft("jobs") == 1, "still") GAME.now = GAME.now + 1 ok(D.RingLeft("jobs") == nil and D.RingWords("jobs") == nil, "over by itself")
   pass(1) click(f.quiet[3]) ok(D.RingLeft("shop") == true and D.RingWords("shop") == "Silent until you turn it on", "until I say") GAME.now = GAME.now + 1e6 ok(D.RingLeft("shop") == true, "it stays")
   D.RingQuiet("shop", nil) ok(not D.RingLeft("shop") and D.Ring(job("n", { kind = "shop" })) == true, "turned on again: it rings")
-  D.Ring(job("o")) D.RingQuiet(nil, 60) ok(not f.shown and #D.ringLine == 0 and D.RingLeft("jobs") == 3600 and D.RingLeft("shop") == 3600, "an hour for all of them", D.RingLeft("jobs"))
+  D.Ring(job("o")) D.RingQuiet(nil, 60) ok(not up() and #D.ringLine == 0 and D.RingLeft("jobs") == 3600 and D.RingLeft("shop") == 3600, "an hour for all of them", D.RingLeft("jobs"))
   D.RingQuiet("jobs", 5) ok(D.RingLeft("jobs") == 3600, "the longer of two silences") D.RingQuiet("jobs", nil) D.RingQuiet(nil, nil)
   GAME.now = GAME.now - 1e6 D.RingQuiet("jobs", 60) GAME.now = GAME.now - 2e5 ok(D.RingLeft("jobs") == nil, "a clock that jumped back never silences for days") GAME.now = GAME.now + 2e5
   D.RingQuiet("jobs", nil)
   -- a fight
-  D.Ring(job("p")) D.Ring(job("q")) GAME.fight = true D.Fight(true) ok(not f.shown and #D.ringLine == 0 and how == "q fight", "a fight: away with them", how)
-  ok(select(2, D.Ring(job("r"))) == "fight" and not f.shown, "and none comes in one") GAME.fight = false D.Fight(false) ok(not f.shown, "nor back after it")
+  D.Ring(job("p")) D.Ring(job("q")) GAME.fight = true D.Fight(true) ok(not up() and #D.ringLine == 0 and how == "q fight", "a fight: away with them", how)
+  ok(select(2, D.Ring(job("r"))) == "fight" and not up(), "and none comes in one") GAME.fight = false D.Fight(false) ok(not up(), "nor back after it")
   -- where it stands
-  D.Show() D.Ring(job("s")) pass(1) ok(f.pts[1][2] == D.frame and f.pts[1][1] == "BOTTOM" and f.pts[1][3] == "TOP", "the phone is open: on top of it")
-  f.scripts.OnDragStart(f) ok(f.isMoving) f.scripts.OnDragStop(f) ok(not f.isMoving and D.Store().ring.pos and D.Store().ring.pos[3] == -33, "dragged: it keeps its spot") click(f.no)
-  D.Ring(job("t")) pass(1) ok(f.pts[1][1] == "RIGHT" and f.pts[1][4] == -33 and f.pts[1][5] == 12, "and comes back there") click(f.no) D.Store().ring.pos = nil D.Close()
+  D.SetTheme("glass") D.Show() D.Ring(job("s")) local p = D.pillAt
+  ok(p and f.w == p.w and f.h == p.h and f.pts[1][1] == "TOP" and f.pts[1][2] == D.frame and f.pts[1][4] == p.x and f.pts[1][5] == -p.y and f.alpha == 1, "the phone is open: exactly over its pill", f.pts[1][4])
+  pass(1) ok(up() and f.w == f.wide and f.w <= D.W, "never wider than the phone", f.w)
+  f.scripts.OnDragStart(f) ok(not f.isMoving, "there it cannot be dragged")
+  D.Fold() ok(up() and f.pts[1][2] == D.foot and f.pts[1][3] == "BOTTOM" and f.w == R.MOST_W, "folded while it rings: under the header") D.Show() ok(f.pts[1][2] == D.frame and f.w == f.wide and f.wide < R.MOST_W, "opened: back") click(f.no) pass(1)
+  ok(not f.shown, "into the pill")
+  D.Close() D.Ring(job("s2")) pass(1) f.GetCenter = function() return 700 end f.GetTop = function() return 800 end UIParent.GetCenter = function() return 500 end UIParent.GetTop = function() return 900 end
+  f.scripts.OnDragStart(f) ok(f.isMoving) f.scripts.OnDragStop(f) ok(not f.isMoving and near(D.Store().ring.spot[1], 700 - 500 / f.scale) and near(D.Store().ring.spot[2], 800 - 900 / f.scale), "shut, it can be dragged: it keeps its top middle", D.Store().ring.spot[1]) click(f.no) pass(1)
+  D.Ring(job("t")) pass(1) ok(f.pts[1][1] == "TOP" and near(f.pts[1][4], 700 - 500 / f.scale) and near(f.pts[1][5], 800 - 900 / f.scale), "and comes back there") click(f.no) D.Store().ring.spot = nil UIParent.GetCenter, UIParent.GetTop = nil, nil pass(1)
+  D.SetTheme("dark") D.Show() D.Ring(job("t2")) ok(D.pillAt == nil and f.w == R.PILL_W and f.pts[1][2] == D.frame and f.pts[1][4] == D.W / 2, "a look with no pill: out of the middle of its top") pass(1) click(f.no) D.Close() pass(1)
   -- a guest's mistake
-  local n0 = #said D.Ring(job("u", { yes = { fn = function() error("oops") end } })) pass(1) click(f.yes) ok(#said == n0 + 1 and f.need.text == "Done", "a guest's error is reported, the card goes on") pass(3) ok(not f.shown)
-  D.Store().ring.mute = true rang = 0 D.Ring(job("v")) pass(5) ok(rang == 0 and f.shown, "sound off: the card alone") click(f.no) D.Store().ring.mute = nil
+  local n0 = #said D.Ring(job("u", { yes = { fn = function() error("oops") end } })) pass(1) click(f.yes) ok(#said == n0 + 1 and f.need.text == "Done", "a guest's error is reported, the card goes on") pass(3) ok(not up())
+  D.Store().ring.mute = true rang = 0 D.Ring(job("v")) pass(5) ok(rang == 0 and up(), "sound off: the card alone") click(f.no) D.Store().ring.mute = nil
   D.Ring(job("w", { secs = 500 })) ok(D.ring.secs == 59) pass(1) click(f.no) D.Ring(job("x", { secs = "a" })) ok(D.ring.secs == R.SECS, "seconds that make sense") pass(1) click(f.no)
   -- what it costs
   local Cost = dofile("../_bisdev/dev/cost.lua")
@@ -2902,6 +2915,115 @@ do
   ChatFrameUtil.InsertLink(nil) ok(put == "Healing Wave", "nothing: nothing")
   D.defs["BiSLink:w"] = nil D.Hide()
   _G.GetTime, _G.C_Timer, _G.StackSplitFrame, _G.EUI_BagsStackSplitFrame, _G.ChatFrameUtil, _G.ChatEdit_InsertLink = keepT, keepC, nil, nil, nil, nil
+end
+
+print("== notifications: the quiet rules, one card for many, the list, the light (DeckNotify.lua)")
+do
+  assert(loadfile("DeckNotify.lua"))()
+  local N, R = D.NOTE, D.RING
+  local keepT, keepC, keepM = _G.GetTime, _G.C_Timer, D.Moments
+  local t, later, now, afk, typing = 90000, {}, {}, false, nil
+  _G.GetTime = function() return t end
+  _G.C_Timer = { After = function(s, fn) later[#later + 1] = { t + s, fn } end }
+  _G.UnitIsAFK = function() return afk end _G.GetCurrentKeyBoardFocus = function() return typing end
+  D.Moments = function() return now end
+  local function pass(s)
+    local till = t + s
+    while t < till - 1e-6 do
+      t = t + 0.1 GAME.now = GAME.now + 0.1
+      for i = #later, 1, -1 do local x = later[i] if x and x[1] <= t then table.remove(later, i) x[2]() end end
+      local f = D.ringFrame if f and f.shown then f.scripts.OnUpdate(f, 0.1) end
+    end
+  end
+  local function event(e) D.noteEvents.scripts.OnEvent(D.noteEvents, e) end
+  local function up() return D.ring and D.ring.title end
+  local function till(most) for _ = 1, most * 10 do if up() then return true end pass(0.1) end end
+  local function clean() later, D.noteWait = {}, {} D.RingClear() pass(1) D.notes, D.noteWait, D.noteShown, D.noteHeld = {}, {}, {}, {} D.Mine().past, D.Mine().seen, D.Store().notify = {}, {}, nil now, afk, typing = {}, false, nil later = {} end
+  D.SetTheme("glass") D.page = "home" D.Show() clean()
+  D.Kind{ key = "a", name = "Alpha", dungeon = true } D.Kind{ key = "b", name = "Beta" } D.Kind{ key = "c", name = "Gamma", town = true } D.Kind{ key = "r", name = "Rings", level = "ring" } D.Kind{ key = "l", name = "Low", level = "list", low = true }
+  local went = 0
+  local function note(k, x) local n = { kind = k, title = k:upper(), line = "words", yes = { word = "GO", fn = function() went = went + 1 end } } for i, v in pairs(x or {}) do n[i] = v end return D.Notify(n) end
+  ok(select(2, D.Notify{ title = "x", kind = "zz" }) == "kind" and select(2, D.Notify{ kind = "a" }) == "words" and not D.Kind({ key = "x" }), "a kind and a title")
+
+  -- one thing
+  ok(note("a") == "card" and D.NotifyCount() == 1 and D.light and D.light.shown and D.light.a.text == "1", "it is in the list, the pill lights up", D.light and D.light.a.text)
+  ok(D.light.w == D.pillAt.w and D.light.pts[1][4] == D.pillAt.x and D.light.pts[1][5] == -D.pillAt.y, "the light is the pill")
+  pass(0.5) ok(up() == "A" and D.ring.small and not D.light.shown, "a moment later its card, the light steps aside") pass(R.SMALL + 1) ok(not up() and D.light.shown, "it goes after its seconds, the light is back")
+  ok(note("a") == "list" and D.NotifyCount() == 1, "the same thing again: its words, no second card") D.NotifyDone("a") ok(D.NotifyCount() == 0 and D.Mine().past[1].title == "A" and not D.light.shown, "over: down to EARLIER, the light is out")
+  pass(N.GAP) ok(note("a") == "list", "back within the half hour: only the list") D.NotifyDone("a", "drop") ok(#D.Mine().past == 1, "dropped without a trace") pass(N.AGAIN) ok(note("a") == "card", "later: a card again") clean()
+  note("a", { again = true }) pass(0.5) D.RingClear() D.NotifyDone("a", "drop") pass(N.GAP) ok(note("a", { again = true }) == "card", "somebody who writes again: no half hour") clean()
+  note("a") pass(1) D.RingRow(1) ok(went == 1, "GO") clean() note("a") pass(1) D.RingRow(2) ok(went == 1 and D.NotifyCount() == 1, "LATER: still in the list") clean()
+
+  -- held back
+  for _, h in ipairs({ { "raid", function(v) now.raid = v or nil end }, { "battleground", function(v) now.pvp = v or nil end }, { "dead", function(v) now.dead = v or nil end }, { "away", function(v) afk = v end }, { "fight", function(v) D.fight = v end } }) do
+    h[2](true) ok(note("a") == "held", h[1] .. ": held") pass(30) ok(not up() and D.NotifyCount() == 1, h[1] .. ": no card, but in the list") note("b") pass(30) h[2](false) event("PLAYER_REGEN_ENABLED") pass(N.TOWN - 1) ok(not up(), "not at once")
+    pass(1.5) ok(up() == "2 things waited for you" and D.ring.need:find("A", 1, true), "after the " .. h[1] .. ": one card for all of it", up()) clean()
+  end
+  typing = {} note("a") pass(5) ok(not up(), "typing: it waits") typing = nil pass(N.RETRY) ok(up() == "A", "and comes by itself") clean()
+  now.dungeon = true note("b") pass(5) ok(not up(), "a dungeon: not this kind") note("a") pass(1) ok(up() == "A", "but full bags, yes", up()) pass(20) now.dungeon = nil event("ZONE_CHANGED_NEW_AREA") till(N.GAP + 5) ok(up() == "B", "out of it: the rest", up()) clean()
+  note("c") pass(20) ok(not up() and D.NotifyCount() == 1, "a town thing waits for town") now.town = true event("PLAYER_UPDATE_RESTING") pass(6) ok(up() == "C", "there it is") clean()
+  now.town = true note("a") note("b") note("c") pass(6) ok(up() == "3 things to do here" and D.ring.number == nil and #D.ring.row == 2, "three in town: one card", up()) pass(1) D.RingRow(1) ok(D.listOpen and D.ringFrame.list.shown, "SEE THEM: the list") D.List(false) clean()
+
+  -- caps
+  for i = 1, N.CAP + 2 do note("a", { id = "n" .. i }) pass(1) if up() then D.RingRow(2) end pass(N.GAP + 1) end ok(#D.noteShown == N.CAP, "so many an hour, no more", #D.noteShown) ok(till(N.HOUR) and up() == "2 things for you", "then the rest, as one", up()) clean()
+  note("a") pass(1) note("b") pass(R.SMALL + 3) ok(not up(), "one right after the other: a minute apart") till(N.GAP) ok(up() == "B", "a minute later", up()) clean()
+
+  -- it learns
+  for i = 1, N.MISS do ok(D.NotifyLevel("a") == "card") note("a", { id = "m" .. i }) pass(N.GAP + 5) end ok(D.NotifyLevel("a") == "list", "ignored three times: the list only") pass(N.GAP)
+  local down for _, x in ipairs(D.NotifyList()) do if x.id == "down:a" then down = x end end ok(down and down.yes.word == "UNDO", "it says so") down.yes.fn() ok(D.NotifyLevel("a") == "card" and D.NotifyCount() == N.MISS, "UNDO: as before", D.NotifyCount()) clean()
+  for i = 1, N.MISS - 1 do note("a", { id = "m" .. i }) pass(N.GAP + 5) end note("a", { id = "y" }) pass(1) D.RingRow(1) pass(N.GAP) note("a", { id = "z" }) pass(N.GAP + 5) ok(D.NotifyLevel("a") == "card", "a press in between: it starts again") clean()
+
+  -- levels, silence
+  D.SetNotifyLevel("a", "list") ok(note("a") == "list" and not D.NotifyPicked("b") and D.NotifyPicked("a"), "list only") pass(5) ok(not up()) D.SetNotifyLevel("a", "off") ok(D.NotifyCount() == 0 and select(2, note("a")) == "off", "off: nowhere") clean()
+  D.RingQuiet(nil, 5) note("a") pass(3) ok(not up() and D.NotifyCount() == 1, "quiet: the list has it") D.RingQuiet(nil, nil) pass(5) ok(not up(), "and it does not come after all") clean()
+  local rows = D.NotifyRows() local by = {} for _, r in ipairs(rows) do by[r.text] = r end
+  ok(#rows == 7 and table.concat(by.Alpha.seg.values, " ") == "Card List Off" and by.Alpha.seg.at == 1 and table.concat(by.Rings.seg.values, " ") == "Ring List Off" and table.concat(by.Low.seg.values, " ") == "List Off", "Settings: each kind, its choices", #rows)
+  by["Show me one"].act.fn() pass(0.5) ok(up() == "This is a note", "TEST: a pretend one") pass(1) D.RingRow(1) ok(D.NotifyCount() == 0) clean()
+  by.Alpha.seg.pick(3) ok(D.NotifyLevel("a") == "off") by["Quiet for"].seg.pick(4) ok(D.RingLeft() == true and D.NotifyRows()[1].seg.at == 4, "until I say") by["Quiet for"].seg.pick(1) ok(not D.RingLeft()) clean()
+  local tiles = 0 for _, x in ipairs(D.SettingTiles and D.SettingTiles() or {}) do if x.key == "notify" then tiles = tiles + 1 end end
+
+  ok(note("a", { quiet = true }) == "list") pass(3) ok(not up(), "quiet this once: only the list") clean()
+  D.RingQuiet("a", 5) note("a") note("b") pass(3) ok(up() == "B", "one kind silenced: the other comes alone", up()) D.RingQuiet("a", nil) clean()
+  note("a") pass(1) ok(D.ringFrame.r == math.min(R.CORNER, math.floor(D.ringFrame.h / 2))) D.NotifyDone("a") ok(not up(), "it is over while its card is up: the card goes") pass(0.15) ok(D.ringFrame.r <= D.ringFrame.h / 2, "round to the last") clean()
+  note("a") pass(1) D.ringFrame.IsMouseOver = function() return true end pass(20) ok(up() == "A", "the mouse on a card: it stays while you read") D.ringFrame.IsMouseOver = function() return false end pass(R.SMALL + 1) ok(not up()) clean()
+
+  -- its time is over, it is not so any more
+  local so = true note("a", { alive = function() return so end }) note("b", { ends = GAME.now + 10 }) pass(12) D.NotifyList() ok(D.NotifyCount() == 1, "its time is over") so = false D.NotifyList() ok(D.NotifyCount() == 0 and #D.Mine().past == 2, "not so any more", #D.Mine().past) clean()
+  for i = 1, N.KEEP + 20 do note("a", { past = true, title = "p" .. i }) end ok(#D.Mine().past == N.KEEP and D.NotifyCount() == 0, "EARLIER keeps so many", #D.Mine().past) GAME.now = GAME.now + N.DAY + 5 note("a", { past = true, title = "new" }) ok(#D.Mine().past == 1, "and a day") clean()
+
+  -- THE LIST
+  for i = 1, 14 do note("l", { id = "x" .. i, title = "Thing " .. i }) end D.Paint() ok(D.light.a.text == "14") D.light.scripts.OnClick(D.light) local f = D.ringFrame local l = f.list
+  ok(D.listOpen and f.w == D.pillAt.w and not D.light.shown, "press the light: the list grows out of the pill", f.w) pass(1) ok(f.h == f.tall and f.h <= D.H and f.h > 200, "down to the foot at most", f.h)
+  ok(l.rows[1].title.text == "NOW" and l.rows[2].title.text == "Thing 14" and l.rows[2].yes.shown and l.rows[2].yes.a.text == "GO" and l.name.text:find("more", 1, true), "the newest first", l.name.text)
+  for _ = 1, 40 do f.scripts.OnMouseWheel(f, -1) end local lastw for _, w in ipairs(l.rows) do if w.shown and w.note then lastw = w end end ok(lastw.title.text == "Thing 1" and not l.name.text:find("more", 1, true), "the wheel: down to the last, no further", lastw.title.text)
+  local high = 0 for _, w in ipairs(l.rows) do if w.shown then high = math.max(high, -w.pts[1][5] + w.h) end end ok(high <= f.tall - D.LIST.FOOT + 0.01, "no line runs into the silences", high)
+  for _ = 1, 40 do f.scripts.OnMouseWheel(f, 1) end l.rows[2].x.scripts.OnClick(l.rows[2].x) ok(D.NotifyCount() == 13 and D.Mine().past[1].title == "Thing 14" and l.rows[2].title.text == "Thing 13", "x: down to EARLIER")
+  went = 0 l.rows[2].yes.scripts.OnClick(l.rows[2].yes) ok(went == 1 and not D.listOpen and f.leaving, "its button: done, the list goes up") pass(1) ok(not f.shown)
+  D.List(true) pass(1) l.quiet[1].scripts.OnClick(l.quiet[1]) ok(D.RingLeft() == 300 and l.quiet[3].a.text == "RING AGAIN" and not l.quiet[1].shown, "quiet from the list") l.quiet[3].scripts.OnClick(l.quiet[3]) ok(not D.RingLeft() and l.quiet[1].shown, "and back")
+  D.notes = {} D.ListPaint() ok(l.clear.shown and l.rows[1].title.text == "EARLIER" and l.rows[2].age.text ~= "", "what was") l.clear.scripts.OnClick(l.clear) ok(#D.Mine().past == 0 and l.empty.text == "Nothing waits for you", "CLEAR") pass(1)
+  D.Ring{ id = "j", kind = "r", title = "Job", yes = { word = "ACCEPT", fn = function() end } } ok(not D.listOpen and up() == "Job" and not l.shown and f.body.shown, "somebody rings: the list makes room") ok(D.List(true) == false, "it does not come over a call") D.RingEnd("no") pass(1)
+  D.List(true) pass(1) D.Fight(true) ok(not D.listOpen and not f.shown and D.List(true) == false, "a pull: away at once") D.Fight(false)
+  D.light.SetParent = function(self, p) self.parent = p end
+  D.List(true) D.Fold() ok(not D.listOpen and not f.shown, "folded: the list is gone") note("a") ok(D.light.shown and D.light.parent == D.foot, "the light sits on the header") D.light.scripts.OnClick(D.light) ok(D.frame:IsShown() and D.listOpen, "a press: the phone and its list") D.List(false) clean()
+  local pill, clockw for _, w in ipairs(D.frame.pieces) do if w.shown and w.kind == "pill" then pill = w elseif w.shown and w.kind == "clock" then clockw = w end end
+  ok(pill and pill.act and clockw and clockw.act, "the pill and the clock can be pressed") pill.act() ok(D.listOpen, "a press: the list") pill.act() ok(not D.listOpen, "again: up") pass(1)
+  note("a") D.Close() ok(not D.light.shown, "the phone shut: no light") clean()
+
+  -- an app in front of you shows its own
+  D.Register{ id = "BiSNote:app", owner = "BiSNote", key = "app", name = "Own", icon = "x", page = { rows = function() return { { text = "x" } } end } }
+  D.Kind{ key = "o", name = "Own", app = "BiSNote:app" } D.page = "BiSNote:app" D.Show() D.Paint() note("o") pass(3) ok(not up() and D.NotifyCount() == 1, "its app is open: no card") clean()
+  D.Ring{ id = "j", kind = "r", app = "BiSNote:app", title = "Job", secs = 10, yes = { word = "ACCEPT", fn = function() return "Told" end } } local o, s = D.RingIn("r") ok(o and s == 10 and not D.RingIn("a") and f.alpha == 0 and f.mouse == false and not f.body.shown, "a ring in its own app: the page has it", s)
+  ok(D.RingAnswer(true) == false, "not at once") pass(1) ok(D.RingAnswer(true) and select(3, D.RingIn("r")) == "Told", "taken there") pass(R.SAID + 0.2) ok(not D.RingIn("r") and not f.shown, "and gone")
+  D.Ring{ id = "j2", kind = "r", app = "BiSNote:app", title = "Job", secs = 10 } pass(3) D.page = "home" pass(0.6) ok(not D.RingIn("r") and f.shown and f.body.shown and f.alpha == 1 and f.mouse, "you leave the app: out of the pill") pass(8) ok(not D.ring, "its time runs on") pass(1)
+  D.Ring{ id = "j3", kind = "r", app = "BiSNote:app", title = "Job", secs = 20 } pass(1) ok(f.body.shown) D.page = "BiSNote:app" pass(0.5) ok(D.RingIn("r") and not f.body.shown and f.alpha == 0, "you open the app: it moves in") D.RingAnswer(false) ok(not f.shown and not D.ring, "DECLINE: away at once") D.page = "home"
+  local Cost = dofile("../_bisdev/dev/cost.lua")
+  if Cost and Cost.Count then
+    clean() note("l") local nc = Cost.Count(function() pass(60) end) ok(nc <= 5, "BUDGET: a minute with something waiting costs nothing", nc)
+    D.List(true) pass(1) nc = Cost.Count(function() for _ = 1, 60 do t = t + 1 / 60 D.RingTick(1 / 60) end end) ok(nc <= 130, "BUDGET: a second of the open list", nc) D.List(false) pass(1)
+  end
+  clean() for _, k in ipairs({ "a", "b", "c", "r", "l", "o" }) do D.kinds[k] = nil end D.defs["BiSNote:app"] = nil
+  D.Moments = keepM D.SetTheme("dark") D.Close()
+  _G.GetTime, _G.C_Timer, _G.UnitIsAFK, _G.GetCurrentKeyBoardFocus = keepT, keepC, nil, nil
 end
 
 print(string.format("== deck skin %s (%d checks)", fails == 0 and "ok" or ("FAILED " .. fails), n))
