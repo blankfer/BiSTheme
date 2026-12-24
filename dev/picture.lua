@@ -201,9 +201,9 @@ if arg[2] == "isle" then
     D.NotifyClear()
     D.Notify{ kind = "jobs", title = "Lower Blackrock Spire", line = "Totemguy Storm, no answer", past = true } D.Notify{ kind = "repair", title = "Repaired", line = "All of it", past = true }
   end
-  local job = { id = "j", kind = "jobs", head = "New trip", title = "Scholomance", need = "Needs: HEALER, DPS", note = "Totemguy Storm  -  You go as: HEALER", ink = "gold", secs = 20, pay = "+15g", paySub = "51 min", pic = "x", yes = b("ACCEPT"), no = b("DECLINE") }
+  local job = { id = "j", kind = "jobs", head = "New trip", title = "Scholomance", need = "Needs: HEALER, DPS", note = "Totemguy Storm  -  You go as: HEALER", ink = "gold", secs = 20, pay = "+15g", paySub = "51 min", pic = "x", yes = b("ACCEPT"), no = b("IGNORE") }
   local long = {} for k, v in pairs(job) do long[k] = v end long.title, long.need = "Lower Blackrock Spire", "Needs: TANK, HEALER, DPS"
-  local call = { id = "c", kind = "calls", head = "Calling", title = "Totemguy Storm", secs = 20, pic = "x", yes = b("ACCEPT"), no = b("DECLINE") }
+  local call = { id = "c", kind = "calls", call = true, head = "Calling", title = "Totemguy Storm", secs = 20, pic = "x", yes = b("ACCEPT"), no = b("DECLINE") }
   local msg = { id = "m", kind = "messages", head = "Message", title = "Test Friend", need = "can you make the 15 agi on gloves? i have the mats, i am in org by the bank", note = "has the phone", ink = "accent", secs = 15, rings = 0, pic = "x", row = { b("OPEN SHOP", true), b("READ"), b("YES"), b("5 MIN") } }
   local note = { id = "n", kind = "repair", small = true, title = "Repair", need = "Worst piece of gear", number = "28%", row = { b("GO", true), b("LATER") } }
   local y = 60
@@ -222,6 +222,7 @@ if arg[2] == "isle" then
     end
     y = y + 540
   end
+  D.SetTheme("glass") D.page = "set:notify" D.Show() D.Paint() draw(D.frame, 700, y, "Settings") D.page = "settings" D.Paint() draw(D.frame, 1000, y, "Settings")
   D.Fold() D.Light() draw(D.foot, 30, y + 20, "Folded, something waits") D.Ring(job) pass(1) draw(D.ringFrame, 350, y, "Folded or shut: it drops from the header or the screen's top")
 end
 local fh = assert(io.open(arg[1] or "picture.html", "w"))

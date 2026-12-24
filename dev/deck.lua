@@ -2780,12 +2780,12 @@ do
   f.IsMouseOver = function() return over end
   ok(f.shown and f.parent == UIParent and f.pts[1][1] == "TOP" and f.pts[1][2] == UIParent and f.pts[1][5] == R.TOP and f.title.text == "Scholomance" and f.need.text == "Needs: HEALER, DPS" and f.head.text == "NEW JOB", "the card: what, who is needed", f.title.text)
   ok(f.w == R.PILL_W and f.h == R.PILL_H and f.body.alpha == 0, "it starts as the pill, no words yet", f.w)
-  ok(f.yes.shown and f.no.shown and f.yes.w == f.yes.h and not f.row[1].shown and not f.quiet[1].shown and f.quiet[1].a.text == "SILENT 5 MIN" and f.quiet[2].a.text == "1 HOUR" and f.quiet[3].a.text == "UNTIL I SAY", "two round ones; the silences only under the mouse")
+  ok(f.yes.shown and f.no.shown and f.yes.a.text == "ACCEPT" and f.no.a.text == "IGNORE" and f.yes.w > f.no.w and f.yes.lines[1].shown == false and f.no.lines[1].shown == false and not f.row[1].shown and not f.quiet[1].shown and f.quiet[1].a.text == "SILENT 5 MIN" and f.quiet[2].a.text == "1 HOUR" and f.quiet[3].a.text == "UNTIL I SAY", "two words, the green one wider; the silences only under the mouse")
   ok(secureMade >= 0 and not f.secure and not f.yes.secure, "nothing secure on it")
   click(f.yes) ok(took == 0 and f.shown, "a click as it grows does nothing (you were clicking something else)")
-  pass(0.1) ok(f.w > R.PILL_W and f.w < R.MOST_W and f.h > R.PILL_H and f.body.alpha < 1, "it grows out of the pill", f.w) pass(0.4) ok(f.w == R.MOST_W and f.h == R.HEAD + 42 and f.body.alpha == 1 and f.alpha == 1 and f.r == R.CORNER, "and stands", f.h)
-  over = true pass(0.4) ok(f.quiet[1].shown and f.quiet[3].shown and f.h == R.HEAD + 42 + R.QUIET and f.yes.shown, "the mouse on it: the silences, under everything else", f.h)
-  over = false pass(0.4) ok(not f.quiet[1].shown and f.h == R.HEAD + 42, "off it: gone again", f.h) t = t - 0.8 D.ringAt = D.ringAt - 0.8
+  pass(0.1) ok(f.w > R.PILL_W and f.w < R.MOST_W and f.h > R.PILL_H and f.body.alpha < 1, "it grows out of the pill", f.w) pass(0.4) ok(f.w == R.MOST_W and f.h == R.HEAD + 88 and f.body.alpha == 1 and f.alpha == 1 and f.r == R.CORNER, "and stands", f.h)
+  over = true pass(0.4) ok(f.quiet[1].shown and f.quiet[3].shown and f.h == R.HEAD + 88 + R.QUIET and f.yes.shown, "the mouse on it: the silences, under everything else", f.h)
+  over = false pass(0.4) ok(not f.quiet[1].shown and f.h == R.HEAD + 88, "off it: gone again", f.h) t = t - 0.8 D.ringAt = D.ringAt - 0.8
   ok(rang == 2, "two notes", rang) pass(4) ok(rang == 4, "and two more after a while", rang)
   local w = f.bar.w pass(5) ok(f.bar.w < w and f.secs.text == "0:1" .. tostring(math.ceil(20 - (t - D.ringAt)) - 10), "the bar runs out with the seconds", f.secs.text)
   ok(select(2, D.Ring(job("a"))) == "twice", "the same job twice: once")
@@ -2821,11 +2821,12 @@ do
   -- what it pays: on the right, and the words on the left make room
   local widthOf = function(self) return #(self.text or "") * (self.size or 12) * 0.55 end      -- (this game's letters, roughly: here the words are measured)
   for _, k in ipairs({ "pay", "paySub", "title", "need" }) do f[k].GetStringWidth, f[k].GetUnboundedStringWidth = widthOf, widthOf end
-  local x = job("pay") x.pay, x.paySub, x.title = "+15g", "51 min", "Lower Blackrock Spire" D.Ring(x)
+  local x = job("pay") x.pay, x.paySub, x.title, x.call = "+15g", "51 min", "Lower Blackrock Spire", true D.Ring(x)
   local wide = f.wide - 32
   local function right(s) for i = #s.pts, 1, -1 do if s.pts[i][1] == "TOPRIGHT" then return s.pts[i][4] end end end
   ok(f.pay.text == "+15g" and f.paySub.text == "51 min" and f.need:GetStringWidth() + 8 + f.pay:GetStringWidth() <= wide and right(f.need) == -16 - 8 - f.pay:GetStringWidth(), "the fare and the words side by side", right(f.need))
   ok(f.title.wrap == true and f.title.size == 13 and right(f.title) <= -(12 + 2 * R.BTN + 8), "a long name: two lines, never under the buttons", right(f.title))
+  ok(f.yes.w == R.BTN and f.yes.h == R.BTN and f.no.w == R.BTN and f.yes.a.text == "" and f.yes.lines[1].shown and f.no.lines[1].shown, "a person calling: two round telephones, no words")
   pass(1) click(f.yes) ok(f.pay.text == "" and f.paySub.text == "" and right(f.need) == -16, "taken: only the answer") pass(R.SAID + 0.1)
   D.Ring(job("nopay")) ok(f.pay.text == "" and right(f.need) == -16 and f.title.size == 18 and f.title.wrap == false, "no fare: the words have the whole line", f.title.size) pass(1) click(f.no)
   for _, k in ipairs({ "pay", "paySub", "title", "need" }) do f[k].GetStringWidth, f[k].GetUnboundedStringWidth = nil, nil end
@@ -3006,7 +3007,9 @@ do
   D.light.SetParent = function(self, p) self.parent = p end
   D.List(true) D.Fold() ok(not D.listOpen and not f.shown, "folded: the list is gone") note("a") ok(D.light.shown and D.light.parent == D.foot, "the light sits on the header") D.light.scripts.OnClick(D.light) ok(D.frame:IsShown() and D.listOpen, "a press: the phone and its list") D.List(false) clean()
   local pill, clockw for _, w in ipairs(D.frame.pieces) do if w.shown and w.kind == "pill" then pill = w elseif w.shown and w.kind == "clock" then clockw = w end end
-  ok(pill and pill.act and clockw and clockw.act, "the pill and the clock can be pressed") pill.act() ok(D.listOpen, "a press: the list") pill.act() ok(not D.listOpen, "again: up") pass(1)
+  ok(pill and pill.act and clockw and clockw.act, "the pill and the clock can be pressed") clockw.act() ok(D.listOpen, "the clock: the list, waiting or not") clockw.act() ok(not D.listOpen, "again: up") pass(1)
+  pill.act() ok(not D.listOpen and not D.frame.shown and D.foot.shown, "nothing waits: the pill folds the phone, as it always did") D.Show() note("a", { quiet = true }) pill.act() ok(D.listOpen and D.frame.shown, "something waits: it pulls down") l.up.scripts.OnClick(l.up, "LeftButton") ok(not D.listOpen and D.frame.shown) pass(1)
+  D.light.scripts.OnClick(D.light, "RightButton") ok(not D.frame.shown and D.foot.shown and not D.listOpen, "right-click on the light: folded") D.Show() D.List(true) l.up.scripts.OnClick(l.up, "RightButton") ok(not D.frame.shown and not D.listOpen, "on the open list too") D.Show() clean()
   note("a") D.Close() ok(not D.light.shown, "the phone shut: no light") clean()
 
   -- an app in front of you shows its own
