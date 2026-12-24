@@ -283,7 +283,7 @@ if arg[2] == "sheet" then
   local clock, all = 100, true
   function GetTime() return clock end
   D.NotifyCount = function() return 0 end
-  for _, w in ipairs(ns.WallData) do w.dir = "walls/" w.has = function(i) return all or i == 1 end D.Wall(w) end
+  for _, w in ipairs(ns.WallData) do w.dir = "walls/" w.badge = w.rank and ("walls/rank%02d"):format(w.rank) w.has = function(i) return all or i == 1 end D.Wall(w) end
   D.SetTheme("wall") D.SetLook("mode", "dark")
   local function one(w, page)
     D.SetWall(w.key) D.page = "home" D.Show()

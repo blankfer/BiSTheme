@@ -3365,6 +3365,15 @@ do
     local r for _, x in ipairs(D.WallRows()) do if x.text == "Grows" then r = x end end ok(r and r.sub == "1 of 2" and r.act, "the list says how much of it you have")
     table.remove(D.walls) D.SetWall("a") D.Paint()
   end
+  -- a sign at the foot, the name under it
+  do
+    D.Wall{ key = "s", name = "High Warlord", badge = "Interface\\sign", c = C, dir = "Interface\\", glass = "s-glass", layers = { { "s-back", a = 0.66 }, "clock" } }
+    ok(not k.badge.shown and not k.title.shown and k.wait.pts[1][5] == W.wait, "no sign on one without") D.SetWall("s") waits = 0 D.Paint()
+    ok(k.badge.shown and k.badge.tex == "Interface\\sign" and k.title.shown and k.title.text == "High Warlord" and k.badge.pts[1][5] >= k.title.pts[1][5] + W.badge.font and k.title.pts[1][5] >= k.wait.pts[1][5] + 15, "a sign, its word under it, what waits under both", k.title.text)
+    D.lockSaid, D.lockSaidAt = "High Warlord", now D.Paint() ok(k.wait.text == "", "its name is not said twice", k.wait.text) waits = 3 D.lockSaid = nil D.Paint() ok(k.wait.text == "3 things waiting", "what waits is")
+    D.Wall{ key = "s", name = "Grunt", badge = "Interface\\other", c = C, dir = "Interface\\", glass = "s-glass", layers = { { "s-back", a = 0.66 }, "clock" } } D.Paint() ok(k.badge.tex == "Interface\\other" and k.title.text == "Grunt", "the same key handed in again: drawn again", k.title.text)
+    table.remove(D.walls) D.SetWall("a") D.Paint() ok(not k.badge.shown and not k.title.shown and k.wait.pts[1][5] == W.wait, "and gone with it")
+  end
   -- your race stands in front
   local ur, us, race, sex = _G.UnitRace, _G.UnitSex, "Troll", 2
   _G.UnitRace, _G.UnitSex = function() return race, race end, function() return sex end
