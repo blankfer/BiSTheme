@@ -651,7 +651,8 @@ do
   end
   -- AN ITEM'S OWN TOOLTIP (Arn, 23 Nov: "give me the item tooltip so i can compare it to my currently equiped item")
   do
-    D.Register{ owner = "BiSBag", key = "p", name = "Bag", page = { tour = nil, rows = function() return { { text = "Cloak", tip = "Click: disenchants it.", bagItem = { 0, 3 } }, { text = "plain", tip = "words" } } end } }
+    D.Register{ owner = "BiSBag", key = "p", name = "Bag", page = { tour = nil, rows = function() return { { text = "Cloak", tip = "Click: disenchants it.", bagItem = { 0, 3 } }, { text = "plain", tip = "words" },
+      { bubble = "them", text = "[Cloak]", tip = "Press: keep it open", link = "item:77:1" }, { bubble = "them", text = "hi" } } end } }
     local W0, H0, S0 = D.W, D.H, D.shape
     D.W, D.H, D.shape, D.page = 260, 462, "portrait", "BiSBag:p"
     D.Paint()
@@ -670,6 +671,15 @@ do
     bag, cmp = nil, nil
     r2:GetScript("OnEnter")(r2)
     ok(bag == nil and not cmp and text == "words", "any other row: its words, as before")
+    -- a bubble's link (Arn, 23 Dec: "yeah need tool tip")
+    local r3, link, sour = find("row", 3), nil, false
+    lines, hid, text = {}, nil, nil
+    r2:GetScript("OnLeave")(r2) ok(not hid, "nothing beside it: nothing to put away")
+    GameTooltip.SetHyperlink = function(_, l, more) if sour then error("Unknown link type") end link = l .. tostring(more) end
+    r3:GetScript("OnEnter")(r3) ok(link == "item:77:1nil" and cmp and lines[1] == "Press: keep it open" and not text and r3.mouseOff ~= true, "a linked item: its own tooltip, yours beside it, our words under", link)
+    r3:GetScript("OnLeave")(r3) ok(hid, "and away")
+    sour, lines = true, {} r3:GetScript("OnEnter")(r3) ok(text == "Press: keep it open" and #lines == 0, "a link the game refuses: our words", text)
+    ok(find("row", 4) and not find("row", 4).link, "the bubble without one has none")
     _G.GameTooltip, _G.GameTooltip_ShowCompareItem, _G.GameTooltip_HideShoppingTooltips = GT, keepC, keepH
     D.W, D.H, D.shape, D.page = W0, H0, S0, "BiSLong:p"
     D.Paint()
