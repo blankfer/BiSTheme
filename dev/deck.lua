@@ -2437,6 +2437,17 @@ do
   pass(R.SAID + 0.1) ok(not f.shown and not D.ring, "and goes")
   D.Ring(job("b")) ok(f.shown and f.yes.shown and f.quiet[3].shown and f.need.text == "Needs: HEALER, DPS", "the next one has its buttons again") pass(1) click(f.no) ok(not f.shown and how == "b no" and took == 1, "declined", how)
   rang = 0 D.Ring(job("c")) pass(20.2) ok(not f.shown and how == "c missed" and rang == 4, "nobody answered: missed", how)
+  -- what it pays: on the right, and the words on the left make room
+  local widthOf = function(self) return #(self.text or "") * (self.size or 12) * 0.55 end      -- (this game's letters, roughly: here the words are measured)
+  for _, k in ipairs({ "pay", "paySub", "title", "need" }) do f[k].GetStringWidth, f[k].GetUnboundedStringWidth = widthOf, widthOf end
+  local x = job("pay") x.pay, x.paySub, x.title = "+15g", "51 min", "Lower Blackrock Spire" D.Ring(x)
+  local wide = R.W - 28
+  local function right(s) for i = #s.pts, 1, -1 do if s.pts[i][1] == "TOPRIGHT" then return s.pts[i][4] end end end
+  ok(f.pay.text == "+15g" and f.paySub.text == "51 min" and f.title:GetStringWidth() + 8 + f.pay:GetStringWidth() <= wide and f.need:GetStringWidth() + 8 + f.paySub:GetStringWidth() <= wide, "the fare and the title side by side", f.title:GetStringWidth())
+  ok(math.abs(right(f.title) + 14 + f.pay:GetStringWidth() + 8) < 0.01, "the title ends where the fare begins", right(f.title))
+  pass(1) click(f.yes) ok(f.pay.text == "" and f.paySub.text == "" and right(f.need) == -14, "taken: only the answer") pass(R.SAID + 0.1)
+  D.Ring(job("nopay")) ok(f.pay.text == "" and right(f.title) == -14, "no fare: the title has the whole line") pass(1) click(f.no)
+  for _, k in ipairs({ "pay", "paySub", "title", "need" }) do f[k].GetStringWidth, f[k].GetUnboundedStringWidth = nil, nil end
   -- a line of them
   D.Ring(job("d")) ok(D.Ring(job("e")) == "waits" and select(2, D.Ring(job("e"))) == "twice" and D.Ring(job("g")) == "waits" and D.Ring(job("h")) == "waits" and select(2, D.Ring(job("i"))) == "full", "one at a time, three wait")
   pass(1) click(f.no) ok(f.shown and D.ring.id == "e", "then the next") ok(D.RingDrop("g") == true and D.RingDrop("g") == false and #D.ringLine == 1, "a job that is gone leaves the line")
