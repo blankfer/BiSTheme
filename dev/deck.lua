@@ -1281,7 +1281,7 @@ do
   _G.C_AddOns = { IsAddOnLoaded = function(n) return here[n] or n == "BiSTools" end, GetAddOnInfo = function(n) return n, n, "", here[n] and true or false, not here[n] and "MISSING" or nil end, EnableAddOn = function() end }
   assert(loadfile("DeckAPI.lua"))()
   local A = BiSDeckAPI
-  ok(A.major == 1 and A.version == 1, "BiSDeckAPI major 1")
+  ok(A.major == 1 and A.version == 2, "BiSDeckAPI major 1")
   local pressed2 = 0
   local theirs = { key = "main", name = "My |cffff0000Addon|r", icon = "Mya", about = "It counts.", dev = true, hidden = true, order = 1, store = function() error("no") end, state = function() return "off" end,
     card = { when = "news", prio = function() return 99 end, lines = function() return { "MINE", "", "Forty two", "42", "gold" } end, buttons = function() return { { word = "GO", fn = function() end }, { word = "CAST", spell = "Fireball" } } end },
@@ -3730,6 +3730,99 @@ do
   ok(D.PowerOn() == false, "nothing to stop")
   if Cost and Cost.Count then D.Show() D.PowerOff() pass(2) local nc = Cost.Count(function() for _ = 1, 60 do if k.scripts.OnUpdate then k.scripts.OnUpdate(k, 1 / 60) end end end) ok(nc <= 700, "BUDGET: a second of the ring", nc) D.PowerOn(true) end
   D.defs["BiSOff:a"] = nil D.page = "home" D.Show() D.Paint()
+end
+
+-- A FEW APPS UNDER ONE WORD (DeckFamily.lua, 24 Dec 2026, Arn: "yes fold to 15")
+do
+  D.setFrom, D.setList, D.trail, D.page, D.fight, D.appFind = {}, nil, {}, "home", nil, nil
+  local keepDefs = {} for k, v in pairs(D.defs) do keepDefs[k] = v end
+  for k in pairs(D.defs) do D.defs[k] = nil end
+  local st = D.Store()
+  assert(loadfile("DeckFamily.lua"))()
+  local state = { nav = "on", rides = "on", farm = "on", map = "off" }
+  local titles = { farm = "Scarlet Monastery" }
+  for i, k in ipairs({ "nav", "rides", "farm", "map" }) do
+    D.Register{ owner = "Fm", key = k, name = k:sub(1, 1):upper() .. k:sub(2), about = "What " .. k .. " does", order = i, quietOff = true, state = function() return state[k] end,
+      badge = function() return k == "nav" and 2 or k == "farm" and 3 or nil end,
+      page = { title = function() return titles[k] or k:sub(1, 1):upper() .. k:sub(2) end, kicker = function() return k == "rides" and "RIDES" or k == "nav" and "ON THE WAY" or "pick a mob" end, rows = function() return { { text = "row of " .. k } } end } }
+  end
+  D.Register{ owner = "Fm", key = "bank", name = "Bank", page = { title = function() return "Bank" end } }
+  st.top = { ["Fm:farm"] = true } st.familyPin, st.familyAt = nil, nil
+  local function home() local o = {} D.page = "home" for _, a in ipairs(D.Model().apps) do o[#o + 1] = a.name end return table.concat(o, " ") end
+  ok(home() == "Farm Bank Nav Rides", "before: a word each", home())
+  D.Family{ owner = "Fm", key = "maps", name = function() return "Maps" end, about = "Nav, Rides, Farm, Map.", of = { "Fm:nav", { "Fm:rides", "Boats" }, "Fm:farm", "Fm:map", "Fm:nobody" } }
+  local fam = D.defs["Fm:maps"]
+  ok(home() == "Maps Bank", "one word for them, and pinned as one of them was", home())
+  st.top["Fm:maps"] = nil ok(home() == "Bank Maps", "unpinned stays unpinned", home())
+  ok(D.Call(fam, "badge", fam.badge) == 5, "its number: theirs together")
+  local function names(l) local o = {} for _, a in ipairs(l or {}) do o[#o + 1] = a.name end return table.concat(o, " ") end
+  ok(names(D.Find("farm")) == "Farm" and names(D.Find("map")) == "Map Maps" and names(D.Find("does")) == "Farm Map Nav Rides", "typed: the part itself", names(D.Find("map")))
+  local listed for _, r in ipairs(D.AppRows and D.AppRows() or {}) do if r.text == "Maps" then listed = true end end
+  ok(D.AppRows and not listed, "the Apps page has the parts, not the family")
+  -- opened: the first, then the one you used last
+  D.Show() D.Open("Fm:maps") ok(D.page == "Fm:nav", "opens its first part", D.page)
+  local m = D.Model() ok(#m.parts == 3 and m.partAt == 1 and m.parts[2].word == "Boats" and m.kicker == "ON THE WAY", "the parts that are on, in their order", m.parts and #m.parts)
+  D.Paint()
+  local got = { find("part", 1), find("part", 2), find("part", 3) }
+  ok(got[1] and got[2] and got[3] and got[1].a.px > got[2].a.px and not got[1].act and got[2].a.text == "Boats", "on the title row: where you are is big, and no key", got[1] and got[1].a.px)
+  ok(count("title") == 0 and count("part") == 3, "the words are the title")
+  D.trail = { { id = "Fm:bank" } }
+  got[3].act() ok(D.page == "Fm:farm" and #D.trail == 1 and D.trail[1].id == "Fm:bank", "another part: like a tab, back still goes where you came from", D.page)
+  m = D.Model() ok(m.title == "Farm" and m.kicker == "Scarlet Monastery", "a title of its own goes under the words", m.kicker)
+  D.Back() ok(D.page == "Fm:bank", "back") D.Open("Fm:maps") ok(D.page == "Fm:farm", "the word opens the one you used last", D.page)
+  D.FamilyGo("Fm:rides") ok(D.Model().kicker == "", "a kicker that only says the name: gone", D.Model().kicker)
+  state.rides = "off" D.page = "home" D.Open("Fm:maps") ok(D.page == "Fm:nav", "the last one is off: the first", D.page)
+  state.farm = "off" ok(not D.Model().parts and D.Model().title == "Nav", "one left: its own title")
+  state.nav = "off" ok(home() == "Bank" and #D.Find("maps") == 0, "none left: no word", home()) ok(D.Open("Fm:maps") == false, "and nothing to open")
+  state.nav, state.rides, state.farm, state.map = "on", "on", "on", "on"
+  -- PvP in PvP: typed, it is there once; another addon's app that wants in
+  D.Family{ owner = "Fm", key = "b", name = "Bank", of = { "Fm:bank" } } ok(names(D.Find("bank")) == "Bank" and D.Find("bank")[1].id == "Fm:bank", "called like its own part: once")
+  D.defs["Fm:b"], D.familyMap, D.sorted = nil, nil, nil
+  D.Register{ owner = "Zz", key = "z", name = "Zed", within = "maps", page = { title = function() return "Zed" end } }
+  local ps = D.FamilyParts(fam) ok(#ps == 5 and ps[5].def.id == "Zz:z" and home() == "Bank Maps", "within: it stands after ours", #ps)
+  -- the layout: in any width, side by side, inside the phone, POP OUT never on them
+  local LAY = T.DeckLayout
+  for _, w in ipairs({ 220, 260, 320, 420 }) do
+    for _, ls in ipairs({ { 3, 5, 4, 3 }, { 4, 7, 7, 10 }, { 6, 8, 9 } }) do
+      for at = 1, #ls do
+        for _, body in ipairs({ true, false }) do
+          for _, kn in ipairs({ 0, 12 }) do
+            local v = { kind = "page", boxes = 0, tabs = 0, rows = 4, keys = 0, apps = 0, out = true, titleN = 4, kickN = kn, parts = { at = at } } for i, x in ipairs(ls) do v.parts[i] = x end
+            local b, top = LAY(v, w, 460, st.sw, body and { body = true, pad = 14, row = 32, title = 30, letter = 11, kick = kn == 0 and "under" or nil, big = 40, bigTop = true, tabs = 34 } or nil), {}
+            local rows0 = 1e9
+            for _, o in ipairs(b) do if o.kind == "part" or o.kind == "out" or o.kind == "kicker" or o.kind == "back" then top[#top + 1] = o end if o.kind == "row" then rows0 = math.min(rows0, o.y) end end
+            local clash
+            for i, p in ipairs(top) do
+              if p.x < 0 or p.x + p.w > w + 0.5 or p.y + p.h > rows0 + 0.5 then clash = p.kind .. " outside" end
+              for j = i + 1, #top do local q = top[j] if p.x + 0.01 < q.x + q.w and q.x + 0.01 < p.x + p.w and p.y + 0.01 < q.y + q.h and q.y + 0.01 < p.y + p.h then clash = p.kind .. "/" .. q.kind end end
+            end
+            ok(not clash, "the title row at " .. w, clash)
+          end
+        end
+      end
+    end
+  end
+  local function where(ls)
+    local v = { kind = "page", boxes = 0, tabs = 0, rows = 4, keys = 0, apps = 0, out = true, titleN = 4, kickN = 5, parts = ls } ls.at = 1
+    local py, oy for _, o in ipairs(LAY(v, 260, 460, st.sw, { body = true, pad = 14, row = 32, title = 30, letter = 11, big = 40, tabs = 34 })) do if o.kind == "part" then py = o.y elseif o.kind == "out" then oy = o.y end end
+    return oy - py
+  end
+  ok(where({ 3, 5, 4, 3 }) < 20 and where({ 4, 7, 7, 10 }) >= 30, "POP OUT beside short names, under long ones: they are not squeezed for it", where({ 4, 7, 7, 10 }))
+  for k in pairs(D.defs) do D.defs[k] = nil end for k, v in pairs(keepDefs) do D.defs[k] = v end
+  D.sorted, D.familyMap, D.trail, D.page = nil, nil, {}, "home" st.top, st.familyAt, st.familyPin = {}, nil, nil D.Dirty(true) D.Paint()
+end
+
+-- ONE NAME, ONE FUNCTION (24 Dec 2026: D.Off and D.Fold were each written a second time in a new file and broke the first one)
+do
+  local seen = {}
+  for line in io.lines("BiSTheme.toc") do
+    local file = line:match("^(Deck%w*%.lua)")
+    for l in (file and io.lines(file) or function() end) do
+      local name = l:match("^function (D[%.:][%w_]+)%s*%(")
+      if name then ok(not seen[name] or seen[name] == file, name .. " is written in one file only", (seen[name] or "") .. " and " .. file) seen[name] = file end
+    end
+  end
+  ok(seen["D.Fold"] == "Deck.lua", "the names are read")
 end
 
 print(string.format("== deck skin %s (%d checks)", fails == 0 and "ok" or ("FAILED " .. fails), n))

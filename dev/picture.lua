@@ -74,7 +74,7 @@ function UnitGUID() return "p" end
 date = function(f) return f == "%H" and "20" or f:find("%A", 1, true) and "Wednesday, December 23" or "16:16" end
 RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
 
-for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckStatus.lua", "DeckRing.lua", "DeckLive.lua", "DeckNotify.lua", "DeckWall.lua", "DeckWindows.lua" }) do assert(loadfile(f))() end
+for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckFamily.lua", "DeckStatus.lua", "DeckRing.lua", "DeckLive.lua", "DeckNotify.lua", "DeckWall.lua", "DeckWindows.lua" }) do assert(loadfile(f))() end
 local T = BiSTheme
 local D = T.Deck
 local store = {}
@@ -195,7 +195,25 @@ D.Register{ owner = "Pic", key = "list", name = "Messages", hidden = true, page 
 D.WinCan = function(id) local d = D.defs[id] return d and d.page and d or nil end      -- (these pages are hidden ones, and still show POP OUT)
 D.ART.wifi, D.ART.bed, D.ART.battery = "art/Wifi", "art/Bed", "art/Battery"      -- (BiSTools' Media/Phone, as png)
 D.OnEvent("PLAYER_LOGIN")
-local pages = arg[2] == "chat" and { { "Pic:list", "The list" }, { "Pic:blue", "Two phones" }, { "Pic:green", "Everybody else" } } or { { "home", "Home" }, { "Pic:con", "Consumes" }, { "Pic:nav", "Nav" }, { "set:look", "Look" }, { "settings", "Settings" }, { "switches", "The phone" } }
+-- `family`: the fifteen words, and the title rows of the families (DeckFamily.lua)
+if arg[2] == "family" then
+  for id in pairs(D.defs) do if id:find("^Pic:%u") then D.defs[id] = nil end end
+  local function app(n, kick, badge)
+    D.Register{ owner = "Pic", key = "F" .. n, name = n, about = "x", store = function() return store end, badge = badge and function() return badge end or nil, page = { kicker = function() return kick or "" end,
+      boxes = function() return { { "ONE", 1 }, { "TWO", 2 } } end, rows = function() return { item("A line of " .. n, "12"), item("Another line", "Missing", "red"), item("One more", "3") } end, big = function() return { word = "GO", fn = nop } end } }
+  end
+  local fams = { { "Maps", "Nav:ON THE WAY", "Rides:timed by your guild", "Farm:farming", "Map:Orgrimmar" }, { "Workshop", "Shop:ENCHANTING", "Recipes:WHAT TO GET NEXT", "Flipper:auction house flips", "Processing:enchanting" },
+    { "Dungeon", "Bosses:Scholomance", "Run", "Codex:the book of creatures" }, { "Contacts", "Party:6 on", "Summon", "Social:thanking for buffs" }, { "Health", "Consumes:Restoration", "XP:levelling", "Recap:what killed you" },
+    { "PvP", "PvP:Horde", "BG:not in a battleground", "Rivals:who you hunt, who you like" }, { "Shaman", "Totems:imbue + totems", "Windfury", "Innervate:who gives" } }
+  for _, f in ipairs(fams) do
+    local of = {}
+    for i = 2, #f do local n, k = f[i]:match("^(%w+):?(.*)$") app(n, k, n == "Consumes" and 10 or n == "Shop" and 1 or nil) of[#of + 1] = "Pic:F" .. n end
+    D.Family{ owner = "Pic", key = "G" .. f[1], name = f[1], about = "x", of = of }
+  end
+  for _, n in ipairs({ "Alts", "Bank", "Gold", "Jobs", "Mail", "Messages", "Sounds", "Town", "Apps", "FM", "Gamba", "Guild", "Healing", "Memories", "Nebbinator" }) do app(n) end
+  D.Store().top = { ["Pic:GMaps"] = true, ["Pic:GWorkshop"] = true, ["Pic:GHealth"] = true, ["Pic:GPvP"] = true, ["Pic:FGold"] = true }
+end
+local pages = arg[2] == "family" and { { "home", "Home" }, { "Pic:FNav", "Maps" }, { "Pic:FProcessing", "Workshop" }, { "Pic:FBosses", "Dungeon" }, { "Pic:FWindfury", "Shaman" }, { "Pic:FPvP", "PvP" } } or arg[2] == "chat" and { { "Pic:list", "The list" }, { "Pic:blue", "Two phones" }, { "Pic:green", "Everybody else" } } or { { "home", "Home" }, { "Pic:con", "Consumes" }, { "Pic:nav", "Nav" }, { "set:look", "Look" }, { "settings", "Settings" }, { "switches", "The phone" } }
 local y = 60
 for _, l in ipairs({ { "dark" }, { "glass", "dark" }, { "glass", "light" }, { "cards", "dark" }, { "cards", "light" }, { "quiet", "dark" }, { "quiet", "light" } }) do
   D.SetTheme(l[1]) D.SetLook("mode", l[2])
