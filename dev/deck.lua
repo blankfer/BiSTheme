@@ -468,7 +468,7 @@ do
   ok(D.frame.shown and not ft.shown and D.Store().open and not D.Store().folded, "a click on the foot: the phone again")
   D.frame:Hide()                                              -- (Escape: the game's list hides it)
   ok(not D.frame.shown and ft.shown and D.Store().folded, "Escape: folded too, not gone")
-  ft.x.scripts.OnClick(ft.x)
+  ft.x.scripts.OnClick(ft.x, "RightButton")
   ok(not D.frame.shown and not ft.shown and not D.Store().folded and not D.Store().open, "the foot's x: all of it closed")
   D.Show() D.Toggle()
   ok(not D.frame.shown and ft.shown, "the key on an open phone: folds it")
@@ -2214,7 +2214,7 @@ do  -- FOLDED TO ITS HEADER (Deck MINOR 8, 21 Dec 2026, the BiS Tools redo step 
   ok(ft.boxes[1].shown and ft.boxes[1].l.said == "ON YOU" and ft.boxes[1].n.said == "3" and ft.boxes[3].shown and not ft.boxes[4], "up to three of its page's number boxes", #ft.boxes)
   D.W = 260 D.Foot()
   ok(ft.w == 260 and ft.boxes[1].shown and not ft.boxes[2].shown, "a 260 phone: one box, the words keep their room")
-  ft.a.GetUnboundedStringWidth = function(self) return #self.text * self.size * 0.7 end
+  ft.a.GetUnboundedStringWidth = function(self) return #self.text * self.size * 1.2 end
   D.HeadPaint()
   ok(ft.a.said == "CONSUMES" and ft.a.size == 12, "a name too long at 13 px: a size smaller, not cut", ft.a.size)
   D.W = 420 D.Foot()
@@ -2229,7 +2229,7 @@ do  -- FOLDED TO ITS HEADER (Deck MINOR 8, 21 Dec 2026, the BiS Tools redo step 
   ok(ft.w == 440 and ft.boxes[3].shown, "a phone pulled wider folds to a header as wide, room for three boxes", ft.w)
   D.Show() D.Size(keepPW, keepPH) D.Fold()
   ok(ft.w == keepPW, "and narrower again: as narrow", ft.w)
-  ok(ft.open.a.said == "OPEN" and ft.x.a.said == "x", "OPEN and its own x")
+  ok(not ft.open and ft.x.a.said == "x" and ft.x.w >= T.DECK_L.HIT, "one key on it: its x")
   ok(tostring(ft.code.said):find("deck " .. T.DECK_MINOR, 1, true), "the faint code line under it", ft.code.said)
 -- THE RECIPES APP'S THREE (22 Dec 2026): a number box you can press, a thin bar in a row, a line of squares
 do
@@ -2297,12 +2297,19 @@ ok(D.Bare("|cff8fe3a8W|r |cffff8a80L|r") == "W L" and D.Bare(nil) == "" and D.Ba
   ok(ft.pts[1][4] == -33 and ft.pts[1][5] > 12, "and it drops in to there, from a little above", ft.pts[1][5])
   ft.scripts.OnUpdate(ft, 0.3)
   ok(ft.pts[1][4] == -33 and ft.pts[1][5] == 12, "landing on your spot", ft.pts[1][5])
-  ft.scripts.OnClick(ft)
-  ok(D.frame.shown and not ft.shown, "a click on it: the phone")
-  D.Fold() ft.open.scripts.OnClick(ft.open)
-  ok(D.frame.shown and not ft.shown, "OPEN: the phone")
-  D.Fold() ft.x.scripts.OnClick(ft.x)
-  ok(not ft.shown and not D.frame.shown and not D.Store().folded, "its x: all of it closed")
+  do -- (Arn, 24 Dec: "i clicked the x thinkging i was dismissing the card but it closed the phone")
+    local c = D.HeadCard() D.page = "home"
+    ft.scripts.OnClick(ft)
+    ok(D.frame.shown and not ft.shown and D.page == c.def.id, "a click on it: the phone, at that app", D.page)
+    D.page = "home" D.Fold() ft.x.scripts.OnClick(ft.x, "LeftButton")
+    ok(ft.shown and D.Store().folded and (not D.HeadCard() or D.HeadCard().def.id ~= c.def.id) and D.Hushes()[c.def.id], "its x: that card is put away, the phone stays folded")
+    local keep = D.HeadCard D.HeadCard = function() end
+    ft.scripts.OnClick(ft) ok(D.frame.shown and D.page == "home", "nothing on it: a click = the phone")
+    D.Fold() ft.x.scripts.OnClick(ft.x, "LeftButton") ok(not ft.shown and not D.frame.shown and not D.Store().folded, "nothing on it: x closes") D.HeadCard = keep
+    D.HushEnd(c.def.id) D.Dirty(true)
+    D.Show() D.Fold() ok(D.HeadCard() and D.HeadCard().def.id == c.def.id, "(it is back)") ft.x.scripts.OnClick(ft.x, "RightButton")
+    ok(not ft.shown and not D.frame.shown and not D.Store().folded and not D.Hushes()[c.def.id], "right-click on the x: all of it closed, nothing put away")
+  end
   D.Show() D.Fold()
   local keepCards = D.Cards
   D.Cards = function() return { { def = D.defs["BiSHead:a"], p = 1, guess = "town", lines = { "GUESS", "a guess", "", "", "dim" } } } end
@@ -3696,7 +3703,7 @@ do
   D.page = "home" D.Paint() pass(0.3)
   local p = D.pillAt
   ok(f.shown and f.parent == D.frame and f.pts[1][3] == "TOPLEFT" and near(f.pts[1][4], p.x) and near(f.pts[1][5], -p.y) and f.w == p.w and f.h == p.h, "on the phone: on its pill, as big as that", f.w)
-  ok(f.mouse == false and f.a.text == "98 yd" and f.b.text == "" and f.a.alpha == 1, "only how far; the pill keeps its clicks", f.a.text)
+  ok(f.mouse == true and f.a.text == "98 yd" and f.b.text == "" and f.a.alpha == 1, "only how far, and it can be clicked", f.a.text)
   ok(at(f.pic) >= 2 and at(f.a) + math.min(f.a.w or 999, f.a:GetStringWidth()) <= f.w, "it fits in", at(f.a))
   waits = 3 pass(0.3) ok(f.dot.shown and at(f.dot) + 6 <= at(f.pic) and at(f.a) + math.min(f.a.w or 999, f.a:GetStringWidth()) <= f.w, "something waits too: the red light beside it", at(f.dot)) waits = 0 pass(0.3) ok(not f.dot.shown, "and off")
   D.Live(trip) pass(0.1) ok(f.shown, "handed in again: the same one")
@@ -3726,7 +3733,8 @@ do
   D.Fight(true) pass(0.3) ok(f.shown and f.mouse == false, "in a fight it stays, the mouse goes through") opened = 0 click(f) ok(opened == 0, "no click")
   D.Live{ id = "death", order = 30, dead = true, app = "BiSLive:dead", look = function() return lies and { word = "Hogger", sub = "1,234", ink = "red" } or nil end } lies = true pass(0.3)
   ok(D.LiveNow() == "death" and f.mouse == true, "you died in it: this one can be clicked") click(f) ok(D.Showing("BiSLive:dead"), "and opens")
-  D.Fight(false) D.page = "home" D.Paint() pass(0.3) ok(D.LiveNow() == "death" and f.mouse == true and f.parent == D.frame, "on the phone's own pill too") f.scripts.OnClick(f, "RightButton") pass(0.3) ok(D.LiveNow() == "trip" and f.mouse == false, "put away: the trip again")
+  D.Fight(false) D.page = "home" D.Paint() pass(0.3) ok(D.LiveNow() == "death" and f.mouse == true and f.parent == D.frame, "on the phone's own pill too") f.scripts.OnClick(f, "RightButton") pass(0.3) ok(D.LiveNow() == "trip" and f.mouse == true, "put away: the trip again")
+  opened = 0 click(f) ok(opened == 1, "a click on the phone's own pill: its app (Arn: \"click pill open app pls\")") D.page = "home" D.Paint() pass(0.3)
   D.LiveDone("death") lies = false
   D.SetTheme("dark") D.Paint() pass(0.3) ok(not D.pillAt and f.shown and f.parent == D.frame and f.w == R.PILL_W and near(f.pts[1][4], D.W / 2), "a look without a pill: at the top of the phone all the same", f.w)
   -- a broken one never takes the phone along
@@ -4082,7 +4090,7 @@ do
     st.familyAt = { ["Fm:maps"] = "Fm:rides" } D.Show()
     D.WinOut("Fm:rides") D.page = "home" D.Open("Fm:maps") ok(D.page == "Fm:nav", "the part you used last is out on the screen: the word opens the next one", D.page)
     D.Paint() local said, w = nil, nil for _, x in ipairs(D.frame.pieces) do if x.shown and x.kind == "part" and tostring(x.a.text):find("Boats", 1, true) then said, w = x.a.text, x end end
-    ok(said == "Boats out" and w.tip:find("Out on your screen", 1, true), "and the title row says which one is out", said) ok(not D.AppOut(fam), "the word itself is not out")
+    ok(said == "Boats out" and w.tip:find("Out on your screen", 1, true), "and the bar says which one is out", said) ok(not D.AppOut(fam), "the word itself is not out")
     for _, k in ipairs({ "nav", "farm" }) do D.WinOut("Fm:" .. k) end D.page = "home" ok(D.AppOut(fam), "all of them out: it is") D.Open("Fm:maps") ok(D.page == "home", "then the last one's window answers", D.page)
     for _, k in ipairs({ "nav", "rides", "farm" }) do D.WinClose("Fm:" .. k) end D.page = "home" D.Open("Fm:maps") ok(D.page == "Fm:rides" or D.page == "Fm:nav", "back in: as ever", D.page) D.page, st.familyAt = "home", nil
   end
@@ -4095,11 +4103,23 @@ do
   local m = D.Model() ok(#m.parts == 3 and m.partAt == 1 and m.parts[2].word == "Boats" and m.kicker == "ON THE WAY", "the parts that are on, in their order", m.parts and #m.parts)
   D.Paint()
   local got = { find("part", 1), find("part", 2), find("part", 3) }
-  ok(got[1] and got[2] and got[3] and got[1].a.px > got[2].a.px and not got[1].act and got[2].a.text == "Boats", "on the title row: where you are is big, and no key", got[1] and got[1].a.px)
-  ok(count("title") == 0 and count("part") == 3, "the words are the title")
+  ok(got[1] and got[2] and got[3] and got[1].fill2.shown and not got[1].act and got[2].act and not (got[2].fill2 and got[2].fill2.shown) and got[2].a.text == "Boats", "a bar at the foot: where you are has the line over it, and no key")
+  ok(count("title") == 1 and find("title").a.text == "Nav" and count("part") == 3 and count("kicker") == 1, "the title is the app's, like any other's")
+  do -- (their signs: the addon's own, in the ink of the word; else the app's icon; else the word alone)
+    local keep, d = D.ART.sign, D.defs["Fm:farm"]
+    ok(not (got[1].pic and got[1].pic.shown) and got[1].a.pts[#got[1].a.pts][1] == "RIGHT", "no pictures: words")
+    D.ART.sign, fam.family[1], d.art = "Sg/", type(fam.family[1]) == "table" and { fam.family[1][1], fam.family[1][2], "Nav" } or { "Fm:nav", nil, "Nav" }, "farm.blp" D.familyMap = nil D.Dirty(true) D.Paint()
+    local a1, a3 = find("part", 1), find("part", 3)
+    ok(a1.pic.shown and a1.pic.art == "Sg/Nav" and a1.tinted and a1.pic.crop == D.WHOLE and a1.a.pts[#a1.a.pts][1] == "BOTTOMRIGHT", "its sign over its word", a1.pic and a1.pic.art)
+    ok(a3.pic.shown and a3.pic.art == "farm.blp" and not a3.tinted, "no sign: its own icon")
+    local reset for _, w in ipairs(D.frame.pieces) do if w == a1 then reset = w end end
+    D.page = "home" D.Paint() ok(not reset.tinted, "the ink is not left on the next picture") D.page = "Fm:nav"
+    ok(a3.b and a3.act, "still a key") D.ART.sign, d.art = keep, nil D.Dirty(true) D.Paint() got = { find("part", 1), find("part", 2), find("part", 3) }
+    ok(got[1].b.text == "2" and got[3].b.text == "3", "its number at its corner", got[1].b.text)
+  end
   D.trail = { { id = "Fm:bank" } }
   got[3].act() ok(D.page == "Fm:farm" and #D.trail == 1 and D.trail[1].id == "Fm:bank", "another part: like a tab, back still goes where you came from", D.page)
-  m = D.Model() ok(m.title == "Farm" and m.kicker == "Scarlet Monastery", "a title of its own goes under the words", m.kicker)
+  m = D.Model() ok(m.title == "Scarlet Monastery" and m.kicker == "pick a mob", "a title of its own stays: the bar says which app", m.title)
   D.Back() ok(D.page == "Fm:bank", "back") D.Open("Fm:maps") ok(D.page == "Fm:farm", "the word opens the one you used last", D.page)
   D.FamilyGo("Fm:rides") ok(D.Model().kicker == "", "a kicker that only says the name: gone", D.Model().kicker)
   state.rides = "off" D.page = "home" D.Open("Fm:maps") ok(D.page == "Fm:nav", "the last one is off: the first", D.page)
@@ -4111,34 +4131,28 @@ do
   D.defs["Fm:b"], D.familyMap, D.sorted = nil, nil, nil
   D.Register{ owner = "Zz", key = "z", name = "Zed", within = "maps", page = { title = function() return "Zed" end } }
   local ps = D.FamilyParts(fam) ok(#ps == 5 and ps[5].def.id == "Zz:z" and home() == "Bank Maps", "within: it stands after ours", #ps)
-  -- the layout: in any width, side by side, inside the phone, POP OUT never on them
+  -- the layout: in any width and look, as wide as each other, over the foot and under everything else
   local LAY = T.DeckLayout
   for _, w in ipairs({ 220, 260, 320, 420 }) do
-    for _, ls in ipairs({ { 3, 5, 4, 3 }, { 4, 7, 7, 10 }, { 6, 8, 9 } }) do
-      for at = 1, #ls do
-        for _, body in ipairs({ true, false }) do
-          for _, kn in ipairs({ 0, 12 }) do
-            local v = { kind = "page", boxes = 0, tabs = 0, rows = 4, keys = 0, apps = 0, out = true, titleN = 4, kickN = kn, parts = { at = at } } for i, x in ipairs(ls) do v.parts[i] = x end
-            local b, top = LAY(v, w, 460, st.sw, body and { body = true, pad = 14, row = 32, title = 30, letter = 11, kick = kn == 0 and "under" or nil, big = 40, bigTop = true, tabs = 34 } or nil), {}
-            local rows0 = 1e9
-            for _, o in ipairs(b) do if o.kind == "part" or o.kind == "out" or o.kind == "kicker" or o.kind == "back" then top[#top + 1] = o end if o.kind == "row" then rows0 = math.min(rows0, o.y) end end
-            local clash
-            for i, p in ipairs(top) do
-              if p.x < 0 or p.x + p.w > w + 0.5 or p.y + p.h > rows0 + 0.5 then clash = p.kind .. " outside" end
-              for j = i + 1, #top do local q = top[j] if p.x + 0.01 < q.x + q.w and q.x + 0.01 < p.x + p.w and p.y + 0.01 < q.y + q.h and q.y + 0.01 < p.y + p.h then clash = p.kind .. "/" .. q.kind end end
-            end
-            ok(not clash, "the title row at " .. w, clash)
+    for n = 0, 5 do
+      for _, body in ipairs({ true, false }) do
+        for _, kind in ipairs({ "page", "steps" }) do
+          local v = { kind = kind, boxes = 2, tabs = 2, rows = 30, steps = 30, keys = 2, big = true, apps = 0, out = true, titleN = 4, kickN = 6, parts = n > 0 and n or nil }
+          local b = LAY(v, w, 460, st.sw, body and { body = true, pad = 14, row = 32, title = 30, letter = 11, big = 40, bigTop = true, tabs = 34 } or nil)
+          local ps, footY, low, bad = {}, 1e9, 0, nil
+          for _, o in ipairs(b) do
+            if o.kind == "part" then ps[#ps + 1] = o elseif o.kind == "home" or o.kind == "gear" then footY = math.min(footY, o.y) end
           end
+          for _, o in ipairs(b) do if #ps > 0 and o.kind ~= "part" and o.y < ps[1].y then low = math.max(low, o.y + o.h) end end
+          for i, p in ipairs(ps) do
+            if p.w ~= ps[1].w or p.y ~= ps[1].y or p.w < 38 or p.h < T.DECK_L.HIT or p.x < 0 or p.x + p.w > w + 0.01 or p.y + p.h > footY + 0.01 or i > 1 and math.abs(p.x - ps[i - 1].x - p.w) > 0.01 then bad = "part " .. i end
+          end
+          if #ps > 0 and low > ps[1].y + 0.01 then bad = "something reaches into it: " .. low .. " / " .. ps[1].y end
+          ok(#ps == (n > 1 and n or 0) and not bad, ("the bar of %d at %d, %s"):format(n, w, kind), bad or #ps)
         end
       end
     end
   end
-  local function where(ls)
-    local v = { kind = "page", boxes = 0, tabs = 0, rows = 4, keys = 0, apps = 0, out = true, titleN = 4, kickN = 5, parts = ls } ls.at = 1
-    local py, oy for _, o in ipairs(LAY(v, 260, 460, st.sw, { body = true, pad = 14, row = 32, title = 30, letter = 11, big = 40, tabs = 34 })) do if o.kind == "part" then py = o.y elseif o.kind == "out" then oy = o.y end end
-    return oy - py
-  end
-  ok(where({ 3, 5, 4, 3 }) < 20 and where({ 4, 7, 7, 10 }) >= 30, "POP OUT beside short names, under long ones: they are not squeezed for it", where({ 4, 7, 7, 10 }))
   for k in pairs(D.defs) do D.defs[k] = nil end for k, v in pairs(keepDefs) do D.defs[k] = v end
   D.sorted, D.familyMap, D.trail, D.page = nil, nil, {}, "home" st.top, st.familyAt, st.familyPin = {}, nil, nil D.Dirty(true) D.Paint()
 end

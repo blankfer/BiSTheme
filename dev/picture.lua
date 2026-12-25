@@ -197,7 +197,7 @@ D.Register{ owner = "Pic", key = "list", name = "Messages", hidden = true, page 
   rows = function() local o = {} for i, x in ipairs({ { "Totemguy Storm", "can you get me 20 candles?", "NEW 2" }, { "Test Friend", "You: omw", "now" }, { "Priestess Light", "ty!", "12 min" }, { "Mike", "you on tonight?", "3 h" }, { "Somebody Withalongname", "lf crusader, my mats, 10g tip if you can do it now", "2 d" } }) do
     o[i] = { text = x[1], sub = x[2], right = x[3], ink = i == 1 and "gold" or "dim", pic = "Interface\\Icons\\INV_Letter_15", dot = ({ "red", "good", "gold", "dim" })[i], verb = ">", face = { key = x[1], display = i ~= 4 and 5486 or nil }, act = { word = "read", peek = true, fn = print } } end return o end } }
 D.WinCan = function(id) local d = D.defs[id] return d and d.page and d or nil end      -- (these pages are hidden ones, and still show POP OUT)
-D.ART.wifi, D.ART.bed, D.ART.battery = "art/Wifi", "art/Bed", "art/Battery"      -- (BiSTools' Media/Phone, as png)
+D.ART.wifi, D.ART.bed, D.ART.battery, D.ART.sign = "art/Wifi", "art/Bed", "art/Battery", "art/Sign"      -- (BiSTools' Media/Phone, as png)
 D.OnEvent("PLAYER_LOGIN")
 -- `family`: the fifteen words, and the title rows of the families (DeckFamily.lua)
 if arg[2] == "family" then
@@ -211,7 +211,7 @@ if arg[2] == "family" then
     { "PvP", "PvP:Horde", "BG:not in a battleground", "Rivals:who you hunt, who you like" }, { "Shaman", "Totems:imbue + totems", "Windfury", "Innervate:who gives" } }
   for _, f in ipairs(fams) do
     local of = {}
-    for i = 2, #f do local n, k = f[i]:match("^(%w+):?(.*)$") app(n, k, n == "Consumes" and 10 or n == "Shop" and 1 or nil) of[#of + 1] = "Pic:F" .. n end
+    for i = 2, #f do local n, k = f[i]:match("^(%w+):?(.*)$") app(n, k, n == "Consumes" and 10 or n == "Shop" and 1 or nil) of[#of + 1] = { "Pic:F" .. n, nil, n } end
     D.Family{ owner = "Pic", key = "G" .. f[1], name = f[1], about = "x", of = of }
   end
   for _, n in ipairs({ "Alts", "Bank", "Gold", "Jobs", "Mail", "Messages", "Sounds", "Town", "Apps", "FM", "Gamba", "Guild", "Healing", "Memories", "Nebbinator" }) do app(n) end
