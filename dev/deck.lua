@@ -34,6 +34,7 @@ local function node(kind, parent, template)
   function M:SetWidth(w) self.w = w end
   function M:SetHeight(h) self.h = h end
   function M:GetWidth() return self.w end
+  function M:GetHeight() return self.h end
   function M:SetAlpha(a) self.alpha = a end
   function M:GetAlpha() return self.alpha end
   function M:SetScale(s) self.scale = s end
@@ -2203,6 +2204,10 @@ do
   local fill = oil.actFill
   ok(fill and fill.shown and math.abs(fill.w - oil.vb.w * 0.5) < oil.vb.w * 0.05 and oil.v.text == "1.5", "the oil: the chip half full, 1.5 s left", fill and (fill.w .. " of " .. oil.vb.w .. " " .. tostring(oil.v.text)))
   ok(oil.vb.w >= D.ACT_W, "the chip wide enough for its seconds", oil.vb.w)
+  ok(fill == oil.vb.actBar and fill.box == oil.vb and not oil.actBar, "the bar is ON the chip, never on the row behind it")
+  ok(fill.l.shown and fill.m.shown and not fill.r.shown and fill.l.w == oil.vb.h / 2 and fill.l.w + fill.m.w == fill.w, "half way: its round end and the middle, no corner sticks out", fill.l.w)
+  fill:Fill(4) ok(fill.l.shown and fill.l.w == 4 and not fill.m.shown and not fill.r.shown, "just begun: a slice of the round end")
+  fill:Fill(oil.vb.w) ok(fill.r.shown and fill.r.w == oil.vb.h / 2 and fill.l.w + fill.m.w + fill.r.w == oil.vb.w, "full: as wide as the chip, both ends round") run(0.1)
   local bp = oil.b.pts[#oil.b.pts]
   ok(bp and bp[1] == "RIGHT" and bp[2] == oil.vb and bp[3] == "LEFT", "the row's own words step left of the wider chip")
   D.Paint() run(0.1) ok(oil.vb.w >= D.ACT_W and oil.actFill.shown, "a paint in the middle keeps the bar", oil.vb.w)
@@ -3403,6 +3408,30 @@ do
       D.ListDo(n("w4"), "open") ok(did == 2 and not n("w4"), "a press on its line is seen too") D.NotifyDone("w4", "drop") D.Mine().past = {}
     end
     ok(D.Mine().away[id] ~= nil, "put away: the same one does not come back at the next look") pass(1)
+    do -- HIS LIST, 25 Dec: the whole sheet of class signs in one little circle
+      local SHEET, real = "Interface\\TargetingFrame\\UI-Classes-Circles", rawget(_G, "SetPortraitTextureFromCreatureDisplayID")
+      D.Mine().past = {}
+      _G.SetPortraitTextureFromCreatureDisplayID = nil
+      local cut = { 0.25, 0.5, 0.25, 0.5 }
+      note("a", { id = "w9", title = "Somebody", pic = SHEET, coords = cut, face = { unit = "party1", display = 5705 }, past = true })
+      note("a", { id = "w10", title = "A friend", pic = SHEET, coords = cut, face = { display = 5706, once = true }, past = true })
+      local p2, p1 = D.Mine().past[1], D.Mine().past[2]
+      ok(p1.coords[1] == 0.25 and p1.coords[4] == 0.5 and p1.coords ~= cut and p1.face.display == 5705 and not p1.face.unit and p2.coords and not p2.face, "EARLIER keeps which part of the picture, and whose body unless told not to")
+      table.insert(D.Mine().past, { id = "old", title = "Kept before", line = "x", pic = SHEET, at = GAME.now })
+      local at = {}
+      D.List(true) pass(1)
+      for _, w in ipairs(l.rows) do if w.shown and w.note and w.note.title then at[w.note.title] = w.face end end
+      local seen, set = nil, at.Somebody.pic.SetTexCoord
+      at.Somebody.pic.SetTexCoord = function(_, a, b, c, d) seen = { a, b, c, d } end
+      D.ListPaint()
+      ok(at.Somebody.pic.shown and seen and seen[1] == 0.25 and seen[2] == 0.5 and seen[3] == 0.25, "drawn cut to the one sign", seen and seen[1])
+      ok(not at["Kept before"].pic.shown and at["Kept before"].letter.text == "K", "one kept before that: its letter, never the sheet", at["Kept before"].letter.text)
+      local who
+      _G.SetPortraitTextureFromCreatureDisplayID = function(_, id) who = id end
+      D.ListPaint() ok(who == 5705, "with a body: their face", who)
+      at.Somebody.pic.SetTexCoord, _G.SetPortraitTextureFromCreatureDisplayID = set, real
+      D.List(false) pass(1)
+    end
     D.Mine().past = { { id = "o", title = "Old one", line = "x", at = 1 } } D.List(true) pass(1)
     ok(l.clear.shown and l.rows[1].title.text == "EARLIER" and l.rows[2].age.text ~= "", "what was") l.clear.scripts.OnClick(l.clear) pass(1) ok(#D.Mine().past == 0, "that too")
     D.List(true) pass(1) ok(l.empty.text == "Nothing waits for you" and not l.clear.shown and l.name.pts[1][1] == "TOP", "nothing: no button")
