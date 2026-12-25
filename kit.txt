@@ -1,0 +1,49 @@
+# BiSKit: THE ONE LIBRARY of every BiS addon (25 Dec 2026, Arn: "BiSKit is good, start on the one library").
+#
+# One line a file: its part, its name. THE ORDER IS THE LOAD ORDER. The files stand beside this list; an addon carries the parts
+# it needs, byte for byte, in Libs\BiSKit. Nobody copies by hand:
+#
+#   python BiSTheme/dev/kit.py put BiSTools                 the newest kit into an addon (files, TOC, version book)
+#   python BiSTheme/dev/kit.py put BiSGamba look talk       the first time: which parts
+#   python BiSTheme/dev/kit.py check BiSTools               is it whole? (check.sh runs it)
+#
+# A new file = its line here and nothing else. A change = bump that file's MINOR, then `put`.
+#
+# look    the prompt, the options window, the page in the game's options     phone   BiS>OS's phone (wants look motion pad scene)
+# talk    addons talking to each other, rides, summons                       rez     who is rezzing whom (it starts itself at login)
+# ledger  BiS Guild's loot ledger                                            play    two people playing one game
+look    Console.lua
+pad     Pad.lua
+motion  Motion.lua
+scene   Scene.lua
+look    Options.lua
+minimap Minimap.lua
+look    Settings.lua
+phone   DeckLayout.lua
+phone   DeckLook.lua
+phone   Deck.lua
+phone   DeckScroll.lua
+phone   DeckPins.lua
+phone   DeckWindows.lua
+phone   DeckOverlay.lua
+phone   DeckAct.lua
+phone   DeckNav.lua
+phone   DeckFace.lua
+phone   DeckRing.lua
+phone   DeckLive.lua
+phone   DeckTalk.lua
+phone   DeckNotify.lua
+phone   DeckWall.lua
+phone   DeckGallery.lua
+phone   DeckShow.lua
+phone   DeckStatus.lua
+phone   DeckOff.lua
+phone   DeckFamily.lua
+phone   DeckApps.lua
+phone   DeckAPI.lua
+phone   DeckStore.lua
+phone   DeckStorePage.lua
+talk    LibBiSComm-1.0.lua
+rez     RezComm-1.0.lua
+ledger  LibBiSLedger-1.0.lua
+play    LibBiSPlay-1.0.lua
