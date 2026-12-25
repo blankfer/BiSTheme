@@ -2454,7 +2454,9 @@ do
   D.Store().apps = {}
   D.Mine().habits, D.Mine().hush = {}, {}
   D.foughtAt, D.diedAt = nil, nil                         -- (earlier checks fought on another clock)
-  D.Register{ owner = "BiSShop", key = "vendor", name = "Vendor", order = 90, page = { title = function() return "Vendor" end, rows = function() return {} end } }
+  D.Register{ owner = "BiSShop", key = "vendor", name = "Vendor", order = 90, page = { title = function() return "Vendor" end, rows = function() return {} end },
+    card = { when = "use", prio = function(out) return out and 3 or nil end, lines = function() return { "VENDOR", "", "sell the greys", "", "dim" } end } }
+  D.Register{ owner = "BiSShop", key = "mute", name = "Mute", order = 93, page = { title = function() return "Mute" end, rows = function() return {} end } }
   local news = false
   D.Register{ owner = "BiSShop", key = "bank", name = "Bank", order = 91, page = { title = function() return "Bank" end, rows = function() return {} end },
     card = { when = "use", prio = function(out) return (news or out) and 4 or nil end, lines = function() return { "BANK", "", "12 slots free", "", "ink2" } end,
@@ -2469,7 +2471,9 @@ do
   ok((D.Habits()["BiSShop:vendor"].n or 0) == 1, "opened twice in a minute: one use")
   for _ = 1, 2 do t = t + 61 D.Open("BiSShop:vendor") end
   local c = guessed("BiSShop:vendor")
-  ok(c and c.guess == "town" and c.p == D.GUESS_PRIO and c.lines[3] == "You use it in town" and c.buttons[1].word == "OPEN", "used three times in town: its card comes in town, with OPEN", c and c.lines[3])
+  ok(c and c.guess == "town" and c.p == D.GUESS_PRIO and c.lines[3] == "sell the greys" and c.buttons[1].word == "OPEN", "used three times in town: its card comes in town, with OPEN", c and c.lines[3])
+  for _ = 1, 3 do t = t + 61 D.Open("BiSShop:mute") end
+  ok(D.Guess(D.defs["BiSShop:mute"]) == "town" and not guessed("BiSShop:mute"), "used in town as often, but it has nothing to say: no card (its word is right there)")
   GAME.resting = false
   D.OnEvent("PLAYER_UPDATE_RESTING")
   ok(not guessed("BiSShop:vendor"), "out of town: gone")
