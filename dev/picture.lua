@@ -329,6 +329,29 @@ if arg[2] == "walls" then
     end
   end
 end
+-- a heap and you on it (`lua dev/picture.lua out.html hoard`; walls/dust-back.png, hoard-glass.png, fig.png = you, ic-<number>.png = icons): small, big, in it, on its way
+if arg[2] == "hoard" then
+  out = {}
+  function CreateColor(r, g, b, a) return { r, g, b, a } end
+  local cf = CreateFrame
+  function CreateFrame(kind, ...) local f = cf(kind, ...) if kind == "DressUpModel" then local h = f:CreateTexture(nil, "ARTWORK") h:SetTexture("walls/fig") h:SetAllPoints(f) end return f end
+  D.WallCorner("walls/corner", "walls/mask")
+  local clock, count, sink = 100, 130, nil
+  function GetTime() return clock end
+  local ICONS = { 132855, 132859, 132857, 132876, 132875, 132864, 132869, 132858, 132881, 132870 }
+  D.Wall{ key = "hoard", name = "Your hoard", c = { "160a2c", "522a82", "eeb0ff" }, dir = "walls/", glass = "hoard-glass", layers = { { "dust-back", a = 0.6667, d = 3 }, "clock" }, heap = function()
+    local pics, n = {}, math.min(90, math.ceil(3 * math.sqrt(count)))
+    local r = 7 for i = 1, n do r = (r * 75 + 74) % 65537 pics[i] = "walls/ic-" .. ICONS[r % #ICONS + 1] end
+    return { pics = pics, count = count, word = count .. " in the heap", sink = sink }
+  end }
+  D.NotifyCount = function() return 2 end
+  D.SetTheme("wall") D.SetLook("mode", "dark") D.SetWall("hoard") D.page = "home" D.Show() D.Lock() D.LockRest() D.LockPaint(D.frame)
+  draw(D.frame, 30, 60, "130 things")
+  count = 1073 D.LockPaint(D.frame) D.LockRest() draw(D.frame, 330, 60, "1073")
+  count = 1081 D.LockPaint(D.frame) for _ = 1, 13 do clock = clock + 0.04 D.LockTick(0.04) end draw(D.frame, 630, 60, "eight more fall") D.LockRest()
+  sink = true D.LockPaint(D.frame) draw(D.frame, 930, 60, "the joke")
+  D.Unlock(true) D.page = "home" D.Paint() draw(D.frame, 1230, 60, "home")
+end
 -- all of them on the locked phone (`lua dev/picture.lua out.html gallery ../BiSTools/Tools/WallData.lua`)
 if arg[2] == "gallery" then
   out = {}

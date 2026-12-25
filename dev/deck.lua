@@ -3654,6 +3654,66 @@ do
     k.pics[1].SetTexture = function(...) put = put + 1 return set(...) end b.got = function() asked = asked + 1 return got() end D.Store().wall = "b" D.Paint() put, asked = 0, 0 for _ = 1, 20 do D.Paint() end
     ok(put == 0 and asked == 0, "twenty paints: nothing put on again, nobody asked", put .. " " .. asked) k.pics[1].SetTexture, b.got = set, got D.SetWall("a") D.Paint()
   end
+  -- A HEAP THAT GROWS, AND YOU ON IT (25 Dec 2026; Arn: "C. That's a nice polish")
+  do
+    local r = D.HeapRows(90) local n, mount = 0, true for i, c in ipairs(r) do n = n + c if i > 1 and c > r[i - 1] then mount = false end end
+    ok(n == 90 and mount and r[1] == 19 and #D.HeapRows(0) == 0 and #D.HeapRows(1) == 1 and table.concat(D.HeapRows(3), ",") == "3" and table.concat(D.HeapRows(4), ",") == "3,1", "a mountain, never a tower", table.concat(r, ","))
+    local cf, me, set, worn, asks, freshes, count, sink, anim, many = _G.CreateFrame, nil, 0, 0, 0, 0, 100, nil, 67, 30
+    _G.CreateFrame = function(kind, ...)
+      local x = cf(kind, ...) x.CreateMaskTexture = function() return x:CreateTexture() end
+      if kind == "DressUpModel" then
+        me = x x.SetScript = function(s, e, fn) s.scripts[e] = fn end
+        x.SetUnit = function(s, u) s.unit = u worn = worn + 1 if s.scripts.OnModelLoaded then s.scripts.OnModelLoaded(s) end end      -- (in its memory: at once, in the middle of our paint)
+        x.SetAnimation = function(s, a) if type(a) ~= "number" then error("SetAnimation wants a number", 2) end s.anim = a end
+        x.SetCamDistanceScale = function(s, v) s.cam = v end x.SetPortraitZoom = function(s, v) s.zoom = v end
+      end
+      return x
+    end
+    local broken
+    D.Wall{ key = "h", name = "Heap", c = C, dir = "Interface\\", glass = "h-glass", layers = { { "h-back", a = 0.66, d = 3 }, "clock" }, heap = function(fresh)
+      asks = asks + 1 if fresh then freshes = freshes + 1 end if broken then error("theirs") end
+      local p = {} for i = 1, many do p[i] = 1000 + i % 3 end return { pics = p, count = count, word = count .. " in the heap", anim = anim, sink = sink } end }
+    D.SetWall("h") D.Paint()
+    local h = k.heap
+    local function lying() local t = {} for _, x in ipairs(h.pieces) do if x.shown ~= false then t[#t + 1] = x end end return t end
+    local function at(x) local p = x.pts[#x.pts] return p[4], p[5] end
+    ok(h and h.shown and #lying() == 30 and h.word.text == "100 in the heap" and lying()[1].tex == 1001 and lying()[1].round, "thirty round pieces, and its words", h and #lying())
+    local lo, hi, top = 0, 0, 0 for _, x in ipairs(lying()) do local a, b = at(x) lo, hi, top = math.min(lo, a - x.w / 2), math.max(hi, a + x.w / 2), math.max(top, b) end
+    ok(lo >= -130 and hi <= 130 and math.abs(lo + hi) < 14 and lying()[1].pts[1][5] == W.heap.floor, "in the middle, inside the screen, on the floor", lo .. " " .. hi)
+    ok(me and me.unit == "player" and me.anim == 67 and me.zoom == 0 and me.cam == 1.1 and worn == 1 and me.mouse == false, "your whole self, waving; the mouse goes through", me and me.anim)
+    local foot = me.pts[1][5] + me.h * W.heap.feet
+    ok(foot > top and foot < top + 20 and me.w / me.h == W.heap.wide and me.pts[1][5] + me.h < 462, "your feet on the highest piece: never in the air", foot .. " " .. top)
+    ok(h.level > k.sheet.level and me.level > h.level and k.top.level > h.front.level and h.front.level > me.level, "over the clock, you before the heap, the words over all of it")
+    local t1 = lying()[1] local puts, st = 0, t1.SetTexture t1.SetTexture = function(...) puts = puts + 1 return st(...) end
+    worn = 0 for _ = 1, 20 do D.Paint() end ok(puts == 0 and worn == 0, "twenty paints: nothing built again", puts .. " " .. worn) t1.SetTexture = st
+    -- it grows: what came in falls onto it, and lies
+    worn = 0 count, many, anim = 103, 31, 68 D.Paint() ok(worn == 0, "(you are not dressed again for it)")
+    local gone = 0 for i = 1, 31 do if h.pieces[i].shown == false then gone = gone + 1 end end
+    ok(gone == 3 and h.falls and #h.falls == 3 and me.anim == 68 and h.word.text == "103 in the heap", "three more: three are on their way, and you cheer", gone)
+    local one = h.falls[1] local _, y0 = one.hx, one.hy beat(0.1) local _, y1 = at(one) beat(0.15) local _, y2 = at(one)
+    ok(one.shown and y1 > y0 + 100 and y2 < y1 and y2 > y0, "it falls", y1 .. " " .. y2 .. " " .. y0) beat(1) local _, y3 = at(one)
+    ok(not h.falls and y3 == y0 and #lying() == 31, "and lies in its place", y3)
+    count, many = 500, 60 D.Paint() ok(#h.falls == W.heap.drop, "at most eight at once", #h.falls) D.fight = true beat(0.1) ok(not h.falls and #lying() == 60, "a fight: they lie at once") D.fight = nil
+    count = 400 D.Paint() ok(not h.falls, "fewer (another character's book): nothing falls")
+    -- it all moves as one
+    if Cost and Cost.Count then local nc = Cost.Count(function() for _ = 1, 60 do now = now + 1 / 60 D.LockTick(1 / 60) end end) ok(nc <= 230, "BUDGET: a second of it, whatever lies there", nc) end
+    f.IsMouseOver = function() return true end cx, cy = 100, 469 beat(3) local x1 = h.pts[#h.pts][4] cx = 360 beat(3) local x2 = h.pts[#h.pts][4] f.IsMouseOver = nil ok(x1 > x2 and x1 - x2 < 2 * W.heap.d, "it moves with the mouse, you with it", x1 .. " " .. x2)
+    -- in it to the waist
+    local dry = me.pts[#me.pts][5] sink = true D.Paint() local sp = 0 for _, x in ipairs(h.spill) do if x.shown ~= false then sp = sp + 1 end end
+    ok(me.pts[#me.pts][5] < dry - 30 and me.level < h.level and sp == W.heap.spill and h.front.level > h.level, "in it to the waist: behind the heap, pieces before you", sp)
+    sink = nil D.Paint() sp = 0 for _, x in ipairs(h.spill) do if x.shown ~= false then sp = sp + 1 end end ok(sp == 0 and me.level > h.level, "out again")
+    -- locked anew: it is asked with fresh, and you are dressed again; what came in meanwhile falls
+    freshes, worn = 0, 0 D.Unlock(true) count = 402 D.Lock() ok(freshes == 1 and worn == 1 and h.falls and #h.falls == 2, "locked again: dressed again, and what came in while it was open falls", freshes .. " " .. worn) beat(2)
+    -- a heap of nothing, one that breaks, another wallpaper
+    many = 0 count = 0 D.Paint() ok(#lying() == 0 and math.abs(me.pts[#me.pts][5] + me.h * W.heap.feet - W.heap.floor) < 1, "nothing in it: you stand on the floor")
+    many = 200 count = 9000 D.Paint() beat(2) ok(#lying() == W.heap.most, "never more than ninety", #lying())
+    broken = true D.Paint() ok(h.shown == false and h.word.shown == false and D.Locked(), "theirs breaks: the picture alone") broken = nil D.Paint() ok(h.shown, "and back")
+    D.Wall{ key = "h2", name = "Another", c = C, dir = "Interface\\", glass = "h-glass", layers = { { "h-back", a = 0.66, d = 3 } }, heap = function() return { pics = { 1, 2 }, count = 99999 } end }
+    D.SetWall("h2") D.Paint() ok(#lying() == 2 and not h.falls and h.word.text == "", "another addon's heap: nothing falls onto it")
+    D.Gallery(true) local g, mine2 = D.gallery, 0 for _, c in ipairs(g.cells) do if c.x and c.x.w.heap and c.me.shown then mine2 = mine2 + 1 end end ok(g.level > k.top.level and g.level > h.front.level and mine2 >= 1, "all of them: over the heap; your face on this one", g.level .. " " .. k.top.level) D.Gallery(false)
+    D.SetWall("a") D.Paint() ok(h.shown == false and h.word.shown == false and not h.on, "another wallpaper: gone")
+    _G.CreateFrame = cf for i = #D.walls, 1, -1 do if D.walls[i].key == "h" or D.walls[i].key == "h2" then table.remove(D.walls, i) end end D.WallWear() D.LockRest() D.Paint()
+  end
   -- ALL OF THEM (DeckGallery.lua; Arn: "maybe hold right click to see all wallpapers")
   do
     local G, late, pressed, after = D.GALLERY, {}, true, C_Timer.After
