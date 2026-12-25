@@ -524,6 +524,8 @@ do
     function r:SetWordWrap(w) self.wrap = w end
     function r:SetText(t) self.text = t end
     function r:GetText() return self.text end
+    function r:SetTexture(t) self.file = t end
+    function r:SetShown(on) if on then self:Show() else self:Hide() end end
     -- the client answers 0 for a size nothing set (an anchored frame's size is the client's to work out)
     function r:GetWidth() return self.w or 0 end
     function r:GetHeight() return self.h or 0 end
@@ -581,7 +583,7 @@ do
   function LibBiSComm:SetEnabled(v) self.on = v end
   T.settingsRoot, T.settingsPages, T.settingsOrder = nil, {}, {}
   local okL, why = pcall(function() assert(loadfile("Settings.lua"))() end)
-  ok(okL and T.SETTINGS_MINOR == 3 and T.SettingsPage and T.OpenSettings, "Settings.lua minor 3 loads", why)
+  ok(okL and T.SETTINGS_MINOR == 4 and T.SettingsPage and T.OpenSettings, "Settings.lua minor 4 loads", why)
 
   local win = Frame(UIParent)                 -- an addon's own options window, out on the screen
   win:SetScale(1.2) win:SetFrameStrata("MEDIUM") win:SetPoint("CENTER", UIParent, "CENTER", 40, 10)
@@ -602,6 +604,24 @@ do
   T.settingsRoot.frame:Show()
   local root = T.settingsRoot.frame
   ok(root.rows[1].name.text == "BiS> Guild" and root.rows[2].name.text == "BiS> Healing", "the front page lists them")
+  do                                                       -- minor 4 (25 Dec): a whole name, the addon's own icon, a page all its own
+    local keepMeta, keepC = rawget(_G, "GetAddOnMetadata"), rawget(_G, "C_AddOns")
+    _G.C_AddOns = { GetAddOnMetadata = function(a, k) if k == "IconTexture" then return a == "BiSTools" and "Interface\\AddOns\\BiSTools\\Media\\OS" or a == "BiSGuild" and "" or nil end return "1.0" end }
+    local made, painted = 0, 0
+    local p = T.SettingsPage("BiSTools", { title = "OS", name = "BiS>OS", whole = function(f) made = made + 1 f.mine = true end, refresh = function() painted = painted + 1 end })
+    ok(p and p.category.name == "BiS>OS", "a whole name is taken as it is", p and p.category.name)
+    T.PaintSettingsRoot()
+    local r = root.rows[3]
+    ok(r.name.text == "BiS>OS" and r.icon.file == "Interface\\AddOns\\BiSTools\\Media\\OS" and r.icon.shown, "its row: that name, its own icon")
+    ok(not root.rows[1].icon.shown and not root.rows[2].icon.shown, "an addon without one: no icon, no hole in it")
+    p.frame:Show() p.frame:Hide() p.frame:Show()
+    ok(made == 1 and painted == 2 and p.frame.mine and not p.frame.title and not p.frame.openBtn, "its page is drawn once by itself, painted every time, nothing of ours on it", made, painted)
+    T.settingsPages.BiSTools = nil
+    for i, a in ipairs(T.settingsOrder) do if a == "BiSTools" then table.remove(T.settingsOrder, i) break end end
+    T.PaintSettingsRoot()
+    ok(not root.rows[3].shown, "gone: its row too")
+    _G.GetAddOnMetadata, _G.C_AddOns = keepMeta, keepC
+  end
   ok(root.commBtn and root.commBtn.label.text:find("ON", 1, true), "the shared channel: said ON, a switch")
   root.commBtn.scripts.OnClick(root.commBtn)
   ok(LibBiSComm.on == false and root.commBtn.label.text:find("OFF", 1, true), "one click turns it off, and it says so")

@@ -947,7 +947,7 @@ do
   ok(mine == 1 and D.page == "home", "and one click opens it")
   click((icon("Healing")))
   ok(doors[1] == "healing options", "a lit addon's icon opens its own window", doors[1])
-  click((icon("Tools")))
+  click((icon("BiS>OS")))
   ok(doors[2] == "tools hub", "the hub", doors[2])
   _G.BiSGuildAPI = nil
   click((icon("Guild")))
@@ -961,7 +961,7 @@ do
   -- the addon the phone lives in is no app on it (24 Dec: its word only opened the phone you were looking at)
   do
     local was = D.defs["BiSTools:app"] D.defs["BiSTools:app"], D.sorted, D.HOST, D.appsIn = nil, nil, "BiSTools", nil D.Apps()
-    ok(D.defs["BiSTools:app"] == nil and icon("Tools") == nil and icon("Healing"), "no word for the phone itself")
+    ok(D.defs["BiSTools:app"] == nil and icon("BiS>OS") == nil and icon("Healing"), "no word for the phone itself")
     D.HOST, D.appsIn = nil, nil D.Apps() D.sorted = nil ok(D.defs["BiSTools:app"] and was, "a phone that lives elsewhere: it is one") D.Paint()
   end
   -- a long name beside a number: the number gives way before the word does
@@ -1489,7 +1489,7 @@ do
   local function get(id) return D.StoreOf(id) end
   local l = D.StoreList()
   local names = {} for i, e in ipairs(l) do if e.kind ~= "own" then names[#names + 1] = e.kind .. " " .. e.name end end
-  ok(names[1] == "tool arrows" and names[2] == "tool Gold" and names[3] == "tool Nav" and names[4] == "guest Fish Log" and names[5] == "addon BiS Gamba", "ours A to Z, then other people's, then the addons", table.concat(names, ", "))
+  ok(names[1] == "tool arrows" and names[2] == "tool Gold" and names[3] == "tool Nav" and names[4] == "guest Fish Log" and names[5] == "addon BiS Gamba" and names[#names] == "addon BiS>OS", "ours A to Z, then other people's, then the addons", table.concat(names, ", "))
   ok(#D.StoreList("way") == 1 and #D.StoreList("gold") == 2 and #D.StoreList("people") == 0, "only what is for that", #D.StoreList("gold"))
   local nav, gold, f = get("set:BiSStore:nav"), get("set:BiSStore:gold"), get("FishLog:main")
   ok(nav.state == "have" and nav.app == "BiSStore:nav" and nav.set == "set:BiSStore:nav" and #nav.news == 160 and nav.level == nil and not nav.wants.bogus and nav.needs == nil, "a tool: on, where it opens, its facts cut, a wrong one left out, a missing one nil")
