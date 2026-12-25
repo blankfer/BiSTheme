@@ -890,6 +890,7 @@ do
   _G.SlashCmdList = { BISHEALING = function(w) doors[#doors + 1] = "healing " .. w end, BISTOOLS = function(w) doors[#doors + 1] = "tools " .. w end }
   D.Hide()
   assert(loadfile("DeckApps.lua"))()
+  assert(loadfile("DeckStore.lua"))() assert(loadfile("DeckStorePage.lua"))()
   D.page, D.skip = "home", 0
   D.W, D.H, D.shape = nil, nil, nil
   D.Store().portrait, D.Store().landscape, D.Store().welcomed, D.Store().shape = nil, nil, nil, nil
@@ -949,12 +950,11 @@ do
   click((icon("Tools")))
   ok(doors[2] == "tools hub", "the hub", doors[2])
   _G.BiSGuildAPI = nil
-  click((icon("Gamba")))
-  ok(D.page == "BiSGamba:app" and find("title").a.text == "Gamba" and find("text").a.text:find("CurseForge app, search for BiS Gamba", 1, true) and count("big") == 0, "gray: what it is and where to get it", find("text") and find("text").a.text)
   click((icon("Guild")))
-  ok(find("big").a.text == "TURN ON (RELOADS)" and find("kicker").a.text == "OFF", "off: one button turns it on", find("big").a.text)
+  ok(D.page == D.STORE and find("big").a.text == "TURN ON" and find("kicker").a.text == "SWITCHED OFF", "off: its page in the store", find("kicker").a.text)
+  click(find("big")) ok(reloads == 0 and find("big").a.text == "RELOAD NOW", "the first press only says what it takes", find("big").a.text)
   click(find("big"))
-  ok(turned == "BiSGuild" and reloads == 1, "and reloads")
+  ok(turned == "BiSGuild" and reloads == 1, "the second reloads")
   local a0 = asked
   D.Paint() D.Paint()
   ok(asked == a0, "what is installed is asked once", asked - a0)
@@ -976,34 +976,30 @@ do
   _G.SlashCmdList.BISHEALING = nil
   click((icon("Healing")))
   ok(D.page == "BiSHealing:app" and find("kicker").a.text == "ON", "no door: what it is")
-  -- the Apps page
-  D.Open("BiSDeck:apps") D.Size(400, 760)
+  -- what is not here has its page in the store, and that is where its gray word goes away
+  click(icon("Gamba"))
   local function row(name) for i = 1, count("row") do local w = find("row", i) if w.a.text:find("^" .. name) then return w end end end
-  ok(row("Gamba") and row("Gamba").a.text == "Gamba - not installed" and row("Gamba").b.text == "SHOWN" and row("Probe").a.text == "Probe - tool", "Apps: every icon, and what it is", row("Gamba") and row("Gamba").a.text)
-  click(row("Gamba"))
-  ok(row("Gamba").b.text == "HIDDEN" and D.Store().apps["BiSGamba:app"] == false, "a click hides it")
+  ok(D.page == D.STORE and find("title").a.text == "BiS Gamba" and find("kicker").a.text == "NOT INSTALLED" and find("big") == nil and find("text").a.text:find("search for BiS Gamba", 1, true), "not installed: its page in the store, and where to get it", find("text").a.text)
+  click(row("On the home")) ok(D.Store().apps["BiSGamba:app"] == false, "a click hides it")
   ok(icon("Gamba") == nil and icon("Nebbinator") ~= nil, "from home")
-  D.Open("BiSDeck:apps")
-  click(row("Gamba"))
+  D.StoreOpen("addon:BiSGamba") click(row("On the home"))
   ok(icon("Gamba") ~= nil, "and back")
   D.Store().sw.missing = false
   ok(icon("Gamba") == nil and icon("Guild") ~= nil and icon("Probe") ~= nil, "the switch: none you do not have")
-  D.Open("BiSDeck:apps")
-  click(row("Gamba"))
+  D.StoreOpen("addon:BiSGamba") click(row("On the home"))
   ok(icon("Gamba") ~= nil, "showing one by hand shows them again")
-  ok(row == nil or not (function() D.Open("BiSDeck:apps") return row("Apps") end)(), "Apps is not on its own list")
+  -- a tool of ours that nobody gets in a store is in its list all the same, to hide it
+  D.StoreOpen(nil, 2) ok(row("Probe") and not row("Store") and not row("Settings"), "every app is on the list, the phone's own words are not")
   -- NO FIRST-VISIT CARD (Arn, 24 Nov: "i hate when you click an app you gotta click the yellow buttons"): a page that
   -- still carries a tour opens straight to itself, the first time too
   D.Register{ owner = "BiSNew", key = "p", name = "New", order = 5, page = { tour = { { text = "One thing." }, { text = "Another." } }, rows = function() return { { text = "a row" } } end } }
   D.Open("BiSNew:p")
   ok(count("row") == 1 and count("steptext") == 0 and count("big") == 0, "a page's first time: the page itself, no yellow button")
-  D.Open("BiSDeck:apps")
-  ok(count("key") == 0, "no WELCOME key on the Apps page")
   D.page = "home" D.Size(400, 760)
   -- an addon that hands in its own icon wins over the catalogue's
   ok(D.Register{ owner = "BiSGamba", key = "app", name = "Gamba!", open = function() end } and icon("Gamba!") ~= nil and icon("Gamba") == nil, "an addon's own icon wins")
   -- no catalogue on a client that cannot say
-  for _, pg in ipairs({ "BiSDeck:apps", "BiSGuild:app", "BiSNew:p" }) do
+  for _, pg in ipairs({ "BiSDeck:store", "BiSGuild:app", "BiSNew:p" }) do
     for _, s in ipairs({ { 220, 300 }, { 324, 576 }, { 430, 300 }, { 1366, 768 } }) do
       D.page, D.W, D.H, D.shape = pg, s[1], s[2], T.DeckShape(s[1], s[2])
       local okP, why = pcall(D.Paint)
@@ -1196,14 +1192,15 @@ do
   D.WinClose(ride) D.WinClose(id) D.PinBack(ride)
   D.defs[ride].page = { rows = function() return {} end } D.Show() mob = nil
   ok(secureMade == 0, "still nothing secure", secureMade)
-  -- when a card may come: the Apps page
-  D.Show() D.Open("BiSDeck:apps") D.Size(400, 760)
-  click(find("tab", 2))
+  -- when a card may come: the app's page in the store
+  D.Show() D.StoreOpen("BiSRide:ride") D.Size(400, 760)
   local function row(name) for i = 1, count("row") do local x = find("row", i) if x.a.text == name then return x end end end
-  ok(row("Farm") and row("Farm").b.text == "AFTER USE" and row("Ride").b.text == "BY ITSELF", "LIVE CARDS: when each may come", row("Farm") and row("Farm").b.text)
-  click(row("Ride")) ok(row("Ride").b.text == "NEVER", "a click: never")
+  local function pick(word) for i = 1, count("seg") do local x = find("seg", i) if x.a.text == word then click(x) return true end end end
+  local function lit(word) for i = 1, count("seg") do local x = find("seg", i) if x.a.text == word then return x.lit end end end
+  ok(row("Its live card") and lit("By itself") and lit("Auto"), "its live card: when it may come, how large")
+  ok(pick("Never") and lit("Never") and not row("The card's size"), "a press: never")
   D.page = "home" D.Paint() ok(not card("RIDES"), "and it is gone")
-  D.Open("BiSDeck:apps") click(row("Ride")) ok(row("Ride").b.text == "AFTER USE", "again: after use") click(row("Ride")) ok(row("Ride").b.text == "BY ITSELF" and D.Store().cardWhen["BiSRide:ride"] == nil, "and by itself again")
+  D.StoreOpen("BiSRide:ride") pick("After use") ok(lit("After use") and D.Store().cardWhen["BiSRide:ride"] == "use", "after use") pick("By itself") ok(lit("By itself") and D.Store().cardWhen["BiSRide:ride"] == nil, "and by itself again")
   -- a long time
   mob = "Magra" D.Used(def) ok(D.IsLive(def), "live")
   GAME.now = GAME.now + D.LIVE_KEEP + 10
@@ -1215,18 +1212,18 @@ do
   click(find("plus")) click(find("plus")) click(find("less"))
   ok(val == 6 and find("row").b.text == "6", "- and +", val)
   ok(find("less").w >= 24 and find("plus").w >= 24, "big enough")
-  -- a tool that is off is in the Apps page, not on home
-  local toolOn = false
+  -- a tool that is off is in the store, not on home; asked for, that is where you come
+  local toolOn, keepF = false, D.setFrom
+  D.setFrom = {} D.SettingsFrom("BiSQuiet", function() return { { key = "q", name = "Quiet", about = "It is quiet.", on = function() return toolOn end, set = function(v) toolOn = v end, app = function() return "BiSQuiet:q" end } } end)
   D.Register{ owner = "BiSQuiet", key = "q", name = "Quiet", order = 1, quietOff = true, about = "It is quiet.", state = function() return toolOn and "on" or "off" end, turnOn = { word = "TURN ON", fn = function() toolOn = true end }, page = { rows = function() return {} end } }
+  D.Store().shop = { ready = true }
   D.page = "home" D.Paint()
   local function icon(name) for i = 1, count("app") do if find("app", i).c.text == name or find("app", i).a.text == name then return true end end end
   ok(not icon("Quiet"), "off: not on home")
-  D.Open("BiSDeck:apps") click(find("tab", 1))
-  ok(row("Quiet") and row("Quiet").b.text == "OFF", "but in the Apps page")
-  click(row("Quiet"))
-  ok(D.page == "BiSQuiet:q" and find("big").a.text == "TURN ON", "a click: what it is, TURN ON")
-  click(find("big")) D.page = "home" D.Paint()
-  ok(icon("Quiet"), "on: on home")
+  D.Open("BiSQuiet:q") ok(D.page == D.STORE and find("title").a.text == "Quiet" and find("big").a.text == "GET", "opened all the same: its page in the store, GET", find("title").a.text)
+  click(find("big")) ok(toolOn and find("big").a.text == "OPEN", "GET: it is on, the key says OPEN") click(find("big")) ok(D.page == "BiSQuiet:q", "and opens it", D.page)
+  D.page = "home" D.Paint() ok(icon("Quiet"), "on: on home")
+  D.setFrom, D.setList, D.Store().shop = keepF, nil, nil
   for _, id in ipairs({ "BiSFarm:farm", "BiSRide:ride", "BiSStep:s", "BiSQuiet:q" }) do D.defs[id] = nil end
   D.sorted = nil D.page = "home"
 end
@@ -1357,7 +1354,6 @@ do
   _G.C_AddOns = { IsAddOnLoaded = function(n) return here[n] or n == "BiSTools" end, GetAddOnInfo = function(n) return n, n, "", here[n] and true or false, not here[n] and "MISSING" or nil end, EnableAddOn = function() end }
   assert(loadfile("DeckAPI.lua"))()
   local A = BiSDeckAPI
-  assert(loadfile("DeckStore.lua"))()
   ok(A.major == 1 and A.version == 3, "BiSDeckAPI major 1")
   local pressed2 = 0
   local theirs = { key = "main", name = "My |cffff0000Addon|r", icon = "Mya", about = "It counts.", dev = true, hidden = true, order = 1, store = function() error("no") end, state = function() return "off" end,
@@ -1379,13 +1375,14 @@ do
   local function icon(name) for i = 1, count("app") do local w = find("app", i) if w.c.text == name or (w.a.text == name and w.c.text == "") then return w end end end
   local function card(title) for i = 1, count("card") do local w = find("card", i) if w.c.text and w.c.text:find(title, 1, true) then return w end end end
   ok(not icon("My Addon") and not card("MINE") and app:Open() == false, "not on home until ADD, no card, and it cannot open itself")
-  D.Open("BiSDeck:apps") click(find("tab", 3))
+  D.StoreOpen(nil, 2)
   local function row(s) for i = 1, count("row") do local x = find("row", i) if x.a.text:find(s, 1, true) then return x end end end
-  ok(row("My Addon, from MyAddon") and row("My Addon").b.text == "ADD" and row("BiS Tools").b.text == "YOU HAVE IT" and row("BiS Gamba").b.text == "GET", "the STORE: whose it is, ADD; what of ours you have", row("My Addon") and row("My Addon").b.text)
-  _G.LibBiSComm = { vers = { Moo = { addons = { BiSGamba = "1" } }, Sue = { addons = { BiSGamba = "1" } } } } D.Paint()
-  ok(row("BiS Gamba").b.text == "2 have it", "and how many you heard have it", row("BiS Gamba").b.text) _G.LibBiSComm = nil
-  click(row("My Addon"))
-  ok(row("My Addon").b.text == "ADDED" and app:Added(), "a click adds it")
+  local function key(r) for i = 1, count("side") do local x = find("side", i) if math.abs(x.pts[1][5] - r.pts[1][5]) < r.h and x.pts[1][5] <= r.pts[1][5] then return x end end end
+  ok(row("My Addon") and row("My Addon").c.text:find("^From MyAddon") and key(row("My Addon")).a.text == "GET", "in the store: whose it is, GET", row("My Addon") and row("My Addon").c.text)
+  _G.LibBiSComm = { vers = { Moo = { addons = { BiSGamba = "1" } }, Sue = { addons = { BiSGamba = "1" } } } } D.storeS.words = "gamba" D.Paint() click(row("BiS Gamba"))
+  ok(row("2 players you met"), "and how many you heard have it") _G.LibBiSComm = nil click(find("back")) ok(row("BiS Gamba") and not row("My Addon"), "back: what you looked for is still there") D.storeS.words = nil D.Paint()
+  click(key(row("My Addon")))
+  ok(key(row("My Addon")).a.text == "OPEN" and app:Added(), "a click gets it")
   D.page = "home" D.Paint()
   ok(icon("My Addon") and card("MINE"), "on home, with its card")
   local rank = {} for i = 1, count("card") do rank[find("card", i).c.text] = i end
@@ -1402,9 +1399,9 @@ do
   local before2 = #said
   D.page = "home" for _ = 1, 5 do D.Paint() end
   ok(D.defs["Other:x"].parked and said[before2 + 1] and said[before2 + 1]:find("Other", 1, true), "it breaks: parked, named", said[before2 + 1])
-  D.Open("BiSDeck:apps") ok(row("Broken").b.text == "STOPPED", "the STORE says so")
+  D.StoreOpen(nil, 2) ok(row("Broken").b.text == "STOPPED", "the STORE says so")
   -- removed
-  click(row("My Addon")) D.page = "home" D.Paint()
+  click(row("My Addon")) ok(row("Made by MyAddon, not by BiS"), "its page says whose it is") click(row("Take it off")) D.page = "home" D.Paint()
   ok(not icon("My Addon") and not card("MINE") and not app:Added(), "a click removes it")
   for _, id in ipairs({ "MyAddon:main", "Greedy:a", "Greedy:b", "Other:x" }) do D.defs[id] = nil end
   D.sorted = nil D.page = "home"
@@ -1434,7 +1431,7 @@ do
   ok(app, "an app with its store lines")
   local function get(id) return D.StoreOf(id) end
   local l = D.StoreList()
-  local names = {} for i, e in ipairs(l) do names[i] = e.kind .. " " .. e.name end
+  local names = {} for i, e in ipairs(l) do if e.kind ~= "own" then names[#names + 1] = e.kind .. " " .. e.name end end
   ok(names[1] == "tool arrows" and names[2] == "tool Gold" and names[3] == "tool Nav" and names[4] == "guest Fish Log" and names[5] == "addon BiS Gamba", "ours A to Z, then other people's, then the addons", table.concat(names, ", "))
   ok(#D.StoreList("way") == 1 and #D.StoreList("gold") == 2 and #D.StoreList("people") == 0, "only what is for that", #D.StoreList("gold"))
   local nav, gold, f = get("set:BiSStore:nav"), get("set:BiSStore:gold"), get("FishLog:main")
@@ -1463,6 +1460,94 @@ do
   D.StoreList() ok(D.defs["FishLog:main"].parked and get("FishLog:main").state == "stopped" and select(2, D.StoreGet("FishLog:main")) == "stopped", "three times: stopped, and GET says so")
   _G.C_AddOns, _G.UnitLevel, _G.ReloadUI, D.setFrom = keepA, keepL, keepR, keepF
   D.defs["FishLog:main"], D.defs["BiSStore:nav"], D.states, D.sorted, D.setList, D.page = nil, nil, {}, nil, nil, "home"
+end
+
+-- THE STORE ITSELF (DeckStorePage.lua, 24 Dec 2026, his picks: "C the first time, then A", STORE at the foot, the page live, all mixed A to Z)
+do
+  local keepDefs, keepF, keepL, keepShop, keepT = {}, D.setFrom, _G.UnitLevel, D.Store().shop, _G.GetTime
+  for k, v in pairs(D.defs) do keepDefs[k] = v end
+  for k in pairs(D.defs) do if k ~= D.STORE and k ~= "BiSDeck:settings" then D.defs[k] = nil end end
+  local now = 9000 _G.GetTime = function() return now end _G.UnitLevel = function() return 30 end
+  D.sorted, D.setFrom, D.setList, D.trail, D.page, D.fight, D.appFind, D.Store().shop, D.Store().apps, D.Store().sw = nil, {}, nil, {}, "home", nil, nil, nil, {}, {}
+  local on, touched, sample = {}, 0, 0
+  local FACTS = { nav = { wants = { "way" }, begin = true, tells = "Nothing", news = "It flies too." }, gold = { wants = { "gold" }, needs = "Prices", met = function() return true end }, late = { wants = { "gold" }, level = 60 },
+    lamp = { wants = { "raid" }, roles = { "heal" }, tells = "Who asks" }, bad = { wants = { "pvp" } }, key = { wants = { "level" } } }
+  local names = { nav = "Nav", gold = "Gold", late = "Late", lamp = "Lamp", bad = "Bad", key = "One key" }
+  D.SettingsFrom("BiSShop", function() local l = { { key = "own", name = "Addon", own = true, rows = function() return {} end } }
+    for _, k in ipairs({ "nav", "gold", "late", "lamp", "bad", "key" }) do l[#l + 1] = { key = k, name = names[k], about = "What " .. k .. " does.", on = function() return on[k] end, set = function(v) on[k] = v end,
+      rows = function() return { { text = "Loud", sw = true, flush = true } } end, app = function() return "BiSShop:" .. k end, shop = FACTS[k] } end return l end)
+  for _, k in ipairs({ "nav", "gold", "late", "lamp", "bad" }) do D.Register{ owner = "BiSShop", key = k, name = names[k], about = "x", quietOff = true, state = function() return on[k] and "on" or "off" end, card = k == "nav" and { when = "news", lines = function() return { "N", "", "n", "1" } end } or nil,
+    page = { title = function() return names[k] end, tabs = function() return { "ONE", "TWO" } end, big = function() return { word = "PRESS " .. k, fn = function() touched = touched + 1 end } end,
+      rows = function() if k == "bad" then error("needs its addon") end return { { text = "a line of " .. k .. (sample > 0 and " pretend" or ""), act = { fn = function() touched = touched + 1 end } } } end } } end
+  FACTS.gold.sample = function() sample = sample + 1 return function() sample = sample - 1 end end
+  D.Show() D.Size(300, 620)
+  local function row(s) for i = 1, count("row") do local x = find("row", i) if x.a.text == s then return x end end end
+  local function seg(s) for i = 1, count("seg") do local x = find("seg", i) if x.a.text == s then return x end end end
+  local function side(r) for i = 1, count("side") do local x = find("side", i) if x.pts[1][5] <= r.pts[1][5] and r.pts[1][5] - x.pts[1][5] < r.h then return x end end end
+  -- nothing on it: one big key
+  D.Dirty(true)
+  ok(find("big") and find("big").a.text == "GET APPS" and find("text") and count("card") == 0 and count("find") == 0, "a new phone: home is one big key and a few words", find("big") and find("big").a.text)
+  local w1 = find("app", 1) ok(w1 and w1.a.text == "Settings" and -w1.pts[1][5] > -find("big").pts[1][5] + find("big").h, "its own settings under it", w1 and w1.a.text)
+  on.gold = true D.Dirty(true) ok(find("big") == nil and find("app", 1).a.text == "Gold", "one on already: home, with its word") on.gold = nil D.Dirty(true)
+  click(find("big")) ok(D.page == D.STORE and find("title").a.text == "Your phone" and count("tab") == 0 and count("seg") == 3 and find("big").a.text == "PICK THEM MYSELF", "it asks who you are and what you like; nothing picked: do it yourself", find("title").a.text)
+  click(find("big")) ok(find("title").a.text == "Store" and D.defs[D.STORE].tab == 2 and row("Nav"), "by yourself: all of them") D.Store().shop = nil D.StoreEnd() D.StoreOpen()
+  click(row("Make gold")) ok(row("Make gold").pill.a.text == "ON" and find("big").a.text == "GET 1 APP", "gold: one fits (the other is for level 60)", find("big") and find("big").a.text)
+  click(row("Raid")) ok(find("big").a.text == "GET ALL 2", "raid too: nobody said what they are, so it is offered", find("big").a.text)
+  click(seg("DPS")) ok(seg("DPS").lit and find("big").a.text == "GET 1 APP", "a DPS: what is for healers only goes", find("big").a.text)
+  click(seg("Heal")) click(row("Find my way")) ok(find("big").a.text == "GET ALL 3", "a healer who wants to find the way: three", find("big").a.text)
+  click(find("big")) ok(on.gold and on.lamp and on.nav and not on.late and not on.bad and D.page == "home" and D.Store().shop.ready, "GET ALL: they are on, and home is there with them", D.page)
+  local app = {} for i = 1, count("app") do app[#app + 1] = find("app", i).a.text end ok(table.concat(app, " ") == "Gold Lamp Nav Settings" and find("big") == nil, "their words on it, no big key any more", table.concat(app, " "))
+  -- the next time: for you
+  click(find("gear")) ok(find("title").a.text == "Store" and count("tab") == 2 and find("kicker").a.text == "3 OF 6 YOURS", "the next time: the store", find("kicker").a.text)
+  D.StoreOpen(nil, 1) local l = D.StorePicks() ok(#l == 2 and not row("Late") and row("Bad") and row("One key"), "for you: only what fits, not what is for level 60", #l)
+  -- an app's page, and the look into it
+  on.gold = nil D.StoreOpen("set:BiSShop:gold") now = now + 5 D.Paint()
+  local lf = D.storeLive() ok(lf and lf.shown and lf.cut.scale > 0.5 and lf.cut.scale < 1 and lf.cut.clips and lf.h == D.H and lf.cut.h < D.H * 0.7 and #lf.pieces > 0, "the page itself as the phone lays it out, smaller, cut off where the picture ends", lf and lf.cut.scale)
+  local function inside(kind) for _, w in ipairs(lf.pieces) do if w.shown and w.kind == kind then return w end end end
+  ok(inside("title").a.text == "Gold" and inside("row").a.text == "a line of gold pretend" and sample == 0, "with its pretend things in it, taken out again", inside("row").a.text)
+  ok(not inside("gear") and not inside("home") and not inside("close") and not inside("clock") and not inside("back") and not inside("out"), "none of the phone's own keys on it")
+  local over = true for _, w in ipairs(lf.pieces) do if w.shown and w.level >= lf.cover.level then over = false end end ok(over and lf.cover.mouse ~= false, "and something over all of it: nothing on it can be pressed") lf.cover.scripts.OnClick(lf.cover) ok(touched == 0 and D.page == D.STORE, "a press on it does nothing while it is not yours")
+  ok(D.defs["BiSShop:gold"].errors == nil and not on.gold and D.surf == D.mainSurf and D.page == D.STORE and not D.trying, "looked at, not switched on; the phone is where it was")
+  ok(find("big").a.text == "GET" and row("Needs: Prices") and row("Needs: Prices").b.text == "you have it", "GET, and what it needs")
+  local before = D.paints D.LiveShow() ok(not lf.shown, "gone when the page has none") now = now + 5 D.Paint()
+  click(find("big")) ok(on.gold and find("big").a.text == "OPEN" and row("Take it off the phone") and row("Settings"), "GET: the key says OPEN, and it can go again")
+  now = now + 5 D.Paint() lf.cover.scripts.OnClick(lf.cover) ok(D.page == "BiSShop:gold", "yours: a press on the picture opens it", D.page) ok(not lf.shown, "and the picture is gone") click(find("back")) ok(D.page == D.STORE and find("title").a.text == "Gold", "back: its page", D.page)
+  click(row("Settings")) ok(D.page == "set:BiSShop:gold" and row("On the home screen"), "its settings, and its place on home there") click(row("On the home screen")) ok(D.Store().apps["BiSShop:gold"] == false and row("On the home screen").pill.a.text == "OFF", "hidden") click(row("On the home screen")) click(find("back")) ok(D.page == D.STORE and find("title").a.text == "Gold", "back again: the store", D.page)
+  click(row("Take it off the phone")) ok(not on.gold and find("big").a.text == "GET", "off")
+  -- drawn once for a while, however often the phone is painted; its rows stand still
+  do local n, p = 0, D.defs["BiSShop:gold"].page local keep = p.rows p.rows = function(...) n = n + 1 return keep(...) end now = now + 5 D.StoreOpen("set:BiSShop:gold") for _ = 1, 10 do D.Paint() end
+    ok(n == 1 and lf.shown, "ten paints: looked into once", n) now = now + 3 D.Paint() ok(n == 2, "and again after a while", n) p.rows = keep ok(lf.list == nil, "no list that glides in a picture") end
+  -- somebody else's, with pretend rows of its own; and one of another BiS addon that knows how it is switched on
+  do local A, was, addons = BiSDeckAPI, D.Store().guests, _G.C_AddOns _G.C_AddOns = nil A.Register("NetLog", { key = "main", name = "Net Log", about = "Nets.", page = { rows = function() return {} end }, store = { sample = function(tab) return { { text = "|cffff0000pretend|r net " .. tab, right = "3" } } end } })
+    now = now + 5 D.StoreOpen("NetLog:main") D.Paint() ok(inside("row") and inside("row").a.text == "pretend net 1" and find("big").a.text == "GET", "its own pretend rows, cleaned", inside("row") and inside("row").a.text) D.defs["NetLog:main"] = nil
+    local up D.Register{ owner = "BiSPal", key = "x", name = "Pal", about = "p", state = function() return up and "on" or "off" end, turnOn = { word = "TURN ON", fn = function() up = true end }, page = { rows = function() return { { text = "pal" } } end } }
+    D.StoreOpen("BiSPal:x") ok(find("big").a.text == "GET" and not up, "off: GET") click(find("big")) ok(up and find("big").a.text == "OPEN", "GET = its own way of being switched on") D.defs["BiSPal:x"], D.sorted = nil, nil D.Store().guests, _G.C_AddOns = was, addons end
+  -- one that breaks when it is looked at
+  local saidN = #said D.StoreOpen("set:BiSShop:bad") D.Paint() ok(D.defs["BiSShop:bad"].errors == nil and not D.defs["BiSShop:bad"].parked and #said == saidN and D.liveBad:find("needs its addon", 1, true), "it breaks when looked at: not counted, not told", D.liveBad) D.Paint() ok(count("hero") == 0 and not lf.shown, "no picture of it, its words do", count("hero"))
+  -- without a page
+  D.StoreOpen("set:BiSShop:key") ok(count("hero") == 0 and find("big").a.text == "GET", "no page, no picture") click(find("big")) click(find("big")) ok(D.page == "set:BiSShop:key", "OPEN = its settings") click(find("gear")) ok(D.page == D.STORE, "and DONE is back in the store", D.page)
+  -- all of them, the search, the keys
+  D.StoreOpen(nil, 2) ok(find("row", 1).a.text == "Bad" and find("row", 2).a.text == "Gold" and side(row("Lamp")).a.text == "OPEN" and side(row("Gold")).a.text == "GET", "all of them A to Z, the key says what it does")
+  click(side(row("Gold"))) ok(on.gold and D.page == D.STORE and side(row("Gold")).a.text == "OPEN", "GET in the list") click(side(row("Gold"))) ok(D.page == "BiSShop:gold", "OPEN too", D.page)
+  local function hits(w) local o = {} for _, e in ipairs(D.StoreSearch(w)) do o[#o + 1] = e.name end return table.concat(o, " ") end
+  ok(hits("LA") == "Lamp Late" and hits("make gold") == "Gold Late" and hits("what nav") == "Nav" and hits("zzz") == "", "typed: a name, what it is for, what it says", hits("LA") .. "/" .. hits("make gold"))
+  D.page = "home" D.trail = {} D.StoreOpen(nil, 2) click(find("gear")) ok(D.page == "home", "DONE: home", D.page)
+  -- only the settings were asked for
+  D.Close() D.OpenSettings(nil, true) for i = 1, count("settile") do if find("settile", i).a.text == "Apps" then click(find("settile", i)) break end end
+  ok(D.page == D.STORE and D.visit and D.Store().open == false, "a visit: the store too, and the save does not say open") click(find("back")) ok(D.page == "settings", "back: the settings", D.page) D.StoreOpen(nil, 2) click(find("gear")) ok(not D.frame.shown and not D.visit, "DONE: all of it gone")
+  -- an old friend is asked nothing; every size
+  D.Store().shop = nil for _, k in ipairs({ "nav", "gold", "lamp", "bad", "key" }) do on[k] = true end D.Show() D.StoreOpen() ok(find("title").a.text == "Store" and D.Store().shop.ready, "five on already: nobody new")
+  D.fight = true ok(D.StoreOpen() == false, "not in a fight") D.fight = nil
+  for _, z in ipairs({ { 220, 300 }, { 260, 462 }, { 400, 760 } }) do for _, id in ipairs({ "set:BiSShop:gold", "set:BiSShop:nav" }) do for _, t in ipairs({ "dark", "glass", "cards" }) do D.SetTheme(t) now = now + 5 D.StoreOpen(id) D.Size(z[1], z[2]) ok(find("big") and find("title"), id .. " at " .. z[1] .. " " .. t) end end end
+  D.Store().shop = { role = "heal" } local keepNew = D.StoreNew D.StoreNew = function() return true, 0 end
+  for _, t in ipairs({ "glass", "cards", "quiet" }) do for _, mode in ipairs({ "light", "dark" }) do D.SetTheme(t) D.SetLook("mode", mode) D.Size(300, 620) D.StoreOpen() D.Paint() local r, g, b = D.Kit.rgb("fill")
+    ok(seg("Heal").bg.mid.r == r and seg("Heal").a.tone == "onFill" and seg("Tank").a.tone == "ink2", "what you picked is lit like a switch that is on: " .. t .. " " .. mode) end end
+  D.StoreNew = keepNew D.Store().shop = { ready = true } D.SetLook("mode", nil)
+  D.SetTheme("dark") D.Size(300, 620) now = now + 5 D.StoreOpen("set:BiSShop:nav") D.Paint()
+  if Cost and Cost.Count then local c = Cost.Count(function() for _ = 1, 10 do D.Paint() end end) print(("   cost: ten paints of an app's page in the store = %d calls"):format(c)) ok(c <= 9000, "BUDGET: the look into it is not drawn again each time", c) end
+  D.page = "home" D.Paint()
+  for k in pairs(D.defs) do D.defs[k] = nil end for k, v in pairs(keepDefs) do D.defs[k] = v end
+  _G.GetTime, _G.UnitLevel, D.setFrom, D.Store().shop, D.sorted, D.setList, D.familyMap = keepT, keepL, keepF, keepShop, nil, nil, nil
 end
 
 -- CARD SIZES, DRAWN (Arn, 22 Nov: "smarty size them for live cards")
@@ -1497,13 +1582,9 @@ do
   t0 = t0 + 11 D.Paint() t0 = t0 + 11 D.Paint()
   ok(card("B").h > card("A").h, "then the urgent one is the large one", card("B").h .. " " .. card("A").h)
   -- your own pick
-  D.Open("BiSDeck:apps") click(find("tab", 2)) D.Size(320, 760)
-  local rowB
-  for i = 1, count("row") do if find("row", i).a.text == "B" then rowB = i end end
-  local side
-  for _, p in ipairs(D.frame.pieces) do if p.shown and p.kind == "side" and rowB and p.pts[1][5] == find("row", rowB).pts[1][5] then side = p end end
-  ok(side and side.a.text == "AUTO", "Apps > CARDS: its size", side and side.a.text)
-  click(side) ok(D.SizePick("BiSSize:b") == "S", "a click: small")
+  D.StoreOpen("BiSSize:b") D.Size(320, 760)
+  for i = 1, count("seg") do local x = find("seg", i) if x and x.a.text == "S" then click(x) break end end
+  ok(D.SizePick("BiSSize:b") == "S", "its page in the store: small", D.SizePick("BiSSize:b"))
   D.page = "home" D.Size(280, 620)
   ok(card("B").w < 150, "and it is", card("B").w)
   for _ = 1, 3 do D.SetSize("BiSSize:b", "auto") end
@@ -2450,9 +2531,9 @@ do  -- THE APPS AS WORDS, ROUND CORNERS (Deck MINOR 9, 21 Dec 2026, Arn: "i like
   ok(D.page == "BiSWords:w1", "a word opens its app", D.page)
   D.page = "home" D.Paint()
   local g = find("gear")
-  ok(g and g.a.text == "SETTINGS" and g.w >= 60 and g.bg.a and g.bg.a > 0, "the foot says SETTINGS, on a button you can see", g and g.a.text)
+  ok(g and g.a.text == "STORE" and g.w >= 60 and g.bg.a and g.bg.a > 0, "the foot of home says STORE, on a button you can see", g and g.a.text)
   click(g)
-  ok(D.page == "switches" and find("gear").a.text == "DONE", "SETTINGS opens them; the same key says DONE", find("gear").a.text)
+  ok(D.page == D.STORE and find("gear").a.text == "DONE", "STORE opens it; the same key says DONE", find("gear").a.text)
   click(find("gear"))
   ok(D.page == "home", "and back")
   D.Store().sw.words = false D.Paint()
@@ -2649,7 +2730,7 @@ do
   D.trail, D.page = {}, "home"
   D.Show() D.Size(300, 620)
   ok(not D.HasSettings(), "nobody handed settings in yet")
-  click(find("gear")) ok(D.page == "switches", "then SETTINGS is the phone's own switches, as before") click(find("back")) ok(D.page == "home")
+  D.Open("BiSDeck:settings") ok(D.page == "settings", "the word Settings on home opens the phone's own") click(find("settile", 1)) ok(D.page == "switches", "its switches") click(find("back")) click(find("back")) ok(D.page == "home", "and home again", D.page)
   local onA, sound, look, less = true, false, 2, 5
   D.SettingsFrom("BiSOne", function() return {
     { key = "own", name = "Addon", about = "The addon.", own = true, rows = function() return {} end },
@@ -2660,22 +2741,19 @@ do
   } end)
   D.SettingsFrom("BiSBad", function() error("no list") end)
   local before = #said
-  D.page = "home" D.Dirty(true) click(find("gear"))
-  ok(D.page == "settings" and count("settile") == 4 and find("title").a.text == "Settings", "SETTINGS: a tile for the phone and each tool; a list that breaks takes nothing with it", count("settile"))
+  D.page = "home" D.Dirty(true) D.Open("BiSDeck:settings")
+  ok(D.page == "settings" and count("settile") == 4 and find("title").a.text == "Settings", "Settings: the phone's own, the addon's, and the way to the apps; a list that breaks takes nothing with it", count("settile"))
   ok(#said == before + 1, "(and is said once)", #said - before)
-  ok(find("kicker").a.text == "1 OF 1 ON", "how many are on", find("kicker").a.text)
+  ok(find("kicker").a.text == "THE PHONE'S OWN", "whose they are", find("kicker").a.text)
   local own, a = find("settile", 3), find("settile", 4)
   ok(own.a.text == "Addon" and own.a.tone == "gold" and own.b.text == "" and not (own.dot and own.dot.shown) and not own.hush, "the addon's own page: gold, no lamp, nothing to switch")
-  ok(a.dot.shown and a.b.text == "" and a.tip:find("The first.", 1, true) and a.tip:find("turn it off", 1, true), "on: a dot; what it does under the mouse", a.tip)
-  a.scripts.OnClick(a, "RightButton")
-  a = find("settile", 4)
-  ok(onA == false and a.b.text == "OFF" and not a.dot.shown and a.a.tone == "dim", "a right-click: off, said in a word", a.b.text)
-  a.scripts.OnClick(a, "RightButton") ok(onA == true, "and on")
-  click(find("settile", 4))
+  ok(a.a.text == "Apps" and not a.hush, "a tool is no tile here: Apps leads to them") click(a)
+  ok(D.page == D.STORE and find("tab", 2).a.tone ~= nil and D.defs[D.STORE].tab == 2 and count("row") > 3, "to all of them", D.page) click(find("back")) ok(D.page == "settings", "back: the settings", D.page)
+  D.StoreOpen(nil, 2) D.storeS.words = "alpha" D.Paint() click(find("row", 1)) ok(find("title").a.text == "Alpha" and find("row", 1).a.text == "Settings", "an app's page there: its settings") click(find("row", 1))
   ok(D.page == "set:BiSOne:a" and find("title").a.text == "Alpha" and count("row") == 4, "a click: its page", D.page)
   local r1, r2, r3 = find("row", 1), find("row", 2), find("row", 3)
   ok(r1.a.text == "Switched on" and r1.pill.shown and r1.pill.a.text == "ON" and r1.b.text == "", "the tool's switch first: a pill, its word on it")
-  ok(r2.pill.shown and r2.pill.a.text == "OFF" and r2.c.text == "It rings" and not r2.v, "a setting with its few words and a pill, no chip")
+  ok(r2.pill.shown and r2.pill.a.text == "OFF" and r2.c.text == "It rings" and not (r2.v and r2.vb.shown), "a setting with its few words and a pill, no chip")
   ok(count("seg") == 3 and find("seg", 2).lit and not find("seg", 1).lit and r3.a.text == "Look" and r3.b.text == "" and not (r3.v and r3.v.shown), "a choice: all of them in sight, the one that counts lit")
   ok(find("seg", 1).pts[1][5] > r3.pts[1][5] - r3.h and find("seg", 1).level > r3.level, "inside its row, over it")
   click(r2) ok(sound == true and find("row", 2).pill.a.text == "ON", "a press flips it")
@@ -2690,7 +2768,8 @@ do
   ok(left == 0, "no pill or dot left behind on another page", left)
   -- the ways out
   D.page = "set:BiSOne:a" D.Dirty(true)
-  click(find("back")) ok(D.page == "settings", "back: the tiles")
+  click(find("back")) ok(D.page == D.STORE and find("title").a.text == "Alpha", "back: its page in the store, where you came from") click(find("back")) ok(count("row") == 1, "back: the list, as you left it")
+  D.OpenSettings("BiSOne:a") click(find("back")) ok(D.page == "settings", "asked for from outside: back to the settings")
   click(find("settile", 1)) ok(D.page == "switches" and find("title").a.text == "The phone", "the first tile: the phone's own switches")
   click(find("back")) ok(D.page == "settings", "back from those: the tiles too")
   click(find("back")) ok(D.page == "home", "back again: home")
@@ -4017,7 +4096,7 @@ do
   click(find("gear")) on = false D.Dirty(true) D.Paint() click(find("gear")) on = true ok(D.page == "BiSClean:a" or D.page == "settings" or D.page == "home", "switched off meanwhile: no error", D.page)
   D.page = "BiSClean:b" D.Dirty(true) D.Paint() ok(count("tab") == 0, "one tab left: none", count("tab"))
   D.page = "BiSClean:c" D.Dirty(true) D.Paint() ok(count("tab") == 2 and count("key") == 2, "an app without settings keeps what it has", count("tab"))
-  click(find("gear")) ok(D.page == "settings", "its SETTINGS = everybody's", D.page) D.setApp = "BiSClean:a"
+  click(find("gear")) ok(D.page == D.STORE and find("title").a.text == "Clean c", "its SETTINGS = its page in the store", D.page) D.setApp = "BiSClean:a"
   D.OpenSettings(nil) ok(D.setApp == nil, "asked for from outside: no app to go back to") D.page = "home"
 
   -- rows
@@ -4170,8 +4249,8 @@ do
   end
   local function names(l) local o = {} for _, a in ipairs(l or {}) do o[#o + 1] = a.name end return table.concat(o, " ") end
   ok(names(D.Find("farm")) == "Farm" and names(D.Find("map")) == "Map Maps" and names(D.Find("does")) == "Farm Map Nav Rides", "typed: the part itself", names(D.Find("map")))
-  local listed for _, r in ipairs(D.AppRows and D.AppRows() or {}) do if r.text == "Maps" then listed = true end end
-  ok(D.AppRows and not listed, "the Apps page has the parts, not the family")
+  local listed, part for _, e in ipairs(D.StoreList()) do if e.name == "Maps" then listed = true elseif e.name == "Nav" then part = true end end
+  ok(part and not listed, "the store has the parts, not the family")
   -- opened: the first, then the one you used last
   D.Show() D.Open("Fm:maps") ok(D.page == "Fm:nav", "opens its first part", D.page)
   local m = D.Model() ok(#m.parts == 3 and m.partAt == 1 and m.parts[2].word == "Boats" and m.kicker == "ON THE WAY", "the parts that are on, in their order", m.parts and #m.parts)

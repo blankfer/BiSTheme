@@ -29,7 +29,7 @@ local function node(kind, parent)
   function M:GetHeight() return self.h or 0 end
   function M:SetAlpha(a) self.alpha = a end
   function M:GetAlpha() return self.alpha end
-  function M:SetScale() end
+  function M:SetScale(k) self.drawnAt = k end
   function M:GetScale() return 1 end
   function M:GetEffectiveScale() return 1 end
   function M:SetFrameLevel(l) self.level = l end
@@ -76,7 +76,7 @@ function UnitGUID() return "p" end
 date = function(f) return f == "%H" and "20" or f:find("%A", 1, true) and "Wednesday, December 23" or "16:16" end
 RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
 
-for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckFamily.lua", "DeckStatus.lua", "DeckRing.lua", "DeckLive.lua", "DeckTalk.lua", "DeckNotify.lua", "DeckWall.lua", "DeckPins.lua", "DeckWindows.lua" }) do assert(loadfile(f))() end
+for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckFamily.lua", "DeckStatus.lua", "DeckRing.lua", "DeckLive.lua", "DeckTalk.lua", "DeckNotify.lua", "DeckWall.lua", "DeckPins.lua", "DeckWindows.lua", "DeckAPI.lua", "DeckStore.lua", "DeckStorePage.lua" }) do assert(loadfile(f))() end
 local T = BiSTheme
 local D = T.Deck
 local store = {}
@@ -101,19 +101,21 @@ T.DECK_LOGIN = true
 
 local out = {}
 local LAYER = { BACKGROUND = 0, BORDER = 1, ARTWORK = 2, OVERLAY = 3, HIGHLIGHT = 4 }
+local function eff(f) local k = 1 while f and f ~= ROOT do k = k * (f.drawnAt or 1) f = f.parent end return k end      -- (only a page in the store is drawn smaller; the phone's own SIZE is not)
 local box
 function box(f)
   if f == ROOT or not f.pts then return ROOT.x, ROOT.y, ROOT.w, ROOT.h end
   local l, r, t, b, cx, cy
+  local s = eff(f)
   for p, a in pairs(f.pts) do
     local x, y, w, h = box(a[1])
-    local ax, ay = x + w * AT[a[2]][1] + a[3], y + h * AT[a[2]][2] - a[4]
+    local ax, ay = x + w * AT[a[2]][1] + a[3] * s, y + h * AT[a[2]][2] - a[4] * s
     local k = AT[p]
     if k[1] == 0 then l = ax elseif k[1] == 1 then r = ax else cx = ax end
     if k[2] == 0 then t = ay elseif k[2] == 1 then b = ay else cy = ay end
   end
-  local w, h = f.w or 0, f.h or 0
-  if f.kind == "FontString" then w, h = l and r and r - l or f:GetStringWidth(), t and b and b - t or f.px * 1.15 end
+  local w, h = (tonumber(f.w) or 0) * s, (tonumber(f.h) or 0) * s      -- (a piece may keep something of its own under that name)
+  if f.kind == "FontString" then w, h = l and r and r - l or f:GetStringWidth() * s, t and b and b - t or f.px * 1.15 * s end
   if l and r then w = r - l elseif l then r = l + w elseif r then l = r - w else l = (cx or 0) - w / 2 end
   if t and b then h = b - t elseif t then b = t + h elseif b then t = b - h else t = (cy or 0) - h / 2 end
   return l, t, w, h
@@ -151,7 +153,7 @@ local function draw(root, ox, oy, name)
       if f.kind == "FontString" then
         if f.text and f.text ~= "" then
           put(('<div style="%sdisplay:flex;align-items:%s;justify-content:%s;color:%s;font:%.1fpx \'Arial Narrow\',Arial;line-height:1.15;white-space:%s;overflow:%s;text-align:%s"><span>%s</span></div>'):format(at, f.justV == "TOP" and "flex-start" or "center",
-            f.just == "RIGHT" and "flex-end" or f.just == "LEFT" and "flex-start" or "center", rgba(f.col, a), f.px, f.wrap and "normal" or "nowrap", (f.wrap or not (l and r)) and "visible" or "hidden", (f.just or "center"):lower(), esc(f.text)))
+            f.just == "RIGHT" and "flex-end" or f.just == "LEFT" and "flex-start" or "center", rgba(f.col, a), f.px * eff(f), f.wrap and "normal" or "nowrap", (f.wrap or not (l and r)) and "visible" or "hidden", (f.just or "center"):lower(), esc(f.text)))
         end
       elseif f.tex and tostring(f.tex):find("^walls/") then    -- (a real picture: its cut, or turned over)
         local c = f.co or { 0, 1, 0, 1 }
@@ -196,6 +198,7 @@ chat("blue", "blue") chat("green", "green")
 D.Register{ owner = "Pic", key = "list", name = "Messages", hidden = true, page = { kicker = function() return "3 new" end, find = function() return { hint = "a name, or words", get = function() return "" end, set = function() end } end,
   rows = function() local o = {} for i, x in ipairs({ { "Totemguy Storm", "can you get me 20 candles?", "NEW 2" }, { "Test Friend", "You: omw", "now" }, { "Priestess Light", "ty!", "12 min" }, { "Mike", "you on tonight?", "3 h" }, { "Somebody Withalongname", "lf crusader, my mats, 10g tip if you can do it now", "2 d" } }) do
     o[i] = { text = x[1], sub = x[2], right = x[3], ink = i == 1 and "gold" or "dim", pic = "Interface\\Icons\\INV_Letter_15", dot = ({ "red", "good", "gold", "dim" })[i], verb = ">", face = { key = x[1], display = i ~= 4 and 5486 or nil }, act = { word = "read", peek = true, fn = print } } end return o end } }
+local can = D.WinCan
 D.WinCan = function(id) local d = D.defs[id] return d and d.page and d or nil end      -- (these pages are hidden ones, and still show POP OUT)
 D.ART.wifi, D.ART.bed, D.ART.battery, D.ART.sign = "art/Wifi", "art/Bed", "art/Battery", "art/Sign"      -- (BiSTools' Media/Phone, as png)
 D.OnEvent("PLAYER_LOGIN")
@@ -406,6 +409,58 @@ if arg[2] == "kinds" then
     D.WinOut("Pic:nav", nil, "phone") D.WinPaint("Pic:nav", true) draw(D.winSurfs["Pic:nav"].frame, x, y, "Maps, a phone") D.WinClose("Pic:nav")
     D.WinOut("Pic:rides", true) D.WinDrop() draw(D.winSurfs["Pic:rides"].frame, x + 340, y, "dragged out: asked") D.AskEnd() D.WinClose("Pic:rides")
     y = y + 600
+  end
+end
+-- the store (`lua dev/picture.lua out.html store`): the tools' own words and facts, a few real-looking pages, every step of it
+if arg[2] == "store" then
+  out = {}
+  for id, d in pairs(D.defs) do if d.owner == "Pic" then D.defs[id] = nil end end
+  local NS = { DeckPages = {}, Registry = {} }
+  assert(loadfile("../BiSTools/Tools/Store.lua"))("BiSTools", NS)
+  assert(loadfile("../BiSTools/Tools/PhoneSettings.lua"))("BiSTools", NS)
+  local NAME = { nav = "Nav", rides = "Rides", farm = "Farm", map = "Map", gold = "Gold", flip = "Flipper", recipes = "Recipes", shop = "Shop", processing = "Processing", mail = "Mail", bank = "Bank", consumes = "Consumes", bosses = "Bosses", codex = "Codex", recap = "Recap",
+    innervate = "Innervate", windfury = "Windfury", pvp = "PvP", bg = "BG", rivals = "Rivals", xp = "XP", messages = "Messages", jobs = "Jobs", party = "Party", social = "Social", alts = "Alts", sounds = "Sounds", town = "Town" }
+  local on, PAGE = {}, {
+    nav = { kicker = function() return "on the way" end, boxes = function() return { { "YARDS", 412 }, { "LEFT", "1:10" }, { "STOPS", "3 / 5", "accent" } } end, rows = function() return { item("Mailbox", "120 yd", "accent"), item("Innkeeper", "160 yd"), item("Flight master", "240 yd") } end, big = function() return { word = "GO", fn = nop } end },
+    gold = { kicker = function() return "an hour" end, boxes = function() return { { "TODAY", "84g", "gold" }, { "AN HOUR", "31g", "gold" }, { "RUNS", 4 } } end, rows = function() return { item("Scarlet Monastery", "38g", "gold"), item("Maraudon", "29g", "gold"), item("Zul'Farrak", "22g", "gold"), item("Sold at the auction house", "51g", "gold") } end },
+    rides = { kicker = function() return "timed by your guild" end, boxes = function() return { { "NEXT", "0:58", "gold" }, { "AT THE DOCK", 0 }, { "TIMED", "2 / 3", "accent" } } end, rows = function() return { { text = "To Undercity", sub = "zeppelin", right = "0:58", ink = "accent" }, { text = "To Grom'gol", sub = "zeppelin", right = "2:58" }, { text = "To Ratchet", sub = "boat", right = "?" } } end },
+    messages = { find = function() return { hint = "a name, or words", get = function() return "" end, set = nop } end, rows = function() return { { text = "Test Friend", sub = "can you make the 15 agi on gloves?", right = "now", face = { key = "a", display = 1 }, act = { fn = nop } }, { text = "Little Gnomeface", sub = "You: omw", right = "3 h", face = { key = "b", display = 1 }, act = { fn = nop } }, { text = "Tall Elfperson", sub = "ty!", right = "1 day", face = { key = "c", display = 1 }, act = { fn = nop } } } end },
+  }
+  local keys = {} for k in pairs(NAME) do keys[#keys + 1] = k end table.sort(keys)
+  for _, k in ipairs(keys) do
+    local p = PAGE[k] or { kicker = function() return "x" end, rows = function() return { item("One line of it", "12"), item("Another", "3") } end }
+    p.title = function() return NAME[k] end
+    D.Register{ owner = "BiSTools", key = k, name = NAME[k], about = (NS.DeckPages.WORDS[k] or {})[2], quietOff = true, state = function() return on[k] and "on" or "off" end, page = p, card = k == "gold" and { when = "news", lines = function() return { "GOLD" } end } or nil }
+  end
+  D.SettingsFrom("BiSTools", function() local l = { { key = "general", name = "Addon", own = true, rows = function() return {} end } }
+    for _, k in ipairs(keys) do l[#l + 1] = { key = k, name = NAME[k], about = (NS.DeckPages.WORDS[k] or {})[2], on = function() return on[k] end, set = function(v) on[k] = v end, rows = function() return { { text = "Loud", sw = true, flush = true } } end, app = function() return "BiSTools:" .. k end, shop = NS.Store.FACTS[k] } end return l end)
+  BiSDeckAPI.Register("FishLog", { key = "main", name = "Fish Log", about = "Every catch you made, and where.", page = { rows = function() return { { text = "Oily Blackmouth", right = "31" }, { text = "Firefin Snapper", right = "12" } } end },
+    store = { wants = { "gold", "level" }, needs = "Fishing", tells = "Nothing", news = "Counts the pools you fished." } })
+  function UnitLevel() return 60 end
+  D.StoreHand()
+  D.WinCan, D.setFrom["Pic"] = can, nil
+  D.sorted, D.setList, D.familyMap = nil, nil, nil
+  local clock = 100 function GetTime() return clock end
+  local y = 60
+  for _, l in ipairs({ { "glass", "dark" }, { "glass", "light" }, { "cards", "light" }, { "dark" }, { "quiet", "dark" } }) do
+    D.SetTheme(l[1]) D.SetLook("mode", l[2])
+    for k in pairs(on) do on[k] = nil end
+    D.Store().shop, D.page, D.trail = nil, "home", {}
+    local x = 30
+    local function shot(name) clock = clock + 10 D.Dirty(true) D.Paint() D.Paint() draw(D.frame, x, y, name) x = x + 345 end
+    D.Show() shot(l[1] .. " " .. (l[2] or "") .. " - just installed")
+    D.StoreOpen() shot("GET APPS")
+    D.Store().shop = { role = "heal", wants = { gold = true, way = true, people = true } } shot("picked")
+    for _, e in ipairs(D.StorePicks(true)) do on[e.key] = true end D.Store().shop.ready = true
+    D.page = "home" shot("GET ALL: home")
+    on.nav, on.rides = nil, nil
+    D.StoreOpen(nil, 1) shot("the next time: STORE")
+    D.StoreOpen(nil, 2) shot("all of them")
+    D.StoreOpen("set:BiSTools:gold") shot("an app you have")
+    on.messages = nil D.StoreOpen("set:BiSTools:messages") shot("one you do not")
+    D.StoreOpen("FishLog:main") shot("somebody else's app")
+    D.page = "settings" shot("Settings, on home")
+    y = y + 660
   end
 end
 local fh = assert(io.open(arg[1] or "picture.html", "w"))
