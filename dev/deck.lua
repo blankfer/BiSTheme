@@ -1473,12 +1473,12 @@ do
   _G.C_AddOns = { IsAddOnLoaded = function(x) return here[x] or false end, GetAddOnInfo = function(x) return x, x, "", false, x ~= "BiSShell" and "MISSING" or "DISABLED" end, EnableAddOn = function(x) enabled = x end }
   _G.ReloadUI = function() reloads = (reloads or 0) + 1 end _G.UnitLevel = function() return level end
   D.states = {} D.setFrom = {}
-  local sw = { nav = true, gold = false }
+  local sw, GS = { nav = true, gold = false }, { wants = { "gold" }, needs = "Prices", met = function() return false end }
   D.SettingsFrom("BiSStore", function() return {
     { key = "general", name = "Addon", own = true, rows = function() return {} end },
     { key = "nav", name = "Nav", about = "An arrow.", on = function() return sw.nav end, set = function(v) sw.nav = v end, rows = function() return {} end, app = function() return "BiSStore:nav" end,
       shop = { wants = { "way", "bogus" }, tells = "Nothing", news = ("x"):rep(500), level = "60" } },
-    { key = "gold", name = "Gold", on = function() return sw.gold end, set = function(v) sw.gold = v end, rows = function() return {} end, app = function() return "BiSStore:nobody" end, shop = { wants = { "gold" }, needs = "Prices", met = function() return false end } },
+    { key = "gold", name = "Gold", on = function() return sw.gold end, set = function(v) sw.gold = v end, rows = function() return {} end, app = function() return "BiSStore:nobody" end, shop = GS },
     { key = "plain", name = "arrows", on = function() return true end, set = function() end } } end)
   D.Register{ owner = "BiSStore", key = "nav", name = "Nav", order = 1, page = { rows = function() return {} end } }
   local fish, count = { card = true }, function() return 1 end
@@ -1494,6 +1494,18 @@ do
   local nav, gold, f = get("set:BiSStore:nav"), get("set:BiSStore:gold"), get("FishLog:main")
   ok(nav.state == "have" and nav.app == "BiSStore:nav" and nav.set == "set:BiSStore:nav" and #nav.news == 160 and nav.level == nil and not nav.wants.bogus and nav.needs == nil, "a tool: on, where it opens, its facts cut, a wrong one left out, a missing one nil")
   ok(gold.state == "get" and gold.app == nil and gold.met == false and not D.StoreFits(gold) and D.StoreFits(nav), "a tool that is off; what it needs is not here; no page that is not there")
+  -- (25 Dec: what can be got keeps nobody out, and its page has a key that says where)
+  do local how = 0
+    local e = { met = false, needs = "Prices" } ok(not D.StoreFits(e), "needs what you cannot get: not for you") e.how = function() end ok(D.StoreFits(e), "needs what you can get: still offered")
+    GS.how = function() how = how + 1 end D.setList = nil
+    ok(D.StoreFits(get("set:BiSStore:gold")), "the tool: offered") D.StoreOpen("set:BiSStore:gold")
+    local r for _, x in ipairs(D.Model().rows) do if x.text == "Needs: Prices" then r = x end end
+    ok(r and r.act.word == "HOW" and r.sub == "Not here yet" and r.right == nil, "its page: HOW") r.act.fn() ok(how == 1, "the key runs it")
+    GS.how = function() error("theirs") end D.setList = nil D.StoreOpen("set:BiSStore:gold") for _, x in ipairs(D.Model().rows) do if x.text == "Needs: Prices" then r = x end end
+    r.act.fn() ok(true, "theirs breaks: no error of ours")
+    GS.how, GS.met = function() end, function() return true end D.setList = nil D.StoreOpen("set:BiSStore:gold") for _, x in ipairs(D.Model().rows) do if x.text == "Needs: Prices" then r = x end end
+    ok(r.right == "you have it" and not r.act, "it is here: no key")
+    GS.how, GS.met = nil, function() return false end D.setList = nil D.StoreEnd() end
   ok(f.state == "get" and f.from == "FishLog" and f.needs == "Fishing" and f.news == "Counts pools." and f.met == true and f.isNew and f.frame == nil and f.text == "7", "a guest: who made it, words only", tostring(f.needs) .. "/" .. tostring(f.news))
   ok(D.StoreFits(f), "level 30: for you") level = 5 ok(not D.StoreFits(f), "level 5: too low") level = 41 ok(not D.StoreFits(f), "41: past it") level = 30
   -- GET and off again
