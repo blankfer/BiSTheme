@@ -3336,11 +3336,11 @@ do
   ok(D.WallNow().key == "a" and D.SetWall("b") == false and D.WallNow().key == "a", "the first one that is yours; one that is not is refused")
   local rows = D.WallRows() ok(#rows == 4 and rows[1].act.word == "LOCK" and rows[2].right == "ON" and rows[3].text == "Third" and rows[4].right == "LOCKED" and rows[4].sub == "Do it: 3 of 5" and not rows[4].act, "yours first; the list says what earns the rest, and how far you are", rows[4].sub)
   D.walls[2].hint = "Be kind" rows = D.WallRows() ok(rows[4].text == "A secret one" and rows[4].sub == "Be kind" and not rows[4].tip:find("Do it", 1, true), "a secret one: only its hint", rows[4].text) D.walls[2].hint = nil
-  -- three clicks
-  D.Paint() ok(home().tip:find("Three quick clicks"), "the bar says so") D.Open("BiSWall:p") D.defs["BiSWall:p"].tab = 2 D.Paint()
+  -- two clicks
+  D.Paint() ok(home().tip:find("Two quick clicks"), "the bar says so") D.Open("BiSWall:p") D.defs["BiSWall:p"].tab = 2 D.Paint()
   three(1) ok(D.page == "home" and not D.locked, "three slow ones are three times home") D.Open("BiSWall:p") D.defs["BiSWall:p"].tab = 2 D.Paint()
-  click(home()) ok(D.page == "home", "the first one goes home at once") D.Paint() now = now + 0.1 click(home()) now = now + 0.1 ok(not D.locked, "two are not three") click(home())
-  ok(D.Locked() and D.Mine().locked and D.page == "BiSWall:p", "the third locks it, and it remembers the app you were in", D.page)
+  click(home()) ok(D.page == "home", "the first one goes home at once") D.Paint() now = now + 0.1 ok(not D.locked, "one is not two") click(home())
+  ok(D.Locked() and D.Mine().locked and D.page == "BiSWall:p", "the second locks it, and it remembers the app you were in", D.page)
   local k = f.lock
   local function kinds() local t = {} for _, w in ipairs(f.pieces) do if w.shown then t[#t + 1] = w.kind end end table.sort(t) return table.concat(t, ",") end
   ok(k.shown and kinds() == "home,pill" and f.edge:IsShown() and f.rim:IsShown(), "the picture, the pill, the bar - and a body round it in a look without one", kinds())
@@ -3426,7 +3426,12 @@ do
   -- something opens an app: open
   D.Open("BiSWall:p") ok(not D.Locked() and not k.shown and D.Showing("BiSWall:p") and find("big").alpha == 1, "an app that is opened opens the phone, at once")
   D.Lock() beat(1) D.PadBack() ok(not D.Locked(), "the pad's B opens") beat(1)
-  D.Lock() click(home()) ok(not D.Locked(), "so does the bar") beat(1)
+  D.Lock() beat(1) click(home()) ok(not D.Locked(), "so does the bar") beat(1)
+  -- one click too many: a third does not open what the second locked, a second does not take the opened phone home
+  D.Open("BiSWall:p") D.Paint() click(home()) now = now + 0.1 click(home()) ok(D.Locked(), "two lock it") now = now + 0.1 click(home()) ok(D.Locked(), "a third one from the old habit: still locked")
+  k.scripts.OnClick(k, "LeftButton") ok(D.Locked(), "on the picture too") beat(W.tap + 0.05) click(home()) ok(not D.Locked() and D.page == "BiSWall:p", "a click of its own opens it, where you were", D.page)
+  now = now + 0.1 click(home()) now = now + 0.1 click(home()) ok(D.page == "BiSWall:p" and not D.Locked(), "opened with two or three: it stays where you were", D.page)
+  beat(W.tap + 0.05) click(home()) ok(D.page == "home", "after that the bar is home again", D.page) beat(1) D.Open("BiSWall:p") D.Paint()
   D.Close() D.Lock() ok(f.shown and D.Locked(), "locked while it was shut: it shows") D.Unlock(true)
   -- the look: its colours, its ground, the panes
   ok(not (f.glass and f.glass.on), "another look: no glass") D.SetTheme("wall") D.Paint()
