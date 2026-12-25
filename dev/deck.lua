@@ -938,7 +938,10 @@ do
   end
   local w1, at1 = icon("Healing")
   ok(w1 and w1.a.tone == "ink" and (w1.b.text or "") == "", "an addon you have: lit", w1 and w1.a.tone)
-  local w2, at2 = icon("Guild")
+  -- (what is switched off or not here is in the STORE, not on home: Arn's picture of 25 Dec 2026, six gray words on a phone with two apps)
+  ok(icon("Guild") == nil and icon("Gamba") == nil and icon("Nebbinator") == nil, "an addon you do not use is no word on home")
+  D.Store().apps["BiSGuild:app"], D.Store().apps["BiSGamba:app"] = true, true
+  local w2, at2 = icon("Guild") w1, at1 = icon("Healing")
   ok(w2 and w2.a.tone == "dim" and w2.b.text == "OFF" and at2 < at1, "switched off in the game's list: gray, and it says OFF (A to Z: Guild before Healing)", w2 and w2.b.text)
   local w3, at3 = icon("Gamba")
   ok(w3 and w3.a.tone == "dim" and w3.b.text == "GET" and at3 < at2, "not installed: gray, GET (Gamba before Guild)", w3 and w3.b.text)
@@ -980,15 +983,12 @@ do
   -- what is not here has its page in the store, and that is where its gray word goes away
   click(icon("Gamba"))
   local function row(name) for i = 1, count("row") do local w = find("row", i) if w.a.text:find("^" .. name) then return w end end end
-  ok(D.page == D.STORE and find("title").a.text == "BiS Gamba" and find("kicker").a.text == "NOT INSTALLED" and find("big") == nil and find("text").a.text:find("search for BiS Gamba", 1, true), "not installed: its page in the store, and where to get it", find("text").a.text)
+  ok(D.page == D.STORE and row("On the home").pill.a.text == "ON" and find("title").a.text == "BiS Gamba" and find("kicker").a.text == "NOT INSTALLED" and find("big") == nil and find("text").a.text:find("search for BiS Gamba", 1, true), "not installed: its page in the store, and where to get it", find("text").a.text)
   click(row("On the home")) ok(D.Store().apps["BiSGamba:app"] == false, "a click hides it")
-  ok(icon("Gamba") == nil and icon("Nebbinator") ~= nil, "from home")
+  ok(icon("Gamba") == nil and icon("Probe") ~= nil, "from home")
   D.StoreOpen("addon:BiSGamba") click(row("On the home"))
-  ok(icon("Gamba") ~= nil, "and back")
-  D.Store().sw.missing = false
-  ok(icon("Gamba") == nil and icon("Guild") ~= nil and icon("Probe") ~= nil, "the switch: none you do not have")
-  D.StoreOpen("addon:BiSGamba") click(row("On the home"))
-  ok(icon("Gamba") ~= nil and icon("Guild") ~= nil and icon("Nebbinator") == nil, "showing one by hand shows that one, the others stay away") D.Store().sw.missing, D.Store().apps["BiSGamba:app"] = nil, nil
+  ok(icon("Gamba") ~= nil and icon("Nebbinator") == nil, "and back, that one alone")
+  for _, g in ipairs(D.SWITCHES) do for _, x in ipairs(g[2]) do ok(x[1] ~= "missing", "no switch for it any more") end end D.Store().apps["BiSGamba:app"] = nil
   -- a tool of ours that nobody gets in a store is in its list all the same, to hide it
   D.StoreOpen(nil, 2) ok(row("Probe") and not row("Store") and not row("Settings"), "every app is on the list, the phone's own words are not")
   -- NO FIRST-VISIT CARD (Arn, 24 Nov: "i hate when you click an app you gotta click the yellow buttons"): a page that
@@ -1587,6 +1587,41 @@ do
   -- drawn once for a while, however often the phone is painted; its rows stand still
   do local n, p = 0, D.defs["BiSShop:gold"].page local keep = p.rows p.rows = function(...) n = n + 1 return keep(...) end now = now + 5 D.StoreOpen("set:BiSShop:gold") for _ = 1, 10 do D.Paint() end
     ok(n == 1 and lf.shown, "ten paints: looked into once", n) now = now + 3 D.Paint() ok(n == 2, "and again after a while", n) p.rows = keep ok(lf.list == nil, "no list that glides in a picture") end
+  -- IT GOES WITH THE LIST (25 Dec 2026, Arn: "when i scroll down the picture stays on top")
+  do local p = D.defs["BiSShop:nav"].page
+    now = now + 5 D.Size(300, 420) D.StoreOpen("set:BiSShop:nav") D.Paint()
+    local l, hero, words, cut = D.list, find("hero"), find("text"), lf.cut
+    local function topOf(w) return -w.pts[#w.pts][5] end
+    local function cutAt() return topOf(hero) - (D.frame.list.off or 0) - cut.pts[#cut.pts][5] * cut.scale end      -- (where the picture's window begins on the phone)
+    ok(l and l.max > 40 and hero.home == D.frame.list.body and words.home == D.frame.list.body and topOf(hero) == l.y and topOf(words) > topOf(hero) + hero.h and topOf(find("row")) == l.y + l.pad and l.pad > hero.h, "the picture and its words lie on the sheet, over the first row", l and l.max)
+    local whole, first = cut.h * cut.scale, l.first
+    ok(cut.shown and math.abs(cutAt() - (topOf(hero) + D.STOREVIEW.pad)) < 0.01, "not scrolled: all of the picture")
+    -- half way: pushed by hand, a frame at a time
+    D.GlideBy(1) D.glide.raw, D.glide.to, D.glide.v = 40, 40, 0 D.GlideTick(0.001)
+    ok(D.frame.list.off == 40 and cut.shown and math.abs(cutAt() - (l.y - D.GLIDE.edge)) < 0.01 and math.abs(cut.h * cut.scale - (whole - (40 - D.STOREVIEW.pad - D.GLIDE.edge))) < 0.01, "slid 40: it is cut at the list's edge, and lower by as much", cut.h * cut.scale)
+    ok(math.abs(lf.pts[#lf.pts][5] * cut.scale - (40 - D.STOREVIEW.pad - D.GLIDE.edge)) < 0.01, "its page goes up in it, it is not squeezed", lf.pts[#lf.pts][5])
+    ok(l.first == first and l.on[1], "the first row is under it: still there")
+    wheel(D.frame, -30) local m = D.list
+    ok(m.px == m.max and m.px > 0 and math.abs(-find("hero").pts[#find("hero").pts][5] - (m.y - m.px)) < 0.01, "at the end: painted where it lies", m.px)
+    wheel(D.frame, 30) hero = find("hero") ok(D.list.px == 0 and cut.shown and math.abs(cut.h * cut.scale - whole) < 0.01 and lf.shown, "back at the top: the picture whole again", cut.h * cut.scale)
+    -- a long list: gone altogether, and here again on the way back without a paint
+    local rows = D.defs[D.STORE].page.rows D.defs[D.STORE].page.rows = function(...) local o = rows(...) for i = 1, 30 do o[#o + 1] = { text = "more " .. i } end return o end
+    D.Paint() wheel(D.frame, -30) ok(not cut.shown and D.list.first > 1 and D.list.px > D.list.pad, "far down: no picture, no first row", D.list.px)
+    now = now + 9 local n, keepR = 0, p.rows p.rows = function(...) n = n + 1 return keepR(...) end D.Paint() ok(n == 0, "and out of sight it is not drawn", n) p.rows = keepR
+    -- (a row's own height over the top, the picture still over it: the first row is in sight, on the way up, on the way down and painted there)
+    local function at(px) D.GlideBy(px > 20 and -1 or 1) D.glide.raw, D.glide.to, D.glide.v = px, px, 0 D.GlideTick(0.001) end
+    local low = D.list.high[1] + 6 at(low) ok(low < D.list.pad and cut.shown and D.list.first == 1 and D.list.on[1], "on the way back it is there, and the first row", D.list.first)
+    D.skip = D.ListSkip(D.list, low) D.glide = nil D.Paint() ok(math.abs(D.list.px - low) < 0.01 and D.list.first == 1 and D.list.on[1] and not D.list.on[1].cut, "painted there: the first row too", D.list.first)
+    at(low + 1) ok(D.list.first == 1 and D.list.on[1], "and slid on: it stays", D.list.first)
+    D.defs[D.STORE].page.rows = rows D.glide = nil D.skip = 0 D.Size(300, 620) end
+  -- one owner's saved table only (a pretend new phone), and what the folded phone says then
+  do local a, b, was = {}, { deck = { at = 99, theme = "quiet" } }, D.store
+    D.Register{ owner = "BiSOne", key = "s", name = "One", hidden = true, store = function() return a end, page = { rows = function() return {} end } } D.Register{ owner = "BiSTwo", key = "s", name = "Two", hidden = true, store = function() return b end, page = { rows = function() return {} end } }
+    D.alone, D.store = "BiSOne", nil ok(D.Store() == a.deck and D.Store().theme == nil, "alone: its own") a.deck.theme = "x" D.Save() ok(b.deck.theme == "quiet" and b.deck.at == 99, "and nobody else's is written")
+    D.alone, D.store = nil, nil ok(D.Store() == b.deck or D.Store() == a.deck, "else: the newest") D.Save() ok(a.deck == b.deck, "in all of them")
+    D.defs["BiSOne:s"], D.defs["BiSTwo:s"], D.sorted, D.store = nil, nil, nil, was
+    local keepNew, card = D.StoreNew, D.HeadCard D.HeadCard = function() end D.StoreNew = function() return true, 0 end D.HeadPaint(D.Foot()) ok(D.foot.b.said == D.NEWPHONE, "a new phone: it asks you in", D.foot.b.said)
+    D.StoreNew = function() return true, 2 end D.HeadPaint(D.foot) ok(D.foot.b.said == "nothing needs you", "some on it: as ever") D.StoreNew, D.HeadCard = keepNew, card end
   -- somebody else's, with pretend rows of its own; and one of another BiS addon that knows how it is switched on
   do local A, was, addons = BiSDeckAPI, D.Store().guests, _G.C_AddOns _G.C_AddOns = nil A.Register("NetLog", { key = "main", name = "Net Log", about = "Nets.", page = { rows = function() return {} end }, store = { sample = function(tab) return { { text = "|cffff0000pretend|r net " .. tab, right = "3" } } end } })
     now = now + 5 D.StoreOpen("NetLog:main") D.Paint() ok(inside("row") and inside("row").a.text == "pretend net 1" and find("big").a.text == "GET", "its own pretend rows, cleaned", inside("row") and inside("row").a.text) D.defs["NetLog:main"] = nil
