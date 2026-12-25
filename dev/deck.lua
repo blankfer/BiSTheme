@@ -51,6 +51,7 @@ local function node(kind, parent, template)
   function M:SetColorTexture(r) if type(r) ~= "number" then error("SetColorTexture wants numbers", 2) end self.r, self.tex = r, nil end
   function M:SetWordWrap(v) self.wrap = v end
   function M:IsTruncated() return self.cut or false end
+  function M:GetUnboundedStringWidth() return MEASURE and MEASURE(self.text, self.size or 11) end     -- (MEASURE nil = the client does not say)
   function M:SetText(t) self.laid = self.wrap if t ~= nil and type(t) ~= "string" then error("SetText wants words, got " .. type(t), 2) end calls = calls + 1 self.text = t end
   function M:GetText() return self.text end
   function M:SetFont(_, s) if type(s) ~= "number" then error("SetFont wants a size", 2) end self.size = s end
@@ -4806,6 +4807,46 @@ do
   big = "43 yd" D.Paint() D.ReelSpin(v) ok(s.n == 3 and not s[4].shown, "two digits: three reels", s.n) big = "Arrived" D.Paint() D.ReelSpin(v) ok(s.n == 3, "no digits: three")
   if Cost and Cost.Count then local nc = Cost.Count(function() clock = clock + 1 / 60 D.ReelTick(v) end) ok(nc <= 250, "BUDGET: a frame of them", nc) end
   _G.GetTime, _G.PlaySound, D.REELS, D.Store().reels = keepT, keepS, nil, nil D.defs["BiSReel:n"], D.sorted, D.page = nil, nil, "home" D.Paint()
+end
+
+-- A ROW'S WORDS FIT THEIR ROOM (25 Dec 2026, the probe on Arn's phone: seven lines ended in "..."), measured with the real letters
+do
+  local widths = dofile("dev/widths.lua")
+  local keepW, keepTheme = D.W, D.Store().theme
+  _G.MEASURE = widths
+  local list = {}
+  D.Register{ owner = "BiSFit", key = "p", name = "Fit", page = { rows = function() return list end } }
+  local full = "Hunter, Stranglethorn Vale and the Arena, seen 11 min"
+  local function press() return { word = "look", peek = true, fn = function() end } end
+  local function draw(r) list = { r, { text = "Other", sub = "x" } } D.page = "BiSFit:p" D.Dirty(true) D.Paint() return find("row", 1) end
+  -- where the client puts them: the words' left end, the word at the right with its key, 6 between them
+  local function over(w) local x for _, q in ipairs(w.c.pts) do if q[1] == "LEFT" then x = q[4] end end
+    local e for _, q in ipairs(w.b.pts) do if q[1] == "RIGHT" then e = q[4] end end
+    local room = w.w + e - (w.b.text ~= "" and widths(w.b.text, w.b.size) or 0) - 6 - x
+    return math.max(widths(w.c.text, w.c.size), widths(w.a.text, w.a.size)) - room, room end
+  for _, theme in ipairs({ "dark", "glass", "cards", "quiet" }) do
+    D.SetTheme(theme)
+    D.W = 260
+    local w = draw{ text = "Longname Withsurnames", sub = full, bits = { "Hunter", "Stranglethorn Vale and the Arena", "seen 11 min" }, right = "GRIEFER", tip = "What it is", act = press() }
+    ok(w.c.text == "Hunter" or w.c.text == "Hunter, Stranglethorn Vale and the Arena", theme .. ": the last parts go, whole", w.c.text)
+    ok(over(w) <= 0, theme .. ": and what is left fits", over(w))
+    ok(w.tip == full .. "\nWhat it is", theme .. ": the whole line is under the mouse", w.tip)
+    w = draw{ text = "Some Name", sub = full, bits = { "Hunter", "Stranglethorn Vale and the Arena", "seen 11 min" }, right = "PAL", tip = "What it is", side = { word = "REMOVE", fn = function() end } }
+    ok(over(w) <= 0 and w.c.text ~= full, theme .. ": a key of its own at the right takes room too", over(w))
+    w = draw{ text = "Some Name", sub = "level 58, trinket, you wear 1", bits = { "level 58", "trinket", "you wear 1" }, tip = "Blue", act = press() }
+    ok(w.c.text == "level 58, trinket, you wear 1" and w.c.size == 11 and w.tip == "Blue", theme .. ": with room nothing changes", w.c.text .. " " .. w.c.size)
+    w = draw{ text = "Longname Withsurnames", sub = full, right = "GRIEFER", act = press() }
+    ok(w.c.text == full and w.c.size == 11, theme .. ": a line that is one piece stays itself (the client ends it in ...)", w.c.size)
+  end
+  ok(not find("row", 1).c.dots and draw{ text = "A", sub = full, dots = true }.c.dots and not draw{ text = "A", sub = full }.c.dots, "a line that may end in dots says so, and only that one")
+  -- just too wide at 11: a size down, nothing left out
+  local w, seen for n = 20, 110 do
+    w = draw{ text = "Some Name", sub = ("i"):rep(n) .. " end", bits = { ("i"):rep(n), "end" }, right = "NOW", act = press() }
+    if w.c.size == 10 then seen = w.c.text == ("i"):rep(n) .. " end" and over(w) <= 0 break end
+  end
+  ok(seen, "a size smaller before anything is left out")
+  _G.MEASURE, D.W = nil, keepW
+  D.defs["BiSFit:p"], D.sorted, D.page = nil, nil, "home" D.SetTheme(keepTheme or "dark") D.Paint()
 end
 
 -- THE GUARD KNOWS ITS OWN NUMBER (24 Dec 2026: DeckLayout stepped aside for any copy from 18 on and called itself 21)

@@ -36,3 +36,5 @@ e026288636bedfb4 5 minimap Minimap.lua
 68b3e911270cc845 5 rez RezComm-1.0.lua
 cffd2d7831f259e5 2 scene Scene.lua
 0af0b55f6a10b191 4 look Settings.lua
+== 2 2026-12-25
+7b06886da967aa18 56 phone Deck.lua
