@@ -34,6 +34,7 @@ local function node(kind, parent)
   function M:GetEffectiveScale() return 1 end
   function M:SetFrameLevel(l) self.level = l end
   function M:GetFrameLevel() return self.level end
+  function M:StartMoving() end function M:StopMovingOrSizing() end
   function M:SetColorTexture(r, g, b, a) self.col, self.solid, self.tex = { r, g, b, a or 1 }, true, nil end
   function M:CreateMaskTexture() local m = node("Mask", self) return m end
   function M:AddMaskTexture(m) self.mask = m end
@@ -68,13 +69,14 @@ function CreateFrame(kind, name, parent) local f = node(kind, parent or ROOT) if
 UIParent = ROOT ROOT.GetWidth = function() return 1800 end ROOT.GetHeight = function() return 1200 end ROOT.shown = true
 UISpecialFrames, issecretvalue = {}, nil
 function GetTime() return 100 end
+function GetCursorPosition() return 500, 500 end
 function GetServerTime() return 1000 end
 function InCombatLockdown() return false end
 function UnitGUID() return "p" end
 date = function(f) return f == "%H" and "20" or f:find("%A", 1, true) and "Wednesday, December 23" or "16:16" end
 RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
 
-for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckFamily.lua", "DeckStatus.lua", "DeckRing.lua", "DeckLive.lua", "DeckNotify.lua", "DeckWall.lua", "DeckWindows.lua" }) do assert(loadfile(f))() end
+for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckFamily.lua", "DeckStatus.lua", "DeckRing.lua", "DeckLive.lua", "DeckNotify.lua", "DeckWall.lua", "DeckPins.lua", "DeckWindows.lua" }) do assert(loadfile(f))() end
 local T = BiSTheme
 local D = T.Deck
 local store = {}
@@ -351,6 +353,33 @@ if arg[2] == "glide" then
       draw(D.frame, 30 + (i - 1) * 300, y, l[1] .. " - " .. at .. " rows on")
     end
     y = y + 540
+  end
+end
+-- the pop-outs: the question, and one app as each kind (`lua dev/picture.lua out.html kinds`)
+if arg[2] == "kinds" then
+  out = {}
+  D.ART.wifi = nil
+  D.Register{ owner = "Pic", key = "rides", name = "Rides", store = function() return store end,
+    card = { prio = function() return 5 end, lines = function() return { "ZEPPELIN IN", "", "To Undercity", "0:58", "gold" } end },
+    page = { settings = "Pic:a", kicker = function() return "timed by your guild" end, boxes = function() return { { "NEXT", "0:58", "gold" }, { "AT THE DOCK", 0 }, { "TIMED", "2 / 3", "accent" } } end,
+      rows = function() return { { text = "To Undercity", sub = "zeppelin, 88% sure", right = "0:58", ink = "accent" }, { text = "To Grom'gol Base Camp", sub = "zeppelin, 91% sure", right = "2:58", ink = "accent" }, { text = "To Ratchet", sub = "boat", right = "?", ink = "dim" } } end } }
+  local y = 60
+  for _, l in ipairs({ { "glass", "dark" }, { "cards", "light" }, { "dark" }, { "quiet", "dark" } }) do
+    D.SetTheme(l[1]) D.SetLook("mode", l[2])
+    for id in pairs(D.Wins()) do D.WinClose(id) end
+    D.page = "Pic:rides" D.Show() D.Paint() D.Ask("Pic:rides") D.Paint()
+    draw(D.frame, 30, y, l[1] .. ": the question") D.AskEnd()
+    local x = 370
+    for _, k in ipairs(D.KINDS) do
+      D.WinOut("Pic:rides", nil, k) local s = D.winSurfs["Pic:rides"] D.WinPaint("Pic:rides", true) draw(s.frame, x, y, D.KIND[k]) x = x + s.W + 40
+      D.WinClose("Pic:rides")
+    end
+    for i, id in ipairs({ "Pic:con", "Pic:nav", "Pic:blue" }) do
+      D.WinOut(id, nil, "bar") D.WinPaint(id, true) draw(D.winSurfs[id].frame, x - 360, y + 100 + i * 90, id) D.WinClose(id)
+    end
+    D.WinOut("Pic:nav", nil, "phone") D.WinPaint("Pic:nav", true) draw(D.winSurfs["Pic:nav"].frame, x, y, "Maps, a phone") D.WinClose("Pic:nav")
+    D.WinOut("Pic:rides", true) D.WinDrop() draw(D.winSurfs["Pic:rides"].frame, x + 340, y, "dragged out: asked") D.AskEnd() D.WinClose("Pic:rides")
+    y = y + 600
   end
 end
 local fh = assert(io.open(arg[1] or "picture.html", "w"))

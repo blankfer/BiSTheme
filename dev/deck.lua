@@ -1061,103 +1061,126 @@ do
   ok(not card("FARM") and mob == "Magra", "x: the card goes, the farming does not")
   D.Open("BiSFarm:farm") click(find("row", 1)) click(find("back"))
   ok(card("FARM"), "used again: there again")
-  -- dragged out
+  -- POP OUT AS WHAT? (Arn, 24 Dec: "we just ask what kind of window they want iphone clone just enough space a small command bar"; DeckPins.lua)
+  assert(loadfile("DeckWindows.lua"))() D.Paint()
+  local id, F = "BiSFarm:farm", nil
+  local function on(k, i) local n0 = 0 for _, x in ipairs(F.frame.pieces) do if x.shown and x.kind == k then n0 = n0 + 1 if n0 == (i or 1) then return x end end end end
+  local function sheet(i) return D.askFrame.pieces[i + 2] end      -- (1 a phone, 2 just enough, 3 a bar)
   local w = card("FARM")
   cx, cy = 500, 400
   w.scripts.OnDragStart(w)
-  local pf = D.pinFrames["BiSFarm:farm"]
-  ok(pf and pf.shown and pf.isMoving and D.IsPinned("BiSFarm:farm"), "dragged: it comes out under the mouse")
-  do  -- its own lines, under its words
-    local keepL = def.card.lines
-    local h0 = pf.h
-    def.card.lines = function() return { "FARM", "", mob, "3 up", "good", list = { { "timed by Frankadank Sithlord", "0% sure" }, { "Spot 2", "0:40" } } } end
-    D.PinPaint("BiSFarm:farm")
-    ok(pf.l1.shown and pf.l1.a.text == "timed by Frankadank Sithlord" and pf.l1.b.text == "0% sure" and pf.l2.shown and not pf.l3.shown and pf.h == h0 + 2 * D.PIN_LINE + 4 and pf.b1.shown, "pulled out: its own lines too", pf.h)
-    def.card.lines = keepL
-    D.PinPaint("BiSFarm:farm")
-    ok(not pf.l1.shown and pf.h == h0, "none: as small as before")
-  end
-  ok(pf.parent == UIParent, "its own frame, not the deck's")
-  ok(w.shown and w.kind == "card", "the deck is not painted under the drag (the dragged piece must hear its end)")
+  F = D.winSurfs[id]
+  ok(F and F.frame.shown and F.frame.isMoving and D.IsOut(id) and F.kind == "hug", "a card dragged: its app comes out under the mouse, just enough")
+  ok(w.shown and w.kind == "card" and not D.asking, "the phone is not painted under the drag, nothing asked yet")
+  F.frame.GetPoint = function() return "TOPLEFT", UIParent, "BOTTOMLEFT", 480, 420 end
   w.scripts.OnDragStop(w)
-  ok(not pf.isMoving and D.Pins()["BiSFarm:farm"][4] == 12 and D.pinHeld == nil, "let go: it stays there, kept")
-  ok(card("FARM") and card("FARM").a.text == "On your screen" and #keysOf("cardout") >= 1, "the deck: a slot that says so, never twice", card("FARM") and card("FARM").a.text)
-  ok(pf.body.a.text == "Magra" and pf.b1.shown and pf.b1.a.text == "STOP" and pf.b2.a.text == "SPOTS" and not pf.b3.shown, "it shows the card and its plain buttons, not the secure one", pf.body.a.text)
-  click(pf.b2)
-  ok(fired.spots and mob == "Magra", "its buttons work")
-  n = 5 D.pinRoot.scripts.OnUpdate(D.pinRoot, 1.1)
-  ok(pf.body.b.text == "5 up", "it lives on its own beat", pf.body.b.text)
-  D.Hide()
-  ok(pf.shown, "the deck closed: it stays")
-  n = 4 D.pinRoot.scripts.OnUpdate(D.pinRoot, 1.1)
-  ok(pf.body.b.text == "4 up", "and lives on")
-  click(pf.open)
-  ok(D.frame.shown and D.page == "BiSFarm:farm", "OPEN: the app, on the deck")
-  D.page = "home" D.Hide()
-  click(pf.body)
-  ok(D.frame.shown and D.page == "BiSFarm:farm", "a click on it: the same")
+  ok(not F.frame.isMoving and D.Wins()[id].pos[4] == 420 and D.winHeld == nil, "let go: it stays there, kept")
+  ok(not card("FARM") and not card("On your"), "the phone: no card of it, and no card that says so either")
+  ok(D.asking and D.asking.win and D.askFrame.shown and D.askFrame.parent == F.frame and D.askFrame.pieces[1].a.text == "Keep Farm as", "and it asks, beside the window", D.askFrame.pieces[1].a.text)
+  ok(sheet(1).a.text == "Phone" and sheet(2).a.text == "Just enough" and sheet(3).a.text == "Bar", "three kinds, in words") for i = 1, 3 do ok(sheet(i).w >= 60 and sheet(i).h >= 60 and sheet(i).mouse, "big enough to hit") end
+  ok(D.KindKept(id) == nil, "nothing is remembered before you pick")
+  click(sheet(3))
+  ok(F.kind == "bar" and F.H == D.BAR.h and F.frame.h == D.BAR.h and not D.asking and not D.askFrame.shown and D.KindKept(id) == "bar", "a bar: one line, remembered", F.H)
+  ok(on("barwords").a.text == "Magra" and on("barwords").b.text == n .. " up" and on("barkey").a.text == "STOP", "what matters, its number, its one key", on("barwords").a.text)
+  ok(on("close") and on("kind") and not on("row") and not on("title") and not on("tab") and not F.frame.corner.shown and #F.frame.pieces >= 4, "and nothing else but the kind key and x")
+  do -- nothing on it covers anything else, all of it inside
+    local all = {} for _, x in ipairs(F.frame.pieces) do if x.shown then all[#all + 1] = x end end
+    table.sort(all, function(a, b) return a.at[2] < b.at[2] end)
+    for i, x in ipairs(all) do ok(x.at[3] >= 0 and x.at[3] + x.h <= F.H and x.at[2] + x.w <= F.W and (i == 1 or all[i - 1].at[2] + all[i - 1].w <= x.at[2]), "a bar's parts beside each other", x.kind) end
+  end
+  n = 5 D.winRoot.scripts.OnUpdate(D.winRoot, 1.1) ok(on("barwords").b.text == "5 up", "it lives on its own beat", on("barwords").b.text)
+  D.Hide() ok(F.frame.shown, "the phone shut: it stays") n = 4 D.winRoot.scripts.OnUpdate(D.winRoot, 1.1) ok(on("barwords").b.text == "4 up", "and lives on")
+  on("barwords").scripts.OnDragStart(on("barwords")) ok(F.frame.isMoving, "held anywhere on it, it goes along") on("barwords").scripts.OnDragStop(on("barwords")) ok(not F.frame.isMoving and not D.asking, "let go: asked once is enough")
+  -- the key that goes round the kinds, and stays under the mouse
+  D.Show() D.Size(300, 700)
+  local at = { r = 900, t = 600 }
+  F.frame.GetPoint = nil F.frame.GetRight = function() return at.r end F.frame.GetTop = function() return at.t end F.frame.GetLeft = function() return at.r - F.W end
+  local set = F.frame.SetPoint F.frame.SetPoint = function(self, a, r, b, x, y) if a == "TOPRIGHT" then at.r, at.t = x, y end return set(self, a, r, b, x, y) end
+  local function key() local k = on("kind") return at.r - F.W + k.at[2], at.t - k.at[3] end
+  local x0, y0 = key()
+  local went = {}
+  for _ = 1, 6 do
+    ok(on("kind").tip == "Make it: " .. D.KIND[D.KindNext(F.kind)]:lower() and on("kind").signs[D.KindNext(F.kind)].shown and not on("kind").signs[F.kind], "it shows what comes next", on("kind").tip)
+    for _, x in ipairs(F.frame.pieces) do x.signs = x.kind == "kind" and x.signs or nil end
+    click(on("kind")) went[#went + 1] = F.kind
+    local x, y = key() ok(math.abs(x - x0) < 0.01 and math.abs(y - y0) < 0.01, "the key stays under the mouse", F.kind .. " " .. x - x0 .. " " .. y - y0)
+    ok(D.KindKept(id) == F.kind and D.Wins()[id].kind == F.kind and D.surf == D.mainSurf, "and it is remembered")
+    for _, x in ipairs(F.frame.pieces) do if x.shown and x.kind == "kind" then x.signs = nil end end D.WinPaint(id, true)
+  end
+  ok(table.concat(went, " ") == "phone hug bar phone hug bar", "a phone, just enough, a bar, and round again", table.concat(went, " "))
+  D.WinKind(id, "phone")
+  ok(F.W == 300 and F.H == 700 and not F.hug and not (F.frame.rim and F.frame.rim.shown) and not F.frame.corner.shown, "a phone: as big as the phone; an old look has no body, neither has it", F.W .. "x" .. F.H)
+  ok(on("home") and on("kind") and on("close") and not on("gear") and not on("size") and not on("code") and not on("out") and #on("tab").a.text > 0 and on("row"), "its page, a home bar, no settings, nothing to pop out")
+  D.Size(300, 640) D.WinPaint(id) ok(F.H == 640, "the phone made lower: its likeness too", F.H)
+  D.SetTheme("glass") D.WinPaint(id, true) ok(F.frame.rim.shown and F.frame.edge.shown and D.frame.rim.shown, "in the new looks: with the phone's body")
+  ok(on("pill") and not on("pill").act and on("clock") and not on("clock").act and not on("clock").mouse and not (on("status") and on("status").mouse) and on("title").at[3] > on("pill").at[3], "in the new looks: clock and pill, and they press nothing")
+  ok(on("kind").at[2] + on("kind").w <= on("close").at[2] and on("title").at[2] + on("title").w <= on("kind").at[2] and on("kind").at[3] >= on("clock").at[3] + on("clock").h, "its two keys beside the title")
+  do local gx, gy = key() for _ = 1, 3 do click(on("kind")) local x, y = key() ok(math.abs(x - gx) < 0.01 and math.abs(y - gy) < 0.01, "here too the key stays under the mouse", F.kind .. " " .. x - gx .. " " .. y - gy) end end
+  for _, x in ipairs(F.frame.pieces) do if x.shown and x.at and x.at[3] < on("title").at[3] - 2 then ok(not x.act and not x.mouse, "nothing above its title can be pressed", x.kind) end end
+  D.WinKind(id, "hug") ok(not F.frame.rim.shown and not F.frame.edge.shown and F.frame.corner.shown and F.hug, "just enough again: no body left on it") D.SetTheme("dark")
+  F.frame.SetPoint, F.frame.GetRight, F.frame.GetTop, F.frame.GetLeft = nil, nil, nil, nil
+  -- a size of your own outlives the other kinds
+  D.Wins()[id].w, D.Wins()[id].h = 340, 390 F.W = nil D.WinPaint(id, true) D.WinKind(id, "bar") D.WinKind(id, "hug") ok(F.W == 340 and F.H == 390, "pulled at, made a bar, made a window: the size you gave it", F.W .. "x" .. F.H)
+  D.Wins()[id].w, D.Wins()[id].h = nil, nil F.W = nil D.WinPaint(id, true)
+  -- a click on the bar's words = more of it
+  D.WinKind(id, "bar") click(on("barwords")) ok(F.kind == "hug" and on("row") and D.KindKept(id) == "bar", "a click on its words: more of it, and a bar is still what you picked") D.WinKind(id, "bar")
+  D.Open(id) ok(F.kind == "hug" and D.KindKept(id) == "bar", "the app asked for while it is a bar: more of it, never nothing") D.WinKind(id, "bar")
   -- a fight
   GAME.fight = true fire("PLAYER_REGEN_DISABLED")
-  ok(pf.shown and pf.alpha == D.PIN_FIGHT and pf.mouse == false and pf.body.mouse == false and pf.x.mouse == false, "a fight: readable, clicks go through")
-  pf.scripts.OnDragStart(pf)
-  ok(not pf.isMoving, "and it does not move")
-  D.Store().sw.pinfight = false D.PinsPaint()
-  ok(not pf.shown, "the switch: gone in a fight")
-  GAME.fight = false fire("PLAYER_REGEN_ENABLED")
-  ok(pf.shown and pf.alpha == 1 and pf.mouse == true, "after it: back")
-  D.Store().sw.pinfight = nil
-  pf.scripts.OnDragStart(pf) ok(pf.isMoving, "dragged again")
-  GAME.fight = true fire("PLAYER_REGEN_DISABLED")
-  ok(not pf.isMoving and D.pinHeld == nil, "a pull ends the drag")
-  GAME.fight = false fire("PLAYER_REGEN_ENABLED")
-  pf.scripts.OnDragStart(pf) down = false D.pinRoot.scripts.OnUpdate(D.pinRoot, 0.1)
-  ok(not pf.isMoving and D.pinHeld == nil, "a button let go that nobody told us about: the drag ends") down = true
-  -- themes
-  D.SetTheme("light")
-  ok(pf.bg.r > 0.9 and pf.body.a.col < 0.2, "it wears the theme", pf.bg.r)
-  D.SetTheme("dark")
-  -- closed: back
-  D.page = "home" D.Show()
-  click(pf.x)
-  ok(not pf.shown and not D.IsPinned("BiSFarm:farm") and card("FARM") and card("FARM").a.text == "Magra", "x: back in the deck, still live")
-  -- OUT without dragging (the pad, the keyboard); dropped on the deck = back
-  click(keysOf("cardout")[1])
-  local any for id in pairs(D.Pins()) do any = id end
-  ok(any, "OUT does what the drag does", any)
-  D.PinBack(any)
-  w = card("FARM") w.scripts.OnDragStart(w)
-  over = true
-  D.frame.IsMouseOver = function() return over end
-  w.scripts.OnDragStop(w)
-  ok(not D.IsPinned("BiSFarm:farm") and not pf.shown, "dropped on the deck: back in it")
-  over = false
-  -- nothing left: the card and the pin go by themselves
-  D.PinOut("BiSFarm:farm")
-  ok(pf.shown, "out again")
-  click(pf.b1)
-  ok(stopped == 1 and not pf.shown and not D.IsPinned("BiSFarm:farm"), "STOP: nothing to show any more, the pin goes")
-  D.page = "home" D.Paint()
-  ok(not card("FARM"), "and the card")
-  -- nothing to say for now: hidden, its place kept
+  ok(F.frame.shown and F.frame.alpha == D.FIGHT_ALPHA and not F.frame.mouse and not on("barwords").mouse and not on("close").mouse, "a fight: faint, clicks go through")
+  F.frame.scripts.OnDragStart(F.frame) ok(not F.frame.isMoving and not D.WinKind(id, "hug") and F.kind == "bar", "and it neither moves nor changes")
+  GAME.fight = false fire("PLAYER_REGEN_ENABLED") ok(F.frame.alpha == 1 and on("barwords").mouse, "after it: back")
+  -- nothing to say on its card: the page's own words, it never goes away by itself
+  click(on("barkey")) ok(stopped == 1 and F.frame.shown and D.IsOut(id) and on("barwords").a.text == "Magra" and not (on("barkey") and on("barkey").a.text == "STOP"), "STOP: the card has nothing more to say, the bar says its page", on("barwords").a.text)
+  click(on("close")) ok(not F.frame.shown and not D.IsOut(id), "x: back into the phone")
+  -- asked once: from now on it comes out as you had it
+  D.page = "home" D.Open(id) click(find("out")) ok(F.frame.shown and F.kind == "bar" and not D.asking and D.page == "home", "out again: a bar at once, nothing asked") D.WinClose(id)
+  -- never asked: the question on the phone, from POP OUT
+  D.KindKeep(id, nil) D.Open(id) click(find("out"))
+  ok(D.asking and not D.asking.win and not D.IsOut(id) and D.askFrame.parent == D.frame and D.askFrame.pieces[1].a.text == "Pop Farm out as" and D.askFrame.w <= D.W, "POP OUT: it asks first", D.askFrame.pieces[1].a.text)
+  ok(D.askFrame.level > D.frame.level + 8 and D.askFrame.level < D.LEVEL + 40, "over the page, under a window", D.askFrame.level)
+  do local it = D.PadItems() ok(#it == 4, "the pad: its three kinds and x, nothing behind", #it) D.PadBack() ok(not D.asking and D.page == id, "B: not now, the page stays") end
+  click(find("out")) click(D.askFrame.pieces[2]) ok(not D.asking and not D.askFrame.shown and not D.IsOut(id) and D.KindKept(id) == nil, "x: not now")
+  click(find("out")) D.page = "home" D.Paint() ok(not D.asking and not D.askFrame.shown, "you went on: the question goes")
+  D.Open(id) click(find("out")) D.Hide() ok(not D.asking, "the phone shut: too") D.Show() D.Open(id)
+  click(find("out")) GAME.fight = true fire("PLAYER_REGEN_DISABLED") ok(not D.asking and not D.PopOut(id) and not D.Ask(id) and not D.askFrame.shown, "a fight: too, and none is asked in one") GAME.fight = false fire("PLAYER_REGEN_ENABLED")
+  click(find("out")) click(sheet(1)) ok(F.frame.shown and F.kind == "phone" and D.page == "home" and D.KindKept(id) == "phone", "picked: out it comes as that, the phone is free")
+  ok(D.PopOut(id) and F.frame.shown, "asked for again: its window answers") click(on("home")) ok(not D.IsOut(id), "its home bar: back into the phone") D.KindKeep(id, nil)
+  -- a card's own OUT key asks too
+  mob = "Magra" D.Used(def) D.page = "home" D.Paint() click(keysOf("cardout")[1]) ok(D.asking and not D.asking.win, "OUT on a card: it asks too") D.AskEnd()
+  -- dropped on the phone = back
+  w = card("FARM") w.scripts.OnDragStart(w) over = true D.frame.IsMouseOver = function() return over end w.scripts.OnDragStop(w)
+  ok(not D.IsOut(id) and not F.frame.shown and not D.asking and card("FARM"), "dropped on the phone: back in it, nothing asked") over = false
+  -- a button let go that nobody told us about
+  D.WinOut(id) F.frame.scripts.OnDragStart(F.frame) down = false D.winRoot.scripts.OnUpdate(D.winRoot, 0.1) ok(not F.frame.isMoving and D.winHeld == nil, "let go and never told: the drag ends") down = true D.WinClose(id)
+  -- a card with no page: a bar, nobody is asked; and it stays when it has nothing to say
   local rideUp = true
-  D.Register{ owner = "BiSRide", key = "ride", name = "Ride", order = 3, card = { prio = function() return rideUp and 5 or nil end, lines = function() return { "RIDES", "", "Boat", "0:58", "gold" } end }, page = { rows = function() return {} end } }
-  D.PinOut("BiSRide:ride")
-  local rf = D.pinFrames["BiSRide:ride"]
-  ok(rf.shown and not rf.b1.shown, "a card with no buttons")
-  rideUp = false D.pinRoot.scripts.OnUpdate(D.pinRoot, 1.1)
-  ok(not rf.shown and D.IsPinned("BiSRide:ride"), "nothing to say: it steps aside, its place is kept")
-  rideUp = true D.pinRoot.scripts.OnUpdate(D.pinRoot, 1.1)
-  ok(rf.shown, "and comes back")
+  D.Register{ owner = "BiSRide", key = "ride", name = "Ride", order = 3, card = { prio = function() return rideUp and 5 or nil end, lines = function() return { "RIDES", "", "Boat", "0:58", "gold" } end } }
+  local ride = "BiSRide:ride" D.PopOut(ride) F = D.winSurfs[ride]
+  ok(F.frame.shown and F.kind == "bar" and not D.asking and on("barwords").a.text == "Boat" and on("barwords").b.text == "0:58" and not on("kind") and not on("barkey") and on("close"), "a card without a page: a bar at once, no kind key")
+  rideUp = false D.winRoot.scripts.OnUpdate(D.winRoot, 1.1) D.WinPaint(ride, true) ok(F.frame.shown and on("barwords").a.text == "Ride" and on("barwords").b.text == "", "nothing to say: it says its name", on("barwords").a.text) rideUp = true
+  do -- what a bar says, in its order: the app's own words, its card, the picture's number, the first real row, a box, the page's words, its name
+    local fn = function() end
+    local function bar(page, m) m.title = m.title or "Thing" return D.BarOf({ key = "t", id = "T:t", name = "Thing", owner = "T", page = page }, m) end
+    local b = bar({ bar = function() return { text = "Mine", right = "9" } end }, { big = { word = "GO", fn = fn }, rows = { { text = "row" } } })
+    ok(b.text == "Mine" and b.right == "9" and b.button.word == "GO", "its own words, the page's big key")
+    b = bar({}, { hero = { big = "43 yd", small = "Blood" }, rows = { { text = "row" } } }) ok(b.text == "Blood" and b.right == "43 yd", "the picture's number")
+    b = bar({}, { hero = { art = "paint", big = "Title" }, rows = { { text = "HEAD", head = true }, { text = "Sound", sw = true }, { bubble = "them", text = "hi" }, { text = "Flask", right = "2", side = { word = "USE", fn = fn } } } })
+    ok(b.text == "Flask" and b.right == "2" and b.button.word == "USE", "the first row that says something, with its key", b.text)
+    b = bar({}, { rows = {}, boxes = { { "NEXT", 7, "gold" } } }) ok(b.text == "Thing, next" and b.right == "7", "else its first number", b.text)
+    ok(bar({}, { text = "Nothing here. Go there, then come back." }).text == "Nothing here" and bar({}, { text = "Nothing here." }).text == "Nothing here", "a page that explains itself: one sentence")
+    ok(bar({}, {}).text == "Thing" and bar({}, { big = { word = "OLD", old = true, fn = fn } }).button == nil, "else its name; the door to an old window is no key for a bar")
+  end
   -- switched off, and the next login
-  D.Off(true)
-  ok(not rf.shown and D.pinRoot.scripts.OnUpdate == nil, "the deck's tool off: nothing on the screen, nothing runs")
-  D.Off(false)
-  ok(rf.shown and D.pinRoot.scripts.OnUpdate ~= nil, "on: back")
-  rf:Hide() D.Hide()
-  fire("PLAYER_LOGIN")
-  ok(rf.shown and not D.frame.shown, "the next login: the pin is back, the deck stays closed")
-  D.PinBack("BiSRide:ride")
-  ok(D.pinRoot.scripts.OnUpdate == nil, "no pins: no beat")
+  D.Off(true) ok(not F.frame.shown and D.winRoot.scripts.OnUpdate == nil, "the deck's tool off: nothing on the screen, nothing runs")
+  D.Off(false) ok(F.frame.shown and D.winRoot.scripts.OnUpdate ~= nil, "on: back")
+  F.frame:Hide() D.Hide() fire("PLAYER_LOGIN") ok(F.frame.shown and not D.frame.shown, "the next login: it is back, the phone stays closed")
+  D.WinClose(ride) ok(D.winRoot.scripts.OnUpdate == nil, "nothing out: no beat")
+  -- a card pinned before there were kinds: a bar where it stood, once
+  D.Mine().pins = { [ride] = { "CENTER", "CENTER", 12, 34 }, [id] = {} } D.PinsPaint()
+  ok(D.Mine().pins == nil and D.KindOf(ride) == "bar" and D.Wins()[ride].pos[4] == 34 and D.winSurfs[ride].kind == "bar" and D.KindOf(id) == "bar" and D.IsPinned(ride), "an old pinned card: a bar at its place")
+  D.WinClose(ride) D.WinClose(id) D.PinBack(ride)
+  D.defs[ride].page = { rows = function() return {} end } D.Show() mob = nil
   ok(secureMade == 0, "still nothing secure", secureMade)
   -- when a card may come: the Apps page
   D.Show() D.Open("BiSDeck:apps") D.Size(400, 760)
@@ -1254,6 +1277,13 @@ do
   local struck = w.lines[13]
   ok(not (struck and struck.shown), "WiFi on: no stroke")
   lib.enabled = false D.Paint() ok(w.lines[13].shown, "off: a stroke through it") lib.enabled = true D.Paint() ok(not w.lines[13].shown, "and gone again")
+  do -- an app out as a second phone: the same signs, and they press nothing (DeckPins.lua)
+    D.Register{ owner = "BiSSig", key = "a", name = "Signs", page = { rows = function() return { { text = "x" } } end } }
+    D.SetTheme("glass") D.WinOut("BiSSig:a", nil, "phone") local st
+    for _, x in ipairs(D.winSurfs["BiSSig:a"].frame.pieces) do if x.shown and x.kind == "status" then st = x end end
+    ok(st and st.a.text == "50" and not st.act and not st.mouse and find("status").act, "a second phone: the signs are there, only the real one's can be pressed")
+    D.WinClose("BiSSig:a") D.defs["BiSSig:a"], D.sorted = nil, nil D.SetTheme("dark") D.page = "home" D.Paint()
+  end
   local ck = find("clock")
   ok(not (ck.bits and ck.bits[21] and ck.bits[21].shown), "not resting: no bed")
   rest = true D.Paint() ok(find("clock").bits[21].shown and find("status").tip:find("Resting", 1, true), "resting: the bed, and it says so") rest = false
@@ -1724,7 +1754,7 @@ do
   click(wfind(s, "row", 2)) ok(D.frame.shown and D.page == "BiSWin:b", "what it opens opens the phone") click(find("back"))
   -- x, over the phone, home
   click(wfind(s, "close")) ok(not s.frame.shown and not D.IsOut("BiSWin:a"), "x: back into the phone")
-  D.Open("BiSWin:a") click(find("out")) ok(s.frame.shown and D.page == "home", "OUT: out, the phone goes home")
+  D.KindKeep("BiSWin:a", "hug") D.Open("BiSWin:a") click(find("out")) ok(s.frame.shown and D.page == "home", "OUT: out, the phone goes home")
   down, over = true, true
   s.frame.scripts.OnDragStart(s.frame) s.frame.scripts.OnDragStop(s.frame)
   ok(not s.frame.shown and not D.IsOut("BiSWin:a"), "dropped on the phone: back into it")
@@ -1847,9 +1877,14 @@ do
   D.Show() D.Flip("portrait") D.page = "home" lay(D.frame) D.Paint() lay(D.frame) D.Paint()
   local tgt for _, b in ipairs(D.overOf[D.mainSurf] or {}) do if b.attr["*macrotext1"] == "/target party1" then tgt = b end end
   ok(tgt and tgt.piece.kind == "cardbtn", "a live card's secure button", D.overN)
-  D.PinOut("BiSCast:a") local pf = D.pinFrames["BiSCast:a"] lay(pf) D.PinPaint("BiSCast:a")
-  ok(D.overOf[pf] and #D.overOf[pf] == 1 and pf.b1.shown, "and on the pulled-out card")
-  D.PinBack("BiSCast:a") ok(not D.overOf[pf], "back: gone from there")
+  D.WinOut("BiSCast:a", nil, "bar") local pf = D.winSurfs["BiSCast:a"] lay(pf.frame) D.WinPaint("BiSCast:a", true)
+  ok(D.overOf[pf] and #D.overOf[pf] == 1 and D.overOf[pf][1].piece.kind == "barkey", "and on the bar")
+  D.WinClose("BiSCast:a") ok(not D.overOf[pf], "back: gone from there") pf.W = nil
+  do -- the question lies over the page: nothing secure under it
+    D.page = "home" lay(D.frame) D.Paint() local function n1() return D.overOf[D.mainSurf] and #D.overOf[D.mainSurf] or 0 end
+    local before = n1() D.Ask("BiSCast:a") D.askFrame.GetLeft, D.askFrame.GetTop, D.askFrame.GetWidth, D.askFrame.GetHeight = function() return 0 end, function() return 5000 end, function() return 5000 end, function() return 9000 end
+    D.Paint() ok(before > 0 and n1() == 0, "the question: no secure button under it", before .. " > " .. n1()) D.askFrame.GetLeft, D.askFrame.GetTop, D.askFrame.GetWidth, D.askFrame.GetHeight = nil, nil, nil, nil D.AskEnd() D.Paint() ok(n1() == before, "gone: they are back")
+  end
   -- a window, and what it covers
   D.Open("BiSCast:a") lay(D.frame) D.Paint() lay(D.frame) D.Paint()
   D.WinOut("BiSCast:a") local s = D.winSurfs["BiSCast:a"] D.page = "BiSCast:a" s.hug, s.W, s.H = nil, 300, 420 s.frame:SetSize(300, 420) lay(s.frame) D.WinPaint("BiSCast:a", true) lay(s.frame) D.WinPaint("BiSCast:a", true)
