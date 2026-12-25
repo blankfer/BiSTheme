@@ -2595,7 +2595,8 @@ do
     if kind == "PlayerModel" then
       models[#models + 1] = f
       f.sets, f.file = 0, 0
-      local function dress(what) f.sets, f.what = f.sets + 1, what f.file = f:IsShown() and not slow[what] and not blind[what] and 77 or 0 end      -- (hidden: loads nothing)
+      local function dress(what) f.sets, f.what = f.sets + 1, what f.file = f:IsShown() and not slow[what] and not blind[what] and 77 or 0      -- (hidden: loads nothing)
+        if f.file > 0 and f.scripts.OnModelLoaded then f.scripts.OnModelLoaded(f) end end      -- (in its memory: the client says so at once, in the middle of our paint)
       f.ClearModel = function() f.what, f.file = nil, 0 end
       f.SetUnit = function(_, u) assert(type(u) == "string") dress(u) end
       f.SetDisplayInfo = function(_, d) assert(type(d) == "number") dress(d) end
@@ -2628,6 +2629,15 @@ do
     ok(rs[4].faceBack.shown and rs[4].pic.w == F.hole + 1, "somebody nobody knows: the picture, in the same frame", rs[4].pic.w)
   end
   ok(rs[1].how:IsShown() and rs[1].howOn:GetFrameLevel() > rs[1].head:GetFrameLevel(), "the light is over the head, not behind it")
+  -- (Arn, 24 Dec: "when i click back its blank for like 2 secongs": a head that was loaded already asked for a paint inside the paint)
+  local before = #models for _, v in pairs(D.frame.faces) do v.how = nil end D.dirty, D.soon = nil, nil D.Paint() ok(#rowsUp() == 5 and count("title") == 1 and count("back") == 1, "heads that load in the middle of a paint: every row is there", #rowsUp()) ok(#models == before, "the same heads, dressed again") for _, v in ipairs(models) do v.sets = math.min(v.sets, 1) end
+  ok(D.dirty and D.soon and not D.painting, "and what they asked for comes at the next look") D.Paint() ok(not D.dirty and not D.paintAgain, "once")
+  do local keep = D.Model D.Model = function() error("bad day") end ok(not pcall(D.Paint) and not D.painting, "a paint that fails does not lock the phone") D.Model = keep D.Paint() ok(#rowsUp() == 5, "the next one paints") end
+  do -- who leans far forward looks straight ahead
+    local v = rs[3].head who[3].side = 0 v.yaw = nil D.Paint() v.scripts.OnModelLoaded(v) ok(v.yawSet == 0 and rs[1].head.yawSet == D.FACE.side, "a troll: straight ahead; the others turned away", tostring(v.yawSet))
+    rs[3].scripts.OnEnter(rs[3]) for _ = 1, 30 do if v.scripts.OnUpdate then v.scripts.OnUpdate(v, 1 / 60) end end rs[3].scripts.OnLeave(rs[3]) for _ = 1, 30 do if v.scripts.OnUpdate then v.scripts.OnUpdate(v, 1 / 60) end end
+    ok(v.yawSet == 0 and v.scripts.OnUpdate == nil, "the mouse comes and goes: there it stays") who[3].side = nil D.Paint() v.yaw = nil
+  end
   local sets = 0 for _, v in ipairs(models) do sets = sets + v.sets end
   for _ = 1, 5 do D.Paint() end
   local again = 0 for _, v in ipairs(models) do again = again + v.sets end
@@ -3969,6 +3979,34 @@ do
   ok(where({ 3, 5, 4, 3 }) < 20 and where({ 4, 7, 7, 10 }) >= 30, "POP OUT beside short names, under long ones: they are not squeezed for it", where({ 4, 7, 7, 10 }))
   for k in pairs(D.defs) do D.defs[k] = nil end for k, v in pairs(keepDefs) do D.defs[k] = v end
   D.sorted, D.familyMap, D.trail, D.page = nil, nil, {}, "home" st.top, st.familyAt, st.familyPin = {}, nil, nil D.Dirty(true) D.Paint()
+end
+
+-- ONE WAY BACK, ONE WHISPER ONE BUBBLE (24 Dec 2026, his picture of a conversation: "<" beside the name and "< Back" under it; his one whisper in two bubbles)
+do
+  D.SetTheme("glass")
+  local inn, went, long = true, 0, ("word "):rep(50)
+  D.Register{ owner = "BiSBack", key = "a", name = "Inner", page = { title = function() return "Inner" end, rows = function()
+    if not inn then return { { text = "The list" }, { text = "More" } } end
+    return { { mark = "<", text = "Back", act = { word = "back", fn = function() inn = nil went = went + 1 end } }, { bubble = "green", text = long }, { bubble = "them", text = "ok" } } end } }
+  D.Show() D.Open("BiSBack:a") D.Paint()
+  ok(count("row") == 2 and count("back") == 1 and find("row", 1).bubble == "green", "the row that says back is not drawn: the title's own < is it", count("row"))
+  local b = find("row", 1) ok(b.h > T.DECK_L.ROW + 5 * T.DECK_L.LINE2 and b.most >= 7 and b.a.text == long, "250 letters: one bubble, as high as its words", b.h .. " " .. tostring(b.most))
+  click(find("back")) ok(went == 1 and D.page == "BiSBack:a" and find("row", 1).a.text == "The list", "< goes to the list first") click(find("back")) ok(D.page == "home" and went == 1, "then home")
+  inn = true D.WinOut("BiSBack:a") local s = D.winSurfs["BiSBack:a"]
+  local function wf(k) for _, w in ipairs(s.frame.pieces) do if w.shown and w.kind == k then return w end end end
+  ok(wf("back") and wf("title").at[2] >= wf("back").at[2] + wf("back").w, "a window: its page inside has one too, beside the name") click(wf("back")) ok(went == 2 and s.frame.shown and D.page == "home", "and it goes back in that window")
+  D.WinPaint("BiSBack:a", true) ok(not wf("back") and wf("row").a.text == "The list", "none on the first page of a window")
+  D.WinClose("BiSBack:a") D.defs["BiSBack:a"], D.sorted = nil, nil D.page = "home" D.SetTheme("dark") D.Paint()
+end
+
+-- THE GUARD KNOWS ITS OWN NUMBER (24 Dec 2026: DeckLayout stepped aside for any copy from 18 on and called itself 21)
+for line in io.lines("BiSTheme.toc") do
+  local file = line:match("^(Deck%w*%.lua)")
+  if file then
+    local h = io.open(file) local s = h:read("*a") h:close()
+    local a, b = s:match("_MINOR or 0%) >= (%d+) then return end"), s:match("\nT%.DECK%w*_MINOR = (%d+)")
+    ok(a == b, file .. ": the number it steps aside for is its own", tostring(a) .. " / " .. tostring(b))
+  end
 end
 
 -- ONE NAME, ONE FUNCTION (24 Dec 2026: D.Off and D.Fold were each written a second time in a new file and broke the first one)
