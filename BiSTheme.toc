@@ -27,6 +27,7 @@ DeckRing.lua
 DeckLive.lua
 DeckNotify.lua
 DeckWall.lua
+DeckGallery.lua
 DeckStatus.lua
 DeckOff.lua
 DeckFamily.lua

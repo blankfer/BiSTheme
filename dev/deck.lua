@@ -3363,7 +3363,7 @@ do
   local Cost = dofile("../_bisdev/dev/cost.lua")
   local keepT, now, mine, waits = _G.GetTime, 70000, { b = false }, 0
   _G.GetTime = function() return now end
-  assert(loadfile("DeckWall.lua"))()
+  assert(loadfile("DeckWall.lua"))() assert(loadfile("DeckGallery.lua"))()
   D.Register{ owner = "BiSWall", key = "p", name = "Wallpage", icon = "Wa", about = "x", page = { tabs = function() return { "ONE", "TWO" } end, big = function() return { word = "GET 5", fn = function() end } end,
     rows = function() local t = {} for i = 1, 30 do t[i] = { text = "Flask " .. i, right = "In bank", act = { fn = function() end } } end return t end } }
   local W, f = D.LOCK, D.frame
@@ -3384,8 +3384,8 @@ do
   D.Wall{ key = "b", name = "Second", c = { "07192c", "1b4a73", "ffb24d" }, dir = "Interface\\", glass = "b-glass", how = "Do it", got = function() return mine.b, "3 of 5" end, layers = { { "b-back", a = 0.66, d = 4 }, "clock" } }
   D.Wall{ key = "c", name = "Third", c = { "35210e", "7d5426", "ffd27d" }, dir = "Interface\\", glass = "c-glass", clock = "low", layers = { { "c-back", a = 0.66, d = 6, zoom = 1.5, fx = 0, fy = 0 }, "clock" } }
   ok(D.WallNow().key == "a" and D.SetWall("b") == false and D.WallNow().key == "a", "the first one that is yours; one that is not is refused")
-  local rows = D.WallRows() ok(#rows == 4 and rows[1].act.word == "LOCK" and rows[2].right == "ON" and rows[3].text == "Third" and rows[4].right == "LOCKED" and rows[4].sub == "Do it: 3 of 5" and not rows[4].act, "yours first; the list says what earns the rest, and how far you are", rows[4].sub)
-  D.walls[2].hint = "Be kind" rows = D.WallRows() ok(rows[4].text == "A secret one" and rows[4].sub == "Be kind" and not rows[4].tip:find("Do it", 1, true), "a secret one: only its hint", rows[4].text) D.walls[2].hint = nil
+  D.visit = true local rows = D.WallRows() ok(#rows == 4 and rows[1].act.word == "LOCK" and rows[2].right == "ON" and rows[3].text == "Third" and rows[4].right == "LOCKED" and rows[4].sub == "Do it: 3 of 5" and not rows[4].act, "yours first; the list says what earns the rest, and how far you are", rows[4].sub)
+  D.walls[2].hint = "Be kind" rows = D.WallRows() ok(rows[4].text == "A secret one" and rows[4].sub == "Be kind" and not rows[4].tip:find("Do it", 1, true), "a secret one: only its hint", rows[4].text) D.walls[2].hint = nil D.visit = nil
   -- two clicks
   D.Paint() ok(home().tip:find("Two quick clicks"), "the bar says so") D.Open("BiSWall:p") D.defs["BiSWall:p"].tab = 2 D.Paint()
   three(1) ok(D.page == "home" and not D.locked, "three slow ones are three times home") D.Open("BiSWall:p") D.defs["BiSWall:p"].tab = 2 D.Paint()
@@ -3424,6 +3424,43 @@ do
     k.pics[1].SetTexture = function(...) put = put + 1 return set(...) end b.got = function() asked = asked + 1 return got() end D.Store().wall = "b" D.Paint() put, asked = 0, 0 for _ = 1, 20 do D.Paint() end
     ok(put == 0 and asked == 0, "twenty paints: nothing put on again, nobody asked", put .. " " .. asked) k.pics[1].SetTexture, b.got = set, got D.SetWall("a") D.Paint()
   end
+  -- ALL OF THEM (DeckGallery.lua; Arn: "maybe hold right click to see all wallpapers")
+  do
+    local G, late, pressed, after = D.GALLERY, {}, true, C_Timer.After
+    C_Timer.After = function(s, fn) late[#late + 1] = { s, fn } end IsMouseButtonDown = function() return pressed end
+    local function hold() k.scripts.OnMouseDown(k, "RightButton") local l = late[#late] ok(l[1] == G.hold, "the hold is measured") l[2]() end
+    local now0 = D.WallNow().key
+    k.scripts.OnMouseDown(k, "RightButton") k.scripts.OnMouseUp(k, "RightButton") k.scripts.OnClick(k, "RightButton") late[#late][2]() ok(not D.wallAll and D.WallNow().key ~= now0, "a short one is the next wallpaper, and nothing comes late") D.SetWall(now0) D.Paint()
+    hold() local g = D.gallery ok(D.wallAll and g.shown and D.Locked() and k.held and k.time.alpha == 0, "held: all of them, the clock steps out")
+    k.scripts.OnMouseUp(k, "RightButton") k.scripts.OnClick(k, "RightButton") ok(D.wallAll and D.WallNow().key == now0, "letting go changes nothing") D.Gallery(false) ok(not g.shown and D.Locked() and k.time.alpha == 1, "shut: the picture and its clock")
+    pressed = false k.scripts.OnMouseDown(k, "RightButton") late[#late][2]() ok(not D.wallAll, "let go outside: nothing") pressed = true
+    mine.b = false D.walls[2].small = "b-small" now = now + W.ask + 1 hold()
+    local function cells() local t = {} for _, c in ipairs(g.cells) do if c.shown then t[#t + 1] = c end end return t end
+    local c = cells() ok(#c == 3 and c[1].x.w.key == "a" and c[2].x.w.key == "c" and c[3].x.w.key == "b" and g.count.text == "2 of 3 yours", "yours first, and how many", g.count.text)
+    ok(c[1].ring.shown and not c[2].ring.shown and c[3].pic.tex == "Interface\\b-small" and c[1].pic.tex == "Interface\\a-glass", "the one that is on has a rim; its small picture, else its glass")
+    c[3].scripts.OnEnter(c[3]) ok(g.name.text == "Second" and g.how.text == "Do it: 3 of 5", "under the mouse: what earns it", g.how.text) c[3].scripts.OnClick(c[3], "LeftButton") ok(D.wallAll and D.WallNow().key == "a", "a press on one that is not yours: it stays open")
+    c[3].scripts.OnLeave(c[3]) ok(g.how.text == "Click one to put it on" and not c[3].ring.shown, "and away again")
+    c[2].scripts.OnClick(c[2], "LeftButton") ok(not D.wallAll and D.Locked() and D.WallNow().key == "c" and k.wait.text == "Third", "yours: it is on, in front of you, with its name", k.wait.text)
+    hold() D.LockOpen() ok(not D.wallAll and D.Locked(), "the bar: back to the picture first") D.lockedAt = nil
+    hold() c = cells() c[1].scripts.OnClick(c[1], "RightButton") ok(not D.wallAll and D.Locked(), "right-click: back too")
+    hold() D.fight = true D.Paint() ok(not g.shown and not D.wallAll, "a fight: gone") D.fight = nil D.Paint()
+    -- many: only what is in sight, and it glides
+    local n0 = #D.walls for i = 1, 60 do D.Wall{ key = "m" .. i, name = "Many " .. i, c = C, dir = "Interface\\", small = "m" .. i, layers = { { "a-back", a = 0.66 }, "clock" } } end
+    hold() local made = #g.cells ok(made <= 15 and #cells() <= 15 and g.most > 1000, "sixty more: as many small phones as before", made .. " " .. tostring(g.most))
+    g.scripts.OnMouseWheel(g, -1) for _ = 1, 90 do if g.scripts.OnUpdate then g.scripts.OnUpdate(g, 1 / 60) end end ok(g.at == g.each and g.sheet.pts[1][5] == g.each and not g.scripts.OnUpdate, "a notch is a row, and then nothing runs", g.at)
+    for _ = 1, 40 do g.scripts.OnMouseWheel(g, -1) end for _ = 1, 200 do if g.scripts.OnUpdate then g.scripts.OnUpdate(g, 1 / 60) end end c = cells() ok(g.at == g.most and c[#c].x.w.key == "b", "the foot: the last one, and no further", c[#c].x.w.key)
+    local low = -c[#c].pts[1][5] + c[#c].h - g.at ok(low <= 462 - G.head - G.foot, "all of the last one is in sight", low)
+    if Cost and Cost.Count then g.to = 0 g.scripts.OnMouseWheel(g, 1) g.scripts.OnMouseWheel(g, -1) local nc = Cost.Count(function() for _ = 1, 60 do if g.scripts.OnUpdate then g.scripts.OnUpdate(g, 1 / 60) end end end) ok(nc <= 3600, "BUDGET: a second of gliding", nc) nc = Cost.Count(function() for _ = 1, 60 do now = now + 1 / 60 D.LockTick(1 / 60) end end) ok(nc <= 200, "BUDGET: open and still", nc) end
+    D.Gallery(false) while #D.walls > n0 do table.remove(D.walls) end
+    -- the line that says so
+    beat(1) ok(not (k.hint and k.hint.shown), "nobody there: no words") f.IsMouseOver = function() return true end beat(0.2) ok(k.hint.shown and k.hint.text:find("Hold: all"), "the mouse comes: it says so") beat(G.hint + 0.2) ok(not k.hint.shown, "and goes again")
+    f.IsMouseOver = nil beat(0.2) f.IsMouseOver = function() return true end beat(0.2) ok(k.hint.shown, "each time it comes") f.IsMouseOver = nil beat(0.2)
+    -- from anywhere, one wallpaper only, unlocked while open
+    D.Unlock(true) ok(D.Gallery(true) and D.Locked() and g.shown, "from the settings: locked first") D.Unlock(true) ok(not D.wallAll, "opened: over") D.Lock("BiSWall:p") beat(W.in_ + 0.05)
+    local all = D.walls D.walls = { all[1] } D.wallIs = nil D.Paint() k.scripts.OnMouseDown(k, "RightButton") k.scripts.OnMouseUp(k, "RightButton") k.scripts.OnClick(k, "RightButton") ok(D.wallAll, "only one: a right-click shows what there is") D.Gallery(false) D.walls = all D.wallIs = nil
+    local rows = D.WallRows() ok(#rows == 2 and rows[2].act.word == "SEE" and rows[2].sub:find("2 of 3 yours", 1, true), "the Look page: one line for all of them", rows[2].sub)
+    D.walls[2].small = nil mine.b = false now = now + W.ask + 1 D.SetWall("a") D.Paint() C_Timer.After, IsMouseButtonDown = after, nil
+  end
   -- the next one
   k.scripts.OnClick(k, "RightButton") ok(D.WallNow().key == "c" and k.wait.text == "Third" and k.pics[1].tex == "Interface\\c-back" and not k.pics[2].shown, "right-click: the next one that is yours, and its name", k.wait.text)
   ok(D.Locked() and k.date.pts[1][5] < -200, "still locked; its clock is at the foot", k.date.pts[1][5])
@@ -3441,7 +3478,7 @@ do
     ok(k.pics[3].tex == "Interface\\g-2" and dark(2) == 1 and dark(3) < 0.1 and dark(1) == 1, "a part that is not yours yet is a dark shape", tostring(dark(2)) .. " " .. tostring(dark(3)))
     asked = 0 for _ = 1, 20 do D.Paint() end ok(asked == 0, "twenty paints: nobody asked again", asked)
     have[2] = true now = now + W.ask + 1 D.Paint() ok(dark(3) == 1, "earned: it is there")
-    local r for _, x in ipairs(D.WallRows()) do if x.text == "Grows" then r = x end end ok(r and r.sub == "1 of 2" and r.act, "the list says how much of it you have")
+    D.visit = true local r for _, x in ipairs(D.WallRows()) do if x.text == "Grows" then r = x end end D.visit = nil ok(r and r.sub == "1 of 2" and r.act, "the list says how much of it you have")
     table.remove(D.walls) D.SetWall("a") D.Paint()
   end
   -- a sign at the foot, the name under it

@@ -298,6 +298,22 @@ if arg[2] == "walls" then
     end
   end
 end
+-- all of them on the locked phone (`lua dev/picture.lua out.html gallery ../BiSTools/Tools/WallData.lua`)
+if arg[2] == "gallery" then
+  out = {}
+  function CreateColor(r, g, b, a) return { r, g, b, a } end
+  local ns = {}
+  assert(loadfile(arg[3]))("x", ns)
+  assert(loadfile("DeckGallery.lua"))()
+  D.WallCorner("walls/corner", "walls/mask")
+  D.NotifyCount = function() return 2 end
+  for i, w in ipairs(ns.WallData) do w.dir = "walls/" w.how = "Do a hard thing" w.got = function() return i % 3 ~= 0, "3 of 5" end if i == 9 then w.hint = "Be kind" end D.Wall(w) end
+  D.SetTheme("wall") D.SetLook("mode", "dark") D.SetWall("explorer") D.page = "home" D.Show() D.Lock() D.LockRest() D.LockPaint(D.frame)
+  D.GalleryHint(D.frame.lock, true) draw(D.frame, 30, 60, "the mouse comes")
+  D.Gallery(true) draw(D.frame, 330, 60, "held")
+  D.gallery.cells[5].scripts.OnEnter(D.gallery.cells[5]) draw(D.frame, 630, 60, "one of yours")
+  D.gallery.to = D.gallery.most * 0.8 D.gallery.at = D.gallery.to D.GalleryPaint(D.frame.lock) D.gallery.cells[5].scripts.OnEnter(D.gallery.cells[5]) draw(D.frame, 930, 60, "further down")
+end
 -- every wallpaper small, locked and home, eight a line; one that grows also with only its first part (`lua dev/picture.lua out.html sheet ../BiSTools/Tools/WallData.lua`)
 if arg[2] == "sheet" then
   out = {}
