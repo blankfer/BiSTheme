@@ -1291,6 +1291,24 @@ do
   local struck = w.lines[13]
   ok(not (struck and struck.shown), "WiFi on: no stroke")
   lib.enabled = false D.Paint() ok(w.lines[13].shown, "off: a stroke through it") lib.enabled = true D.Paint() ok(not w.lines[13].shown, "and gone again")
+  do -- a sign of an app's own by the clock (Arn, 24 Dec: a linked phone, as his phone's hotspot shows it)
+    local words, hit, rest = "Linked with Test Friend", 0, _G.IsResting
+    local none = find("mark") D.StatusMark("x", { art = "link", tip = function() return words end, fn = function() hit = hit + 1 end })
+    for _, look in ipairs({ "dark", "glass" }) do for _, bed in ipairs({ false, true }) do
+      D.SetTheme(look) D.Size(260, 462) _G.IsResting = function() return bed end D.Paint()
+      local k, c = find("mark"), find("clock")
+      ok(k and k.bits[31].tex == "link" and k.bits[31].shown and k.tip == words and k.bits[31].pts[1][4] + 15 <= k.w, "the sign stands there, " .. look, k and k.tip)
+      for _, x in ipairs(D.frame.pieces) do if x.shown and x ~= k and (x.kind == "clock" or x.kind == "pill" or x.kind == "grip" or x.kind == "status") then
+        local l, r = k.pts[1][4], k.pts[1][4] + k.w
+        ok(x.pts[1][4] >= r - 0.01 or x.pts[1][4] + x.w <= l + 0.01, "clear of the " .. x.kind .. ", " .. look .. (bed and ", resting" or ""), x.pts[1][4] .. " " .. x.w .. " / " .. l) end end
+      ok(not bed or c.bits[21].shown, "the bed too")
+    end end
+    find("mark").act() ok(hit == 1, "a click is the app's")
+    words = nil D.Paint() ok(not none and not find("mark"), "nothing to say: no sign") words = "x"
+    D.Store().sw.signs = false D.Paint() ok(not find("mark"), "the signs switched off: this one too") D.Store().sw.signs = nil
+    D.StatusMark("x", { art = "link", tip = function() error("boom") end }) D.Paint() ok(not find("mark"), "an app that breaks: no sign, no error")
+    ok(not D.StatusMark("x", nil) and not D.MarkNow(), "taken away") _G.IsResting = rest D.SetTheme("dark") D.Paint()
+  end
   do -- an app out as a second phone: the same signs, and they press nothing (DeckPins.lua)
     D.Register{ owner = "BiSSig", key = "a", name = "Signs", page = { rows = function() return { { text = "x" } } end } }
     D.SetTheme("glass") D.WinOut("BiSSig:a", nil, "phone") local st

@@ -199,6 +199,7 @@ D.Register{ owner = "Pic", key = "list", name = "Messages", hidden = true, page 
 D.WinCan = function(id) local d = D.defs[id] return d and d.page and d or nil end      -- (these pages are hidden ones, and still show POP OUT)
 D.ART.wifi, D.ART.bed, D.ART.battery, D.ART.sign = "art/Wifi", "art/Bed", "art/Battery", "art/Sign"      -- (BiSTools' Media/Phone, as png)
 D.OnEvent("PLAYER_LOGIN")
+D.StatusMark("link", { art = "art/Link", tip = function() return "Linked with Test Friend" end })
 -- `family`: the fifteen words, and the title rows of the families (DeckFamily.lua)
 if arg[2] == "family" then
   for id in pairs(D.defs) do if id:find("^Pic:%u") then D.defs[id] = nil end end

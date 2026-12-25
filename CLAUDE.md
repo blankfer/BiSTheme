@@ -162,3 +162,4 @@ Read ../_bisdev/CLAUDE.md first.
 - There is no `dev/release.ps1` and no CurseForge project id anywhere in this folder.
 - `.github/workflows/check.yml`: calls the shared CI workflow in `blankfer/bisdev` with `addon: BiSTheme`.
 - `.gitattributes` forces LF line endings, except `*.ps1` which get CRLF. `.gitignore` excludes `*.zip` and `release/`.
+- Deck 48 / DeckLayout 26 / DeckStatus 4 (24 Dec 2026, Arn with his phone's hotspot links: "show that the phone is linked and hover shows who's"): `D.StatusMark(id, { art, ink, tip = fn, fn })` = a sign of an app's own by the clock; `tip` nil = no sign now, asked once a paint. ONE at a time (there is room for one), never where the pill lies, away with the switch `signs`.
