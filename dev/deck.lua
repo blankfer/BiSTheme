@@ -3444,6 +3444,7 @@ do
   -- (the game stutters: one long frame from the middle to the end)
   D.Lock() beat(1) D.Unlock() beat(0.15) now = now + 1 f.scripts.OnUpdate(f, 1) wrong = 0 for _, w in ipairs(f.pieces) do if w.shown and (w.alpha ~= 1 or w.pts[1][5] ~= -w.at[3]) then wrong = wrong + 1 end end ok(wrong == 0 and not D.lockRun, "one long frame: everything stands where it belongs", wrong)
   -- (a fight on the way: at once)
+  D.Lock() beat(1) D.Paint() ok(not f.corner:IsShown(), "locked: no corner to pull") D.Unlock() beat(1) D.Paint() ok(f.corner:IsShown(), "open again: there")
   D.Lock() beat(1) D.Unlock() beat(0.1) D.Fight(true) beat(0.1) wrong = 0 for _, w in ipairs(f.pieces) do if w.shown and w.alpha ~= 1 then wrong = wrong + 1 end end ok(wrong == 0 and not D.lockRun and not k.shown, "a fight on the way: it is there at once", wrong)
   ok(D.Lock() == false and D.SetWall("c") == false and D.WallNext() == false, "in a fight nothing is locked or changed") D.Fight(false)
   D.Lock() beat(1) D.Fight(true) ok(k.mouse == false, "locked in a fight: the mouse goes through it") k.scripts.OnClick(k, "LeftButton") ok(D.Locked(), "and it stays locked") D.Fight(false) ok(k.mouse == true, "after it: a click again")
@@ -3578,6 +3579,60 @@ do
   local m0 = #made for _ = 1, 30 do D.LivePaint() end ok(#made == m0, "nothing new is made") D.LiveDone("trip") ok(not f.shown and D.LiveDone("trip") == false, "gone")
   _G.InCombatLockdown, _G.UnitIsDeadOrGhost = ic, dg D.NotifyCount = notes D.Store().ring.spot = kept
   for _, k in ipairs({ "BiSLive:nav", "BiSLive:dead" }) do D.defs[k] = nil end D.sorted = nil D.page = "home" D.Paint() _G.GetTime = keepT
+end
+
+-- THE SIZE CAN BE CHANGED, NOTHING STANDS BETWEEN ITS LAYERS (24 Dec 2026, Arn: "why are the phones different sizes") -------------------------------------
+do
+  print("== the size keys, the layers, no corner on a locked phone")
+  local f, st = D.frame, D.Store()
+  local function near(a, b) return math.abs(a - b) < 0.01 end
+  local keepPos, keepScale = st.portrait and st.portrait.pos, st.scale
+  D.Unlock(true) D.fight = nil st.scale = nil D.page = "switches" D.Size(260, 462) D.Show() D.Paint()
+  local UP = _G.UIParent
+  local uw, uh = UP.GetWidth, UP.GetHeight
+  UP.GetWidth, UP.GetHeight = function() return 1600 end, function() return 900 end
+  local function at(l, b) f.GetLeft, f.GetRight, f.GetBottom, f.GetTop = function() return l end, function() return l + D.W end, function() return b end, function() return b + D.H end end
+  local function nudge(g, i) for _, w in ipairs(f.pieces) do if w.shown and w.kind == "nudge" and w.tip and (g == 1) == (w.tip:find("Everything") ~= nil) and (i == 1) == (w.a.text == "-") then return w end end end
+  ok(nudge(1, 1) and nudge(1, 2) and nudge(2, 1) and nudge(2, 2), "SIZE and HEIGHT: a key less, a key more")
+  at(10, 12) st.headPos = { "TOPLEFT", "BOTTOMLEFT", 100, 200 } st.ring = st.ring or {} local spot = st.ring.spot st.ring.spot = { 50, -20 }
+  click(nudge(1, 1))
+  local k = 1 / 0.95
+  ok(st.scale == 0.95 and near(f.scale, 1.25 * 0.95) and find("slider", 1), "a key less = 5% smaller", tostring(st.scale) .. " " .. tostring(f.scale))
+  local p = st.portrait.pos ok(p[1] == "BOTTOMLEFT" and near(p[3], 10 * k) and near(p[4], 12 * k), "at the bottom left: that corner stays", p[1] .. " " .. p[3] .. " " .. p[4])
+  ok(near(st.headPos[3], 100 * k) and near(st.headPos[4], 200 * k) and near(st.ring.spot[1], 50 * k), "the header and the cards keep their places on the screen", st.headPos[3])
+  at(1000, 400) click(nudge(1, 2)) p = st.portrait.pos
+  ok(st.scale == nil and f.scale == D.SCALE and p[1] == "TOPRIGHT" and near(p[3], (1000 + D.W) * 0.95), "back to its normal size, from the other corner", p[1] .. " " .. p[3])
+  for _ = 1, 60 do D.SetScale((st.scale or 1) + 0.05) end ok(st.scale == D.SCALES.most, "never over the most", st.scale)
+  for _ = 1, 60 do D.SetScale((st.scale or 1) - 0.05) end ok(st.scale == D.SCALES.least, "never under the least", st.scale)
+  D.fight = true ok(D.SetScale(1) == false and st.scale == D.SCALES.least, "not in a fight") D.fight = nil D.SetScale(1)
+  -- ONE SIZE: dots of the screen, whatever the UI scale is
+  local gps, ues = _G.GetPhysicalScreenSize, UP.GetEffectiveScale
+  local high, ui = 1440, 768 / 1440
+  _G.GetPhysicalScreenSize = function() return high * 16 / 9, high end UP.GetEffectiveScale = function() return ui end
+  local function dots() return D.Scale() * ui * high / 768 end
+  ok(near(D.Scale(), 1.25) and near(dots(), 1.25), "his main: as it was", D.Scale())
+  ui = 0.64 ok(near(dots(), 1.25), "the other account: the same size on the screen", dots())
+  ok(D.ScaleLook() and near(f.scale, D.Scale()) and not D.ScaleLook(), "the UI scale changed: the phone goes along, once", f.scale)
+  ui = 1 D.fight = true ok(not D.ScaleLook(), "not in a fight") D.fight = nil D.OnEvent("PLAYER_UPDATE_RESTING") ok(near(f.scale, D.Scale()), "seen at the next rare event", f.scale)
+  high = 1080 ok(near(dots(), 1.1), "a smaller screen: never under what can be read", dots())
+  high = 2160 ok(near(dots(), 1.875), "a big one: the same share of it", dots())
+  st.scale = 1.2 ok(near(dots(), 1.875 * 1.2), "your own SIZE on top", dots()) st.scale = nil
+  high = nil _G.GetPhysicalScreenSize = function() end ok(D.Scale() == D.SCALE, "the screen not told: as before")
+  _G.GetPhysicalScreenSize, UP.GetEffectiveScale = gps, ues D.Place()
+  local h = D.H D.Paint() click(nudge(2, 1)) ok(D.H < h, "HEIGHT: shorter", D.H) D.Paint() click(nudge(2, 2)) ok(D.H == h, "and taller", D.H)
+  ok(f.level == D.LEVEL and D.LEVEL >= 60, "its own block of layers", f.level)
+  -- a class's name at night
+  local LK = T.DeckLook
+  local function con(r, g, b, on) return LK.Contrast(("%02x%02x%02x"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5)), on) end
+  local r, g, b = LK.Readable(0, 0.44, 0.87, LK.WALL_LIT, true) ok(con(r, g, b, LK.WALL_LIT) >= 2.95 and b > r, "a shaman's blue on the wallpaper: lighter, still blue", con(r, g, b, LK.WALL_LIT))
+  r, g, b = LK.Readable(1, 1, 1, LK.WALL_LIT, true) ok(r == 1 and g == 1 and b == 1, "white stays white")
+  local keepC = _G.RAID_CLASS_COLORS _G.RAID_CLASS_COLORS = { SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
+  D.SetTheme("wall") D.SetLook("mode", "dark") r = D.Kit.rgb("SHAMAN") ok(r > 0.2, "on the phone too", r)
+  D.SetTheme("dark") D.SetLook("mode", nil) r = D.Kit.rgb("SHAMAN") ok(r == 0, "the phone from before: as it was", r)
+  D.SetTheme("drive") r = D.Kit.rgb("SHAMAN") ok(r == 0, "Night drive too", r) D.SetTheme("dark")
+  _G.RAID_CLASS_COLORS = keepC
+  UP.GetWidth, UP.GetHeight = uw, uh f.GetLeft, f.GetRight, f.GetTop, f.GetBottom = nil, nil, nil, nil
+  st.headPos, st.ring.spot, st.scale = nil, spot, keepScale st.portrait.pos = keepPos D.Place() D.page = "home" D.Paint()
 end
 
 print(string.format("== deck skin %s (%d checks)", fails == 0 and "ok" or ("FAILED " .. fails), n))
