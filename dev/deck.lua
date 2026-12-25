@@ -47,7 +47,7 @@ local function node(kind, parent, template)
   function M:GetFrameLevel() return self.level end
   function M:StartMoving() self.isMoving = true end
   function M:StopMovingOrSizing() self.isMoving = nil end
-  function M:SetColorTexture(r) if type(r) ~= "number" then error("SetColorTexture wants numbers", 2) end self.r = r end
+  function M:SetColorTexture(r) if type(r) ~= "number" then error("SetColorTexture wants numbers", 2) end self.r, self.tex = r, nil end
   function M:SetWordWrap(v) self.wrap = v end
   function M:IsTruncated() return self.cut or false end
   function M:SetText(t) self.laid = self.wrap if t ~= nil and type(t) ~= "string" then error("SetText wants words, got " .. type(t), 2) end calls = calls + 1 self.text = t end
@@ -3495,12 +3495,15 @@ do
     local now0 = D.WallNow().key
     k.scripts.OnMouseDown(k, "RightButton") k.scripts.OnMouseUp(k, "RightButton") k.scripts.OnClick(k, "RightButton") late[#late][2]() ok(not D.wallAll and D.WallNow().key ~= now0, "a short one is the next wallpaper, and nothing comes late") D.SetWall(now0) D.Paint()
     hold() local g = D.gallery ok(D.wallAll and g.shown and D.Locked() and k.held and k.time.alpha == 0, "held: all of them, the clock steps out")
+    for name, two in pairs({ gallery = { g.clip, g }, wallpaper = { k.clip, k } }) do ok(two[1]:GetFrameLevel() > two[2]:GetFrameLevel(), name .. ": a frame that cuts stands over the ground it lies on (24 Dec: his small pictures were behind the dark)") end
     k.scripts.OnMouseUp(k, "RightButton") k.scripts.OnClick(k, "RightButton") ok(D.wallAll and D.WallNow().key == now0, "letting go changes nothing") D.Gallery(false) ok(not g.shown and D.Locked() and k.time.alpha == 1, "shut: the picture and its clock")
     pressed = false k.scripts.OnMouseDown(k, "RightButton") late[#late][2]() ok(not D.wallAll, "let go outside: nothing") pressed = true
     mine.b = false D.walls[2].small = "b-small" now = now + W.ask + 1 hold()
     local function cells() local t = {} for _, c in ipairs(g.cells) do if c.shown then t[#t + 1] = c end end return t end
     local c = cells() ok(#c == 3 and c[1].x.w.key == "a" and c[2].x.w.key == "c" and c[3].x.w.key == "b" and g.count.text == "2 of 3 yours", "yours first, and how many", g.count.text)
     ok(c[1].ring.shown and not c[2].ring.shown and c[3].pic.tex == "Interface\\b-small" and c[1].pic.tex == "Interface\\a-glass", "the one that is on has a rim; its small picture, else its glass")
+    ok(not c[3].me.shown, "no face where it is not yours to show") D.walls[2].face = true for _, x in ipairs(g.cells) do x.is = nil end g.key = nil D.GalleryPaint(k) ok(c[3].me.shown, "your face: you stand in it") D.walls[2].face = nil
+    D.walls[2].pop = true c[3].is = nil g.key = nil D.GalleryPaint(k) ok(c[3].me.shown and c[3].pic.tex ~= "Interface\\b-small", "pop art: you on its colour, not the picture it borrowed") D.walls[2].pop = nil c[3].is = nil g.key = nil D.GalleryPaint(k)
     c[3].scripts.OnEnter(c[3]) ok(g.name.text == "Second" and g.how.text == "Do it: 3 of 5", "under the mouse: what earns it", g.how.text) c[3].scripts.OnClick(c[3], "LeftButton") ok(D.wallAll and D.WallNow().key == "a", "a press on one that is not yours: it stays open")
     c[3].scripts.OnLeave(c[3]) ok(g.how.text == "Click one to put it on" and not c[3].ring.shown, "and away again")
     c[2].scripts.OnClick(c[2], "LeftButton") ok(not D.wallAll and D.Locked() and D.WallNow().key == "c" and k.wait.text == "Third", "yours: it is on, in front of you, with its name", k.wait.text)

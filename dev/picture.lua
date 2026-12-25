@@ -124,7 +124,9 @@ local function under(f, root) local a, p = 1, f while p do if p.shown == false t
 local function draw(root, ox, oy, name)
   local list = {}
   for _, f in ipairs(all) do if f.kind == "Texture" or f.kind == "FontString" or f.kind == "Line" then local a = under(f, root) if a and a > 0 then list[#list + 1] = { f, a } end end end
-  local function rank(f) return f.parent.level, LAYER[f.layer] or 2, f.kind == "FontString" and 99 or f.sub or 0, f.born end
+  -- (a frame that cuts is drawn whole at its own level, before what else stands on that level: Arn's dark wallpapers, 24 Dec)
+  local function on(f) local at, p = f.parent.level, f.parent while p and p ~= root do if p.clips and p.level <= at then at = p.level - 0.5 + math.min(0.4, (f.parent.level - p.level) * 0.01) end p = p.parent end return at end
+  local function rank(f) return on(f), LAYER[f.layer] or 2, f.kind == "FontString" and 99 or f.sub or 0, f.born end
   table.sort(list, function(x, y) local a, b, c, d = rank(x[1]) local e, g, h, i = rank(y[1]) if a ~= e then return a < e end if b ~= g then return b < g end if c ~= h then return c < h end return d < i end)
   local rx, ry = box(root)
   local function put(s) out[#out + 1] = s end
