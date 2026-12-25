@@ -3730,6 +3730,105 @@ do
   for _, k in ipairs({ "BiSLive:nav", "BiSLive:dead" }) do D.defs[k] = nil end D.sorted = nil D.page = "home" D.Paint() _G.GetTime = keepT
 end
 
+-- SOMEBODY ON THE LINE: THE PILL STAYS WIDE (DeckTalk.lua, 24 Dec 2026)
+do
+  print("== a call in the pill, the green telephone, who listens to the notes")
+  local keepT, t = _G.GetTime, 12000
+  _G.GetTime = function() return t end
+  local ic = _G.InCombatLockdown
+  assert(loadfile("DeckTalk.lua"))()
+  local L, R = D.TALK, D.RING
+  local function pass(s) while s > 1e-6 do local d = math.min(s, 0.05) t = t + d s = s - d if D.talkBeat and D.talkBeat.shown then D.talkBeat.scripts.OnUpdate(D.talkBeat, d) end if D.ringFrame and D.ringFrame.shown then D.ringFrame.scripts.OnUpdate(D.ringFrame, d) end end end
+  local function near(a, b) return math.abs(a - b) < 0.01 end
+  D.Register{ owner = "BiSTalk", key = "a", name = "Alpha", order = 3, page = { title = function() return "Alpha" end, rows = function() return { { text = "x", tel = true, verb = "CALL", act = { fn = function() end } }, { text = "y", verb = "GO", act = { fn = function() end } } } end,
+    keys = function() return { { word = "CALL", tel = true, fn = function() end }, { word = "INVITE", fn = function() end } } end } }
+  D.ringLine, D.ring, D.listOpen = {}, nil, nil
+  D.Store().ring = D.Store().ring or {} local kept = D.Store().ring.spot D.Store().ring.spot = nil
+  D.Unlock(true) D.fight = nil D.SetTheme("glass") D.Show() D.page = "BiSTalk:a" D.Paint()
+  local f0 = D.frame
+  local function title() for _, w in ipairs(f0.pieces) do if w.shown and w.kind == "title" then return w.at[3] end end end
+  local y0 = title()
+  local muted, hung, secs = true, 0, 42
+  local o = { name = "Totemguy", letter = "T", sub = function() return ("0:%02d"):format(secs), "ink2" end, key = function() return muted and "UNMUTE" or "MUTE" end, press = function() muted = not muted end, hang = function() hung = hung + 1 end }
+  ok(D.TalkRoom() == nil and not D.TalkUp() and D.TalkDone() == false and D.talkFrame == nil, "nobody on the line: nothing at all")
+  ok(D.Talk({ name = "x" }) == nil and D.Talk("x") == nil and D.Talk({ hang = print }) == nil and D.talk == nil, "no name, no way to hang up: refused")
+  ok(D.Talk(o) == true and D.TalkUp(), "somebody is on the line") D.Paint()
+  local f = D.talkFrame
+  ok(f.parent == D.frame and f.w >= R.LEAST_W and f.w <= D.W - 4 and f.h == L.h and near(f.pts[1][4], D.pillAt.x) and near(f.pts[1][5], -D.pillAt.y), "on the phone: from its pill, nearly as wide as it", f.w)
+  ok(f.a.said == "Totemguy" and f.b.said == "0:42" and f.key.a.said == "UNMUTE" and f.key.shown and #f.hang.lines == 5, "who, how long, the microphone, the telephone", f.b.said)
+  ok(f.hang:GetFrameLevel() > f:GetFrameLevel() and f.key:GetFrameLevel() > f:GetFrameLevel() and f:GetFrameLevel() > D.frame:GetFrameLevel(), "its keys stand over its ground")
+  ok(title() >= D.pillAt.y + L.h and title() - y0 == D.TalkRoom(), "the page begins under it", title())
+  ok(L.pad + L.pic + 8 + f.a.w + 8 + L.key + 6 + L.btn + L.pad <= f.w + 0.01, "nothing on anything", f.a.w)
+  click(f.key) click(f.hang) ok(muted and hung == 0, "a key does nothing in the first moment") pass(0.6)
+  click(f.key) ok(not muted and f.key.a.said == "MUTE", "MUTE / UNMUTE says what it does next", f.key.a.said) secs = 43 pass(0.3) ok(f.b.said == "0:43", "the time goes on", f.b.said)
+  o.name = ("Averylongname "):rep(4) D.TalkPaint() ok(f.a.w <= f.w - 130, "a long name stays in its room") o.name = "Totemguy"
+  -- a fight: it stays, both keys work, the rest lets the mouse through
+  D.fight = true _G.InCombatLockdown = function() return true end pass(0.3) ok(D.TalkUp() and f.mouse == false, "a fight: it stays, the mouse goes through the rest")
+  click(f.hang) ok(hung == 1, "hanging up never waits for a fight to end") D.fight = nil _G.InCombatLockdown = ic pass(0.3)
+  -- a card and the list go in front
+  ok(D.Ring{ id = "r9", kind = "k9", title = "Scholomance", secs = 10 } == true, "a card") pass(0.3) ok(not f.shown, "steps in front of it") local yr = title() D.Paint() ok(title() == yr, "and the page does not jump") D.RingDrop("r9") pass(1) ok(f.shown, "gone: the call again")
+  D.List(true) pass(0.3) ok(not f.shown, "the list too") D.List(false) pass(1) ok(f.shown, "and back")
+  -- what goes on (DeckLive) waits
+  D.Live{ id = "tt", order = 1, look = function() return { word = "98 yd" } end } if D.liveBeat then D.liveBeat.scripts.OnUpdate(D.liveBeat, 1) end ok(D.LiveNow() == nil, "a trip steps aside for a call") D.LiveDone("tt")
+  -- folded, shut
+  D.Fold() pass(0.3) ok(f.shown and f.pts[1][2] == D.foot and f.w == L.w and f.mouse, "folded: under the header") ok(D.TalkRoom() == nil, "no room asked for")
+  D.Close() pass(0.3) ok(f.shown and f.parent == _G.UIParent and f.pts[1][5] == R.TOP, "the phone shut: at the top of the screen", f.pts[1][5])
+  D.Show() pass(0.3) ok(f.parent == D.frame, "open again: back on it")
+  D.SetTheme("dark") D.Paint() pass(0.3) ok(f.shown and title() >= 3 + L.h, "a look without a pill: the page under it too", title()) D.SetTheme("glass") D.Paint() pass(0.3)
+  o.key = function() return nil end pass(0.3) ok(not f.key.shown, "no voice: no microphone key")
+  o.sub = function() error("x") end ok(pcall(D.TalkTick, 1) and f.b.said == "", "one that breaks takes nothing along")
+  local m0 = #made for _ = 1, 30 do D.TalkPaint() end ok(#made == m0, "nothing new is made")
+  if Cost and Cost.Count then
+    o.sub = function() return "1:00" end pass(0.3)
+    local nc = Cost.Count(function() for _ = 1, 60 do t = t + 1 / 60 D.talkBeat.scripts.OnUpdate(D.talkBeat, 1 / 60) end end)
+    ok(nc <= 400, "BUDGET: a second of a call", nc)
+  end
+  ok(D.TalkDone() and not f.shown and not D.talkBeat.shown, "hung up: gone, nothing runs") D.Paint() ok(title() == y0, "the page is where it was", title())
+  -- the green telephone, and it is gone from the piece when something else stands there
+  local function tels() local n = 0 for _, w in ipairs(f0.pieces) do if w.shown and w.lines_ and w.lines_[1].shown and w.kind == "key" then n = n + 1 end if w.shown and w.vb and w.vb.shown and w.vb.lines_ and w.vb.lines_[1].shown then n = n + 100 end end return n end
+  ok(tels() == 101, "a telephone on the key and one on the row, none on the others", tels()) D.page = "home" D.Paint() ok(tels() == 0, "none left behind", tels())
+  -- beside the name: in every look, on the phone, as a window of each kind
+  do
+    local pressed, can = 0, true
+    local def = D.defs["BiSTalk:a"]
+    def.page.tel = function() return can and { fn = function() pressed = pressed + 1 end, tip = "Call Alpha" } or nil end
+    def.page.kicker = function() return "Undercity" end def.page.keys = nil
+    local function look(g, what)
+      local by = {} for _, w in ipairs(g.pieces) do if w.shown then by[w.kind] = w end end
+      local w, ti = by.tel, by.title
+      ok(w and w.lines_ and w.lines_[1].shown and w.w == T.DECK_L.TEL and w.h == T.DECK_L.HIT and w.mouse, what .. ": the green telephone", w and w.w)
+      if not w then return end
+      ok(ti.at[2] + ti.w <= w.at[2] and ti.w >= 60, what .. ": the name beside it", ti.w)
+      for k, o in pairs(by) do if o ~= w and k ~= "hero" then ok(o.at[2] >= w.at[2] + w.w - 0.01 or o.at[2] + o.w <= w.at[2] + 0.01 or o.at[3] >= w.at[3] + w.h - 0.01 or o.at[3] + o.h <= w.at[3] + 0.01, what .. ": not on it: " .. k) end end
+      return w
+    end
+    for _, th in ipairs({ "glass", "cards", "quiet", "dark" }) do
+      D.SetTheme(th) D.page = "BiSTalk:a" D.Paint()
+      local w = look(f0, th) click(w)
+    end
+    ok(pressed == 4, "a press calls", pressed)
+    can = false D.Paint() ok(tels() == 100, "nobody to ring: no telephone, the title as it was", tels()) can = true
+    D.SetTheme("glass")
+    for _, kind in ipairs({ "phone", "hug" }) do
+      D.Store().outAs = D.Store().outAs or {} D.Store().outAs["BiSTalk:a"] = kind
+      D.PopOut("BiSTalk:a")
+      local win = D.winSurfs["BiSTalk:a"]
+      if ok(win ~= nil, "out as " .. kind) ~= false and win then look(win.frame, "out as " .. kind) end
+      D.WinClose("BiSTalk:a") D.page = "BiSTalk:a" D.Show()
+    end
+    def.page.tel = nil
+  end
+  -- who listens
+  local heard = {}
+  D.NoteTap(function(...) heard[#heard + 1] = { ... } end) D.NoteTap(function() error("x") end) local eh = _G.geterrorhandler _G.geterrorhandler = nil
+  D.Kind{ key = "tapk", name = "Tap", level = "list" }
+  D.Notify{ id = "t1", kind = "tapk", title = "One" } ok(#heard == 1 and heard[1][1] == "note" and heard[1][2].title == "One", "a note: told", #heard)
+  D.NotifyDone("t1") ok(#heard == 2 and heard[2][1] == "done" and heard[2][2] == "t1" and heard[2][3] == nil, "over: told")
+  D.Notify{ id = "t2", kind = "tapk", title = "Two" } D.NotifyDone("t2", "away") ok(heard[4][3] == "away", "put away: told how") D.NotifyDone("nobody") ok(#heard == 4, "one that is not there: nothing")
+  D.noteTaps = {} _G.geterrorhandler = eh
+  D.defs["BiSTalk:a"] = nil D.sorted = nil D.kinds.tapk = nil D.Store().ring.spot = kept D.page = "home" D.Paint() _G.GetTime = keepT
+end
+
 -- THE SIZE CAN BE CHANGED, NOTHING STANDS BETWEEN ITS LAYERS (24 Dec 2026, Arn: "why are the phones different sizes") -------------------------------------
 do
   print("== the size keys, the layers, no corner on a locked phone")

@@ -76,7 +76,7 @@ function UnitGUID() return "p" end
 date = function(f) return f == "%H" and "20" or f:find("%A", 1, true) and "Wednesday, December 23" or "16:16" end
 RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
 
-for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckFamily.lua", "DeckStatus.lua", "DeckRing.lua", "DeckLive.lua", "DeckNotify.lua", "DeckWall.lua", "DeckPins.lua", "DeckWindows.lua" }) do assert(loadfile(f))() end
+for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckFamily.lua", "DeckStatus.lua", "DeckRing.lua", "DeckLive.lua", "DeckTalk.lua", "DeckNotify.lua", "DeckWall.lua", "DeckPins.lua", "DeckWindows.lua" }) do assert(loadfile(f))() end
 local T = BiSTheme
 local D = T.Deck
 local store = {}
@@ -274,6 +274,29 @@ if arg[2] == "isle" then
   end
   D.SetTheme("glass") D.page = "set:notify" D.Show() D.Paint() draw(D.frame, 700, y, "Settings") D.page = "settings" D.Paint() draw(D.frame, 1000, y, "Settings")
   D.Fold() D.Light() draw(D.foot, 30, y + 20, "Folded, something waits") D.Ring(job) pass(1) draw(D.ringFrame, 350, y, "Folded or shut: it drops from the header or the screen's top")
+end
+-- somebody on the line (`lua dev/picture.lua out.html talk`): on a conversation, folded, shut, in a fight
+if arg[2] == "talk" then
+  out = {}
+  local clock = 100
+  function GetTime() return clock end
+  local y = 60
+  D.Register{ owner = "Pic", key = "talk", name = "Test Friend", page = { title = function() return "Test Friend" end, kicker = function() return "in Orgrimmar" end, tel = function() return { fn = nop, tip = "Call" } end, face = function() return { key = "x" } end,
+    rows = function() return { { text = "Another Friend", sub = "Undercity", verb = "CALL", tel = true, act = { fn = nop } }, { text = "Third Friend", sub = "Offline", verb = "WRITE", act = { fn = nop } } } end,
+    keys = function() return { { word = "YES", fn = nop }, { word = "5 MIN", fn = nop }, { word = "INVITE", fn = nop } } end } }
+  for _, l in ipairs({ { "glass", "dark" }, { "cards", "light" }, { "quiet", "dark" }, { "dark" } }) do
+    D.SetTheme(l[1]) D.SetLook("mode", l[2])
+    for i, x in ipairs({ "nobody", "UNMUTE", "MUTE", "home" }) do
+      D.page = x == "home" and "home" or "Pic:talk" D.Show()
+      if i > 1 then D.Talk{ name = i == 3 and "Averyverylong Lastnameperson" or "Totemguy Storm", pic = "x", letter = "T", sub = function() return i == 4 and "Ringing..." or "0:42" end, key = i < 4 and function() return x end or nil, press = nop, hang = nop } end
+      D.Paint() if i > 1 then D.TalkPaint() end
+      local ox = 30 + (i - 1) * 300
+      draw(D.frame, ox, y, l[1] .. " " .. x)
+      if i > 1 then local fx, fy = box(D.talkFrame) local px, py = box(D.frame) draw(D.talkFrame, ox + fx - px, y + fy - py, "") end
+      D.TalkDone()
+    end
+    y = y + 540
+  end
 end
 -- the wallpapers (`lua dev/picture.lua out.html walls <WallData.lua>`, walls/<file>.png beside out.html): locked, home, an app, on the way; by day
 if arg[2] == "walls" then
