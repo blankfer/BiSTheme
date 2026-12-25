@@ -987,7 +987,7 @@ do
   D.Store().sw.missing = false
   ok(icon("Gamba") == nil and icon("Guild") ~= nil and icon("Probe") ~= nil, "the switch: none you do not have")
   D.StoreOpen("addon:BiSGamba") click(row("On the home"))
-  ok(icon("Gamba") ~= nil, "showing one by hand shows them again")
+  ok(icon("Gamba") ~= nil and icon("Guild") ~= nil and icon("Nebbinator") == nil, "showing one by hand shows that one, the others stay away") D.Store().sw.missing, D.Store().apps["BiSGamba:app"] = nil, nil
   -- a tool of ours that nobody gets in a store is in its list all the same, to hide it
   D.StoreOpen(nil, 2) ok(row("Probe") and not row("Store") and not row("Settings"), "every app is on the list, the phone's own words are not")
   -- NO FIRST-VISIT CARD (Arn, 24 Nov: "i hate when you click an app you gotta click the yellow buttons"): a page that
@@ -1216,14 +1216,14 @@ do
   local toolOn, keepF = false, D.setFrom
   D.setFrom = {} D.SettingsFrom("BiSQuiet", function() return { { key = "q", name = "Quiet", about = "It is quiet.", on = function() return toolOn end, set = function(v) toolOn = v end, app = function() return "BiSQuiet:q" end } } end)
   D.Register{ owner = "BiSQuiet", key = "q", name = "Quiet", order = 1, quietOff = true, about = "It is quiet.", state = function() return toolOn and "on" or "off" end, turnOn = { word = "TURN ON", fn = function() toolOn = true end }, page = { rows = function() return {} end } }
-  D.Store().shop = { ready = true }
+  D.Mine().shop = { ready = true }
   D.page = "home" D.Paint()
   local function icon(name) for i = 1, count("app") do if find("app", i).c.text == name or find("app", i).a.text == name then return true end end end
   ok(not icon("Quiet"), "off: not on home")
   D.Open("BiSQuiet:q") ok(D.page == D.STORE and find("title").a.text == "Quiet" and find("big").a.text == "GET", "opened all the same: its page in the store, GET", find("title").a.text)
   click(find("big")) ok(toolOn and find("big").a.text == "OPEN", "GET: it is on, the key says OPEN") click(find("big")) ok(D.page == "BiSQuiet:q", "and opens it", D.page)
   D.page = "home" D.Paint() ok(icon("Quiet"), "on: on home")
-  D.setFrom, D.setList, D.Store().shop = keepF, nil, nil
+  D.setFrom, D.setList, D.Mine().shop = keepF, nil, nil
   for _, id in ipairs({ "BiSFarm:farm", "BiSRide:ride", "BiSStep:s", "BiSQuiet:q" }) do D.defs[id] = nil end
   D.sorted = nil D.page = "home"
 end
@@ -1288,6 +1288,7 @@ do
     D.Beside(b, g) g.shown = false D.WinPaint(b) ok(not D.IsOut(b) and not D.beside[b], "gone and nobody told: it sees for itself") g.shown = true
     D.Beside(b, g) click(on("close")) ok(not D.IsOut(b) and D.Beside(b, g) and not D.IsOut(b), "put away by its x: not again for this one") ok(D.Beside(b) and D.page == "home" and D.Beside(b, g) and D.IsOut(b), "the next one: again") D.Beside(b)
     D.Beside(b, g) D.WinTake(b) D.WinDrop() local was = select(2, at()) g.l = 300 D.WinPaint(b) ok(D.IsOut(b) and select(2, at()) == was, "held somewhere else: it stays there") D.Beside(b) ok(not D.IsOut(b), "till the end") g.l = 200
+    D.WinOut(b, nil, "bar") D.Wins()[b].pos = { "CENTER", "CENTER", 7, 8 } D.Beside(b, g) D.WinKind(b, "hug") ok(D.Wins()[b].pos[3] == 7, "made bigger while it stands there: your own place is still yours", D.Wins()[b].pos[3]) D.Beside(b) D.WinClose(b) D.KindKeep(b, nil)
     D.Beside(b, g) D.beside[b] = nil D.WinPaint(b) ok(not D.IsOut(b), "a /reload in the middle: no bar is left over")
     D.WinOut(b, nil, "bar") D.Wins()[b].pos = { "CENTER", "CENTER", 7, 8 } D.Beside(b, g) ok(select(2, at()) == 100 and D.Wins()[b].pos[3] == 7, "one that is out already goes there") D.Beside(b) ok(D.IsOut(b) and select(2, at()) == 7, "and back to its own place", select(2, at()))
     D.WinClose(b) GAME.fight = true fire("PLAYER_REGEN_DISABLED") ok(D.Beside(b, g) == false and not D.IsOut(b), "never in a fight") D.Wins()[b] = { kind = "bar" } ok(D.Beside(b, g) == false and not D.beside[b], "nor one that is out") D.Wins()[b] = nil GAME.fight = false fire("PLAYER_REGEN_ENABLED")
@@ -1520,11 +1521,11 @@ end
 
 -- THE STORE ITSELF (DeckStorePage.lua, 24 Dec 2026, his picks: "C the first time, then A", STORE at the foot, the page live, all mixed A to Z)
 do
-  local keepDefs, keepF, keepL, keepShop, keepT = {}, D.setFrom, _G.UnitLevel, D.Store().shop, _G.GetTime
+  local keepDefs, keepF, keepL, keepShop, keepT = {}, D.setFrom, _G.UnitLevel, D.Mine().shop, _G.GetTime
   for k, v in pairs(D.defs) do keepDefs[k] = v end
   for k in pairs(D.defs) do if k ~= D.STORE and k ~= "BiSDeck:settings" then D.defs[k] = nil end end
   local now = 9000 _G.GetTime = function() return now end _G.UnitLevel = function() return 30 end
-  D.sorted, D.setFrom, D.setList, D.trail, D.page, D.fight, D.appFind, D.Store().shop, D.Store().apps, D.Store().sw = nil, {}, nil, {}, "home", nil, nil, nil, {}, {}
+  D.sorted, D.setFrom, D.setList, D.trail, D.page, D.fight, D.appFind, D.Mine().shop, D.Store().apps, D.Store().sw = nil, {}, nil, {}, "home", nil, nil, nil, {}, {}
   local on, touched, sample = {}, 0, 0
   local FACTS = { nav = { wants = { "way" }, begin = true, tells = "Nothing", news = "It flies too." }, gold = { wants = { "gold" }, needs = "Prices", met = function() return true end }, late = { wants = { "gold" }, level = 60 },
     lamp = { wants = { "raid" }, roles = { "heal" }, tells = "Who asks" }, bad = { wants = { "pvp" } }, key = { wants = { "level" } } }
@@ -1546,12 +1547,12 @@ do
   local w1 = find("app", 1) ok(w1 and w1.a.text == "Settings" and -w1.pts[1][5] > -find("big").pts[1][5] + find("big").h, "its own settings under it", w1 and w1.a.text)
   on.gold = true D.Dirty(true) ok(find("big") == nil and find("app", 1).a.text == "Gold", "one on already: home, with its word") on.gold = nil D.Dirty(true)
   click(find("big")) ok(D.page == D.STORE and find("title").a.text == "Your phone" and count("tab") == 0 and count("seg") == 3 and find("big").a.text == "PICK THEM MYSELF", "it asks who you are and what you like; nothing picked: do it yourself", find("title").a.text)
-  click(find("big")) ok(find("title").a.text == "Store" and D.defs[D.STORE].tab == 2 and row("Nav"), "by yourself: all of them") D.Store().shop = nil D.StoreEnd() D.StoreOpen()
+  click(find("big")) ok(find("title").a.text == "Store" and D.defs[D.STORE].tab == 2 and row("Nav"), "by yourself: all of them") D.Mine().shop = nil D.StoreEnd() D.StoreOpen()
   click(row("Make gold")) ok(row("Make gold").pill.a.text == "ON" and find("big").a.text == "GET 1 APP", "gold: one fits (the other is for level 60)", find("big") and find("big").a.text)
   click(row("Raid")) ok(find("big").a.text == "GET ALL 2", "raid too: nobody said what they are, so it is offered", find("big").a.text)
   click(seg("DPS")) ok(seg("DPS").lit and find("big").a.text == "GET 1 APP", "a DPS: what is for healers only goes", find("big").a.text)
   click(seg("Heal")) click(row("Find my way")) ok(find("big").a.text == "GET ALL 3", "a healer who wants to find the way: three", find("big").a.text)
-  click(find("big")) ok(on.gold and on.lamp and on.nav and not on.late and not on.bad and D.page == "home" and D.Store().shop.ready, "GET ALL: they are on, and home is there with them", D.page)
+  click(find("big")) ok(on.gold and on.lamp and on.nav and not on.late and not on.bad and D.page == "home" and D.Mine().shop.ready, "GET ALL: they are on, and home is there with them", D.page)
   local app = {} for i = 1, count("app") do app[#app + 1] = find("app", i).a.text end ok(table.concat(app, " ") == "Gold Lamp Nav Settings" and find("big") == nil, "their words on it, no big key any more", table.concat(app, " "))
   -- the next time: for you
   click(find("gear")) ok(find("title").a.text == "Store" and count("tab") == 2 and find("kicker").a.text == "3 OF 6 YOURS", "the next time: the store", find("kicker").a.text)
@@ -1577,7 +1578,9 @@ do
   do local A, was, addons = BiSDeckAPI, D.Store().guests, _G.C_AddOns _G.C_AddOns = nil A.Register("NetLog", { key = "main", name = "Net Log", about = "Nets.", page = { rows = function() return {} end }, store = { sample = function(tab) return { { text = "|cffff0000pretend|r net " .. tab, right = "3" } } end } })
     now = now + 5 D.StoreOpen("NetLog:main") D.Paint() ok(inside("row") and inside("row").a.text == "pretend net 1" and find("big").a.text == "GET", "its own pretend rows, cleaned", inside("row") and inside("row").a.text) D.defs["NetLog:main"] = nil
     local up D.Register{ owner = "BiSPal", key = "x", name = "Pal", about = "p", state = function() return up and "on" or "off" end, turnOn = { word = "TURN ON", fn = function() up = true end }, page = { rows = function() return { { text = "pal" } } end } }
-    D.StoreOpen("BiSPal:x") ok(find("big").a.text == "GET" and not up, "off: GET") click(find("big")) ok(up and find("big").a.text == "OPEN", "GET = its own way of being switched on") D.defs["BiSPal:x"], D.sorted = nil, nil D.Store().guests, _G.C_AddOns = was, addons end
+    D.StoreOpen("BiSPal:x") ok(find("big").a.text == "GET" and not up, "off: GET") click(find("big")) ok(up and find("big").a.text == "OPEN", "GET = its own way of being switched on")
+    D.page, D.trail = "home", {} D.Open("BiSPal:x") click(find("gear")) ok(D.page == D.STORE and find("gear").a.text == "DONE" and find("gear").tip == "Back to the app", "an app without settings: SETTINGS is its page in the store", find("gear").tip) click(find("gear")) ok(D.page == "BiSPal:x", "DONE: back in the app", D.page) click(find("back")) ok(D.page == "home", "and home from there", D.page)
+    D.defs["BiSPal:x"], D.sorted = nil, nil D.Store().guests, _G.C_AddOns = was, addons end
   -- one that breaks when it is looked at
   local saidN = #said D.StoreOpen("set:BiSShop:bad") D.Paint() ok(D.defs["BiSShop:bad"].errors == nil and not D.defs["BiSShop:bad"].parked and #said == saidN and D.liveBad:find("needs its addon", 1, true), "it breaks when looked at: not counted, not told", D.liveBad) D.Paint() ok(count("hero") == 0 and not lf.shown, "no picture of it, its words do", count("hero"))
   -- without a page
@@ -1592,18 +1595,26 @@ do
   D.Close() D.OpenSettings(nil, true) for i = 1, count("settile") do if find("settile", i).a.text == "Apps" then click(find("settile", i)) break end end
   ok(D.page == D.STORE and D.visit and D.Store().open == false, "a visit: the store too, and the save does not say open") click(find("back")) ok(D.page == "settings", "back: the settings", D.page) D.StoreOpen(nil, 2) click(find("gear")) ok(not D.frame.shown and not D.visit, "DONE: all of it gone")
   -- an old friend is asked nothing; every size
-  D.Store().shop = nil for _, k in ipairs({ "nav", "gold", "lamp", "bad", "key" }) do on[k] = true end D.Show() D.StoreOpen() ok(find("title").a.text == "Store" and D.Store().shop.ready, "five on already: nobody new")
+  D.Mine().shop = nil for _, k in ipairs({ "nav", "gold", "lamp", "bad", "key" }) do on[k] = true end D.Show() D.StoreOpen() ok(find("title").a.text == "Store" and D.Mine().shop.ready, "five on already: nobody new")
   D.fight = true ok(D.StoreOpen() == false, "not in a fight") D.fight = nil
   for _, z in ipairs({ { 220, 300 }, { 260, 462 }, { 400, 760 } }) do for _, id in ipairs({ "set:BiSShop:gold", "set:BiSShop:nav" }) do for _, t in ipairs({ "dark", "glass", "cards" }) do D.SetTheme(t) now = now + 5 D.StoreOpen(id) D.Size(z[1], z[2]) ok(find("big") and find("title"), id .. " at " .. z[1] .. " " .. t) end end end
-  D.Store().shop = { role = "heal" } local keepNew = D.StoreNew D.StoreNew = function() return true, 0 end
+  D.Mine().shop = { role = "heal" } local keepNew = D.StoreNew D.StoreNew = function() return true, 0 end
   for _, t in ipairs({ "glass", "cards", "quiet" }) do for _, mode in ipairs({ "light", "dark" }) do D.SetTheme(t) D.SetLook("mode", mode) D.Size(300, 620) D.StoreOpen() D.Paint() local r, g, b = D.Kit.rgb("fill")
     ok(seg("Heal").bg.mid.r == r and seg("Heal").a.tone == "onFill" and seg("Tank").a.tone == "ink2", "what you picked is lit like a switch that is on: " .. t .. " " .. mode) end end
-  D.StoreNew = keepNew D.Store().shop = { ready = true } D.SetLook("mode", nil)
+  D.StoreNew = keepNew D.Mine().shop = { ready = true } D.SetLook("mode", nil)
   D.SetTheme("dark") D.Size(300, 620) now = now + 5 D.StoreOpen("set:BiSShop:nav") D.Paint()
   if Cost and Cost.Count then local c = Cost.Count(function() for _ = 1, 10 do D.Paint() end end) print(("   cost: ten paints of an app's page in the store = %d calls"):format(c)) ok(c <= 9000, "BUDGET: the look into it is not drawn again each time", c) end
+  -- three errors: the store says so, no picture, no OPEN that goes home
+  on.gold = true now = now + 5 D.StoreOpen("set:BiSShop:gold") D.Paint() ok(lf.shown and find("big").a.text == "OPEN", "(yours, whole)")
+  do local n, p = 0, D.defs["BiSShop:gold"].page local keep = p.rows p.rows = function(...) n = n + 1 return keep(...) end local gone lf.model = { IsShown = function() return true end, Hide = function() gone = true end }
+    local UA = UIParent.GetAlpha UIParent.GetAlpha = function() return 0 end D.UiAlpha() ok(gone, "a clean picture: a creature on the look into it goes too") lf.model = nil UIParent.GetAlpha = UA D.UiAlpha() ok(n == 1, "and all of it is drawn again after", n) p.rows = keep end
+  D.defs["BiSShop:gold"].parked = true now = now + 5 D.StoreOpen("set:BiSShop:gold") D.Paint() ok(not lf.shown and count("hero") == 0 and find("big") == nil and find("kicker").a.text == "STOPPED" and row("Take it off the phone"), "one that broke three times: it says so, and no key that leads nowhere", find("kicker").a.text) D.defs["BiSShop:gold"].parked = nil
+  -- asked for from outside: folded, locked, or never opened yet
+  D.StoreOpen("set:BiSShop:gold") D.Fold() ok(not D.frame.shown and D.StoreOpen("set:BiSShop:nav") and D.frame.shown and find("title").a.text == "Nav", "folded on that very page: it comes up")
+  D.Close() D.page = "home" D.defs[D.STORE], D.appsIn, D.sorted = nil, nil, nil ok(D.StoreOpen("set:BiSShop:nav") and D.frame.shown and find("title").a.text == "Nav", "never opened since the login: it comes up all the same")
   D.page = "home" D.Paint()
   for k in pairs(D.defs) do D.defs[k] = nil end for k, v in pairs(keepDefs) do D.defs[k] = v end
-  _G.GetTime, _G.UnitLevel, D.setFrom, D.Store().shop, D.sorted, D.setList, D.familyMap = keepT, keepL, keepF, keepShop, nil, nil, nil
+  _G.GetTime, _G.UnitLevel, D.setFrom, D.Mine().shop, D.sorted, D.setList, D.familyMap = keepT, keepL, keepF, keepShop, nil, nil, nil
 end
 
 -- CARD SIZES, DRAWN (Arn, 22 Nov: "smarty size them for live cards")
@@ -3760,6 +3771,12 @@ do
     sink = nil D.Paint() sp = 0 for _, x in ipairs(h.spill) do if x.shown ~= false then sp = sp + 1 end end ok(sp == 0 and me.level > h.level, "out again")
     -- locked anew: it is asked with fresh, and you are dressed again; what came in meanwhile falls
     freshes, worn = 0, 0 D.Unlock(true) count = 402 D.Lock() ok(freshes == 1 and worn == 1 and h.falls and #h.falls == 2, "locked again: dressed again, and what came in while it was open falls", freshes .. " " .. worn) beat(2)
+    -- a model does not fade with its frame: away by hand in a fight, in a clean picture, while the phone opens
+    worn = 0 D.Fight(true) ok(me.shown == false and h.shown, "a fight: the phone goes faint, you do not stand there bright") for _ = 1, 3 do D.Paint() end ok(me.shown == false and worn == 0, "nor at the next paint")
+    D.Fight(false) ok(me.shown ~= false and worn == 1, "over: there again, dressed again", worn)
+    local UA = UIParent.GetAlpha UIParent.GetAlpha = function() return 0 end D.UiAlpha() ok(me.shown == false, "a clean picture is taken: away at once") UIParent.GetAlpha = UA D.UiAlpha() ok(me.shown ~= false, "and back")
+    D.Unlock() ok(D.lockRun and D.lockRun.out and me.shown == false and h.shown, "the phone opens: gone at once, the picture fades") D.Lock() ok(me.shown ~= false, "locked again on its way: you are on it")
+    beat(1) D.Unlock(true) count, many = 440, 60 D.Lock() ok(h.falls and D.lockRun, "locked, and some of it is new") beat(0.35) ok(not D.lockRun and k.alpha == 1 and h.falls, "the picture is there: what falls still falls") beat(2) ok(not h.falls and #lying() == 60, "until it lies")
     -- a heap of nothing, one that breaks, another wallpaper
     many = 0 count = 0 D.Paint() ok(#lying() == 0 and math.abs(me.pts[#me.pts][5] + me.h * W.heap.feet - W.heap.floor) < 1, "nothing in it: you stand on the floor")
     many = 200 count = 9000 D.Paint() beat(2) ok(#lying() == W.heap.most, "never more than ninety", #lying())
@@ -3769,6 +3786,15 @@ do
     D.Gallery(true) local g, mine2 = D.gallery, 0 for _, c in ipairs(g.cells) do if c.x and c.x.w.heap and c.me.shown then mine2 = mine2 + 1 end end ok(g.level > k.top.level and g.level > h.front.level and mine2 >= 1, "all of them: over the heap; your face on this one", g.level .. " " .. k.top.level) D.Gallery(false)
     D.SetWall("a") D.Paint() ok(h.shown == false and h.word.shown == false and not h.on, "another wallpaper: gone")
     _G.CreateFrame = cf for i = #D.walls, 1, -1 do if D.walls[i].key == "h" or D.walls[i].key == "h2" then table.remove(D.walls, i) end end D.WallWear() D.LockRest() D.Paint()
+  end
+  do -- one key, another picture ("Last kill": the next boss in another room): an open phone wears it too
+    local th = D.Store().theme
+    local function wall(glass, c) D.Wall{ key = "room", name = "Room", c = c, dir = "Interface\\", glass = glass, layers = { { "h-back", a = 0.66 } } } end
+    wall("one", { "103010", "20a020", "ffffff" }) D.SetWall("room") D.SetTheme("wall") D.Unlock(true) D.Paint() local r1, g1 = D.Kit.rgb("accent") local t1 = f.glass and f.glass[1].tex
+    wall("two", { "301010", "c02020", "ffd0a0" }) D.Paint() local r2, g2 = D.Kit.rgb("accent")
+    ok(tostring(t1):find("one") and tostring(f.glass[1].tex):find("two") and (r1 ~= r2 or g1 ~= g2), "the same wallpaper in another room: its glass and its colours go along", tostring(t1) .. " " .. tostring(f.glass and f.glass[1].tex))
+    for i = #D.walls, 1, -1 do if D.walls[i].key == "room" then table.remove(D.walls, i) end end D.SetTheme(th or "dark") D.SetWall("a")
+    D.page = D.STORE D.Paint() D.Lock() ok(D.Locked() and D.StoreOpen(nil, 2) and not D.Locked() and D.page == D.STORE, "locked with the store in front: asked for from outside, it opens") D.page = "home" D.Lock() D.LockRest() D.Paint()
   end
   -- SOMETHING LIVE ON IT (DeckShow.lua, 25 Dec 2026): a board, somebody on his feet, a poster
   do
@@ -3808,14 +3834,17 @@ do
     ok(s.low == 9 and s.stage.pts[#s.stage.pts][5] >= 9 - S.stand.d and s.shade.pts[#s.shade.pts][5] + s.low == S.stand.floor, "the ground came out lower: the whole stage is moved by that, the shadow stays under his feet", s.low)
     box = { -10, -20, 0, 10, 20, 2 } what.stand.display = 7 D.Paint() ok(a.disp == 7 and a.s * 40 * s.yard <= 260 * S.stand.wide * 1.3 and dressed == 2, "a wide one: inside the phone", a.s * 40 * s.yard)
     box = { 4, 6, -1, 6, 10, 5 } what.stand.display = 8 D.Paint() ok(math.abs(a.x - (-(5 * math.cos(a.yaw) - 8 * math.sin(a.yaw)))) < 0.001 and a.z == 0, "one that stands beside its own middle: brought to the middle", a.x)
+    box = nil what.stand = { display = 9, tall = 0.5 } D.Paint() ok(not s.fit, "(not drawn yet)") box = { -1, -1, 0, 1, 1, 5 } now = now + 0.1 D.LockTick(0.1) ok(s.fit and a.s * 5 * s.yard <= 462 * S.stand.high * 0.5 + 1, "drawn a moment later: still half as high as they asked", a.s * 5 * s.yard)
     what.stand.display = nil D.Paint() ok(s.stage.shown == false and s.sc.off == true and s.name.shown, "nobody knows how he looks: the painting and the words, never a hole")
     -- the poster
     what = { poster = { word = "WANTED", display = 51, icon = "Interface\\Icons\\ClassIcon_rogue", name = "Stabbington", line = "killed you 7 times" } } D.Paint()
     local p = s.poster
     ok(p.shown and p.head.text == "WANTED" and p.name.text == "Stabbington" and p.face.disp == 51 and p.icon.shown ~= false and p.rim.shown == false and not s.name.shown, "the poster; until the head has drawn, the class")
     p.face.drawn = 1 D.Paint() ok(p.icon.shown == false and p.face.shown and faces == 1, "drawn: the head alone, one model")
+    D.Fight(true) ok(p.face.shown == false and p.shown, "a fight: the head does not stay bright on a faint phone") p.face.disp = nil D.Fight(false) ok(p.face.shown and p.face.disp == 51, "and back")
+    local UA = UIParent.GetAlpha UIParent.GetAlpha = function() return 0 end D.UiAlpha() ok(p.face.shown == false, "nor in a clean picture") UIParent.GetAlpha = UA D.UiAlpha() ok(p.face.shown, "and back again")
     ok(p.pts[#p.pts][5] + p.h < 462 * (1 - S.poster.top) + S.poster.d + 1 and p.over.level > p.face.level and p.face.level > p.level, "under the clock; the stamp over the head", p.h)
-    what.poster.stamp = "GOT THEM" D.Paint() ok(p.rim.shown and p.stamp.text == "GOT THEM" and p.rim.w <= p.w, "stamped", p.rim.w)
+    what.poster.stamp = "GOT THEM" D.Paint() ok(p.rim.shown and p.stamp.text == "GOT THEM" and p.rim.w <= p.w, "stamped", p.rim.w) local gw = p.stamp.GetStringWidth p.stamp.GetStringWidth = function() return 77 end what.poster.stamp = "GOT THEM TWICE" D.Paint() p.stamp.GetStringWidth = gw ok(p.rim.w == 103, "other words, another frame round them", p.rim.w)
     what.poster.stamp, what.poster.display = nil, nil D.Paint() ok(p.rim.shown == false and p.face.shown == false and p.icon.shown and p.icon.tex:find("rogue"), "the next one, whose looks nobody knows: the class")
     -- it moves with the mouse, and costs little
     local st2 = 0 for _, m in ipairs({ p.head, p.name, p.line }) do local o = m.SetText m.SetText = function(...) st2 = st2 + 1 return o(...) end end
@@ -4050,6 +4079,7 @@ do
   local r0 = f.w click(f) ok(D.Showing("BiSLive:nav") and not f.shown, "a click opens its app") D.Close() pass(0.4)
   trip.open = function() opened = opened + 1 end click(f) ok(opened == 1, "or what it says")
   f.scripts.OnClick(f, "RightButton") ok(not f.shown and D.LiveNow() == nil, "right-click: put away") pass(1) D.Live(trip) pass(0.3) ok(not f.shown, "and it stays away until it is over") D.LiveDone("trip") ok(not D.liveBeat.shown and not next(D.lives), "over: nothing runs") D.Live(trip) pass(0.3) ok(f.shown, "the next one shows")
+  D.Off(true) pass(0.3) ok(not f.shown and not D.liveBeat.shown, "the phone switched off: no pill of it, nothing asked") D.Off(false) pass(0.3) ok(f.shown and D.LiveNow() == "trip", "on again: it still goes on")
   -- two of them
   local boat = "0:58"
   D.Live{ id = "ride", order = 10, app = "BiSLive:rides", look = function() return boat and { word = "Undercity", sub = boat, pic = "Interface\\boat" } end } pass(0.3) ok(D.LiveNow() == "trip", "the higher one")
