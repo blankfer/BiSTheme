@@ -24,6 +24,7 @@ DeckAct.lua
 DeckNav.lua
 DeckFace.lua
 DeckRing.lua
+DeckLive.lua
 DeckNotify.lua
 DeckWall.lua
 DeckStatus.lua

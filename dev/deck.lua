@@ -2598,7 +2598,15 @@ do
   ok(#rs == 5 and #models == 4, "a model a person, none for somebody nobody knows", #models)
   ok(rs[1].head and rs[1].head.what == 1001 and rs[1].head:IsShown() and not rs[1].pic:IsShown(), "their body; the picture steps aside")
   ok(rs[4].head == nil and rs[4].pic:IsShown() and rs[4].room == rs[1].room, "nobody known: the picture, in the same room, so the names stand under each other")
-  ok(rs[1].head.h > rs[1].h + 8 and rs[1].head.h <= rs[1].h + D.FACE.up, "the head stands up out of its row", rs[1].head.h .. " / " .. rs[1].h)
+  do -- (Arn, 24 Dec, heads over the names: "smaller in that circle")
+    local w, F = rs[1], D.FACE
+    local x, y = w.head.pts[1][4], w.head.pts[1][5]
+    ok(w.head.h == F.hole and y >= 0 and y + F.hole <= w.h and x == F.room / 2 and x + F.disc / 2 <= F.room, "a small head, all of it inside its row", w.head.h .. " / " .. w.h)
+    ok(w.faceBack.shown and w.faceBack.w == F.disc and w.faceBack.pts[1][4] == x and w.faceBack.pts[1][5] == y + F.hole / 2 and F.disc <= w.h, "in the middle of its round frame")
+    ok(F.hole * math.sqrt(2) / 2 <= F.disc / 2 + 0.5 and F.title.hole * math.sqrt(2) / 2 <= F.title.disc / 2 + 0.5, "the rim covers the corners of the model")
+    ok(w.faceOn:GetFrameLevel() > w.head:GetFrameLevel() and w.howOn:GetFrameLevel() > w.faceOn:GetFrameLevel(), "head, rim, light: one over the other")
+    ok(rs[4].faceBack.shown and rs[4].pic.w == F.hole + 1, "somebody nobody knows: the picture, in the same frame", rs[4].pic.w)
+  end
   ok(rs[1].how:IsShown() and rs[1].howOn:GetFrameLevel() > rs[1].head:GetFrameLevel(), "the light is over the head, not behind it")
   local sets = 0 for _, v in ipairs(models) do sets = sets + v.sets end
   for _ = 1, 5 do D.Paint() end
@@ -2642,9 +2650,9 @@ do
     ok(x1 - x0 == D.FACE.title.room and x2 >= x1 and y2 > y1, look .. ": the name moves over for the head, the line stands under it", x1 - x0)
     local v = D.frame.faces.top
     local lx, ly = v.pts[1][4], v.pts[1][5]
-    ok(v:IsShown() and lx - v.w / 2 >= -D.FACE.title.room - 4 and lx + v.w / 2 <= 4 and ly == -T.DECK_L.KICK, look .. ": and it stands in that room, down to the line", lx)
+    ok(v:IsShown() and lx - D.FACE.title.disc / 2 >= -D.FACE.title.room and lx + D.FACE.title.disc / 2 <= 0 and ly >= -T.DECK_L.KICK and find("title").faceBack.shown, look .. ": and it stands in that room, in its round frame", lx)
     local first = select(2, left(rowsUp()[1]))
-    ok(first - D.FACE.up >= y2 + T.DECK_L.KICK, look .. ": the first head does not stand in the line over it", first)
+    ok(first >= y2 + T.DECK_L.KICK, look .. ": the first row stands under the line", first)
   end
   D.SetTheme("dark") D.Paint()
   ok(D.FaceDrawn("top") == true and D.FaceDrawn("nobody") == nil, "over a conversation too; and it says who has drawn")
@@ -2667,8 +2675,8 @@ do
   -- a page without heads: the rows stand as they always did
   local far = select(2, left(rowsUp()[2])) - select(2, left(rowsUp()[1]))
   local kept = { unpack(who) } for i = 1, 5 do who[i] = false end D.Paint() local bare = rowsUp()
-  ok(bare[1].room == nil and bare[1].head == nil and bare[1].pic:IsShown(), "no heads: the rows as before, nothing left of the last ones")
-  ok(far - (select(2, left(bare[2])) - select(2, left(bare[1]))) == D.FACE.gap, "with heads: room between the rows", far) for i = 1, 5 do who[i] = kept[i] end D.Paint()
+  ok(bare[1].room == nil and bare[1].head == nil and bare[1].pic:IsShown() and not bare[1].faceBack.shown and not bare[1].faceRim.shown, "no heads: the rows as before, nothing left of the last ones")
+  ok(far - (select(2, left(bare[2])) - select(2, left(bare[1]))) == 0, "with heads: the rows stand as close as any", far) for i = 1, 5 do who[i] = kept[i] end D.Paint()
   -- lean: a list that stands asks one thing a head
   local asks = 0 for _, v in pairs(f.faces) do local g = v.GetModelFileID v.GetModelFileID = function(...) asks = asks + 1 return g(...) end end
   D.Paint() ok(asks <= 3 * 6, "a paint: a few questions a head", asks)
@@ -3024,7 +3032,16 @@ do
   for _ = 1, 40 do f.scripts.OnMouseWheel(f, 1) end l.rows[2].x.scripts.OnClick(l.rows[2].x) ok(D.NotifyCount() == 13 and D.Mine().past[1].title == "Thing 14" and l.rows[2].title.text == "Thing 13", "x: down to EARLIER")
   went = 0 l.rows[2].yes.scripts.OnClick(l.rows[2].yes) ok(went == 1 and not D.listOpen and f.leaving, "its button: done, the list goes up") pass(1) ok(not f.shown)
   D.List(true) pass(1) l.quiet[1].scripts.OnClick(l.quiet[1]) ok(D.RingLeft() == 300 and l.quiet[3].a.text == "RING AGAIN" and not l.quiet[1].shown, "quiet from the list") l.quiet[3].scripts.OnClick(l.quiet[3]) ok(not D.RingLeft() and l.quiet[1].shown, "and back")
-  D.notes = {} D.ListPaint() ok(l.clear.shown and l.rows[1].title.text == "EARLIER" and l.rows[2].age.text ~= "", "what was") l.clear.scripts.OnClick(l.clear) ok(#D.Mine().past == 0 and l.empty.text == "Nothing waits for you", "CLEAR") pass(1)
+  ok(l.clear.shown and l.clear.level > l.up.level and l.name.pts[1][1] == "TOPLEFT", "CLEAR ALL stands beside the name, over the strip that shuts it", l.clear.level)
+  do -- (Arn, 24 Dec: "need a clear all")
+    local was, id = D.NotifyCount(), D.notes[1].id
+    GAME.fight = true l.clear.scripts.OnClick(l.clear) ok(D.NotifyCount() == was, "not in a fight") GAME.fight = false
+    l.clear.scripts.OnClick(l.clear) ok(was > 5 and D.NotifyCount() == 0 and #D.Mine().past == 0 and not D.listOpen, "CLEAR ALL: every one of them, and the list goes up", was .. " " .. D.NotifyCount() .. " " .. #D.Mine().past)
+    ok(D.Mine().away[id] ~= nil, "put away: the same one does not come back at the next look") pass(1)
+    D.Mine().past = { { id = "o", title = "Old one", line = "x", at = 1 } } D.List(true) pass(1)
+    ok(l.clear.shown and l.rows[1].title.text == "EARLIER" and l.rows[2].age.text ~= "", "what was") l.clear.scripts.OnClick(l.clear) pass(1) ok(#D.Mine().past == 0, "that too")
+    D.List(true) pass(1) ok(l.empty.text == "Nothing waits for you" and not l.clear.shown and l.name.pts[1][1] == "TOP", "nothing: no button")
+  end
   D.Ring{ id = "j", kind = "r", title = "Job", yes = { word = "ACCEPT", fn = function() end } } ok(not D.listOpen and up() == "Job" and not l.shown and f.body.shown, "somebody rings: the list makes room") ok(D.List(true) == false, "it does not come over a call") D.RingEnd("no") pass(1)
   D.List(true) pass(1) D.Fight(true) ok(not D.listOpen and not f.shown and D.List(true) == false, "a pull: away at once") D.Fight(false)
   D.light.SetParent = function(self, p) self.parent = p end
@@ -3275,8 +3292,8 @@ do
         for _ = 1, 9 do
           frame() local L2 = D.list
           for i, h in pairs(L2.heads or {}) do if h.shown then
-            local y = L2.y + 12 + L2.tops[i] - L2.px - c.off
-            local up, dn = L2.y - G.edge - (y - 12), y + L2.high[i] - (L2.y + L2.h + G.edge)
+            local y, s = L2.y + L2.tops[i] - L2.px - c.off, math.max(0, (L2.high[i] - D.FACE.hole) / 2)      -- (s: the head stands in the middle of its row)
+            local up, dn = L2.y - G.edge - (y + s), y + L2.high[i] - s - (L2.y + L2.h + G.edge)
             over, under = over + (up > 0 and 1 or 0), under + (dn > 0 and 1 or 0)
             if math.abs(h.alpha - math.max(0, 1 - math.max(up, dn, 0) / G.fade)) > 1e-6 then wrong = wrong + 1 end
           end end
@@ -3451,6 +3468,109 @@ do
   D.Paint() local m0 = #made D.Paint() D.Lock() beat(1) D.Unlock() beat(1) local m1 = #made D.Lock() beat(1) D.Unlock() beat(1) ok(#made == m1 and m1 >= m0, "locked and opened again: nothing new is made", #made - m1)
   D.Lock() D.locked = nil fire("PLAYER_LOGIN") ok(D.Locked(), "locked before a /reload: still") D.Unlock(true)
   D.SetWall("a") D.NotifyCount = notes D.walls, D.wallIs = {}, nil T.DeckLook.wall = nil D.SetTheme("dark") D.SetLook("mode", nil) D.defs["BiSWall:p"], D.sorted = nil, nil D.page = "home" D.Paint() _G.GetTime = keepT
+end
+
+-- GOING AFK LOCKS IT (24 Dec 2026)
+do
+  local keepA, afk = _G.UnitIsAFK, false
+  _G.UnitIsAFK = function(u) if u ~= "player" then error("UnitIsAFK", 2) end return afk end
+  local ev = D.awayEvents
+  local function flags(v) afk = v ev.scripts.OnEvent(ev, "PLAYER_FLAGS_CHANGED", "player") end
+  ok(ev.events.PLAYER_FLAGS_CHANGED == "player" and ev.events.PLAYER_REGEN_ENABLED, "it hears you go")
+  D.Wall{ key = "z", name = "Z", c = { "101010", "804020", "ffb25c" }, dir = "Interface\\", glass = "z", layers = { { "z", a = 0.66 } } }
+  D.SetTheme("dark") D.page = "home" D.Show()
+  flags(true) ok(D.Locked(), "AFK: locked")
+  D.Unlock(true) flags(true) ok(not D.Locked(), "opened while away: it stays open")
+  flags(false) ok(not D.Locked(), "back: as it is") flags(true) ok(D.Locked(), "the next time: locked again") flags(false) ok(D.Locked(), "coming back opens nothing") D.Unlock(true)
+  D.Fold() flags(true) ok(D.foot.shown and not D.frame.shown and not D.Locked(), "a folded one stays folded") flags(false)
+  D.Close() flags(true) ok(not D.frame.shown and not D.Locked(), "a shut one stays shut") flags(false) D.Show()
+  D.Fight(true) flags(true) ok(not D.Locked(), "not in a fight") D.Fight(false) ev.scripts.OnEvent(ev, "PLAYER_REGEN_ENABLED") ok(D.Locked(), "after it, still away") flags(false) D.Unlock(true)
+  D.Store().sw.away = false flags(true) ok(not D.Locked(), "switched off: never") D.Store().sw.away = nil flags(false)
+  _G.UnitIsAFK = nil ok(pcall(D.AwayLook) and not D.Locked(), "a game without the question: nothing") _G.UnitIsAFK = keepA
+  D.walls, D.wallIs = {}, nil T.DeckLook.wall = nil D.Paint()
+end
+
+-- WHAT GOES ON, IN THE PILL (DeckLive.lua, 24 Dec 2026)
+do
+  local keepT, t = _G.GetTime, 9000
+  _G.GetTime = function() return t end
+  local notes, waits = D.NotifyCount, 0
+  D.NotifyCount = function() return waits end
+  assert(loadfile("DeckLive.lua"))()
+  local L, R = D.LIVE, D.RING
+  local function pass(s) while s > 1e-6 do local d = math.min(s, 0.05) t = t + d s = s - d if D.liveBeat and D.liveBeat.shown then D.liveBeat.scripts.OnUpdate(D.liveBeat, d) end end end
+  local function near(a, b) return math.abs(a - b) < 0.01 end
+  local opened, rad, left, asked = 0, 0.5, "98 yd", 0
+  D.Register{ owner = "BiSLive", key = "nav", name = "Nav", order = 3, page = { rows = function() return { { text = "x" } } end } }
+  D.Register{ owner = "BiSLive", key = "dead", name = "Recap", order = 3, page = { rows = function() return { { text = "x" } } end } }
+  local trip = { id = "trip", order = 20, app = "BiSLive:nav", look = function() asked = asked + 1 return left and { word = left, sub = "Mailbox", turn = function() return rad end, arrow = "Interface\\Arrow" } end }
+  D.ringLine, D.ring, D.listOpen = {}, nil, nil D.RingMove()
+  D.Store().ring = D.Store().ring or {} local kept = D.Store().ring.spot D.Store().ring.spot = nil
+  D.SetTheme("glass") D.page = "home" D.Close()
+  ok(D.liveFrame == nil and D.LiveNow() == nil and D.Live({ id = "x" }) == nil and D.Live("x") == nil and D.liveBeat == nil, "nothing goes on: no frame, no beat; no words: refused")
+  ok(D.Live(trip) == true and D.liveBeat.shown, "a trip starts") pass(0.05)
+  local f = D.liveFrame
+  f.a.GetStringWidth = function(self) return #(self.text or "") * self.size * 0.55 end f.a.GetUnboundedStringWidth = f.a.GetStringWidth f.b.GetStringWidth, f.b.GetUnboundedStringWidth = f.a.GetStringWidth, f.a.GetStringWidth
+  D.LivePaint()
+  ok(f.shown and D.LiveNow() == "trip" and f.parent == UIParent and f.pts[1][1] == "TOP" and f.pts[1][5] == R.TOP, "the phone shut: at the top of the screen, where the cards come", f.pts[1][5])
+  ok(f.w < f.w1 * 0.7 and f.a.alpha < 1, "it grows out of a dot", f.w) pass(0.4) ok(f.w == f.w1 and f.w > 90 and f.w <= L.most and f.h == L.h and f.a.alpha == 1, "and stands", f.w)
+  ok(f.a.text == "98 yd" and f.b.text == "Mailbox" and f.pic.shown and f.pic.tex == "Interface\\Arrow", "how far, to what, the arrow", f.a.text .. " " .. f.b.text)
+  local function at(s) return s.pts[1][4] end
+  ok(at(f.pic) >= 8 and at(f.a) >= at(f.pic) + L.pic and at(f.b) >= at(f.a) + f.a:GetStringWidth() + 4 and at(f.b) + f.b:GetStringWidth() <= f.w - 8, "side by side, nothing on anything", at(f.b))
+  local turned f.pic.SetRotation = function(_, r) if type(r) ~= "number" then error("SetRotation", 2) end turned = r end
+  rad = 1 pass(0.1) ok(turned == 1 and f.pic.alpha == 1, "it turns with you", turned) turned = nil pass(0.5) ok(turned == nil, "the same way: not written again") rad = nil pass(0.1) ok(f.pic.alpha < 1, "no way known: faint") rad = 0.5
+  left = "97 yd" pass(0.3) ok(f.a.text == "97 yd", "nearer", f.a.text)
+  left = ("a very long name "):rep(6) pass(0.7) ok(f.w <= L.most and at(f.a) + math.min(f.a.w or 999, f.a:GetStringWidth()) <= f.w, "long words stay inside", f.w) left = "98 yd" pass(0.7)
+  if Cost and Cost.Count then
+    local b, tick = D.liveBeat, D.liveBeat.scripts.OnUpdate
+    local nc = Cost.Count(function() for _ = 1, 60 do t = t + 1 / 60 rad = rad + 0.01 tick(b, 1 / 60) end end)
+    ok(nc <= 700, "BUDGET: a second of a trip, turning all the time", nc)
+  end
+  -- its app in front of you
+  D.Open("BiSLive:nav") D.LivePaint() ok(not f.shown and D.LiveNow() == nil and D.liveBeat.shown, "its app in front: nothing to add")
+  -- on the phone: in the phone's own pill
+  D.page = "home" D.Paint() pass(0.3)
+  local p = D.pillAt
+  ok(f.shown and f.parent == D.frame and f.pts[1][3] == "TOPLEFT" and near(f.pts[1][4], p.x) and near(f.pts[1][5], -p.y) and f.w == p.w and f.h == p.h, "on the phone: on its pill, as big as that", f.w)
+  ok(f.mouse == false and f.a.text == "98 yd" and f.b.text == "" and f.a.alpha == 1, "only how far; the pill keeps its clicks", f.a.text)
+  ok(at(f.pic) >= 2 and at(f.a) + math.min(f.a.w or 999, f.a:GetStringWidth()) <= f.w, "it fits in", at(f.a))
+  waits = 3 pass(0.3) ok(f.dot.shown and at(f.dot) + 6 <= at(f.pic) and at(f.a) + math.min(f.a.w or 999, f.a:GetStringWidth()) <= f.w, "something waits too: the red light beside it", at(f.dot)) waits = 0 pass(0.3) ok(not f.dot.shown, "and off")
+  D.Live(trip) pass(0.1) ok(f.shown, "handed in again: the same one")
+  -- a card, the list: it steps aside
+  waits = 1 ok(D.Ring{ id = "r", kind = "k9", title = "Scholomance", secs = 10 } == true and not f.shown, "a card grows there: it steps aside") D.RingDrop("r") for _ = 1, 10 do t = t + 0.05 if D.ringFrame.shown then D.ringFrame.scripts.OnUpdate(D.ringFrame, 0.05) end end pass(0.3) ok(f.shown, "gone: back")
+  D.List(true) ok(not f.shown, "the list too") D.List(false) for _ = 1, 10 do t = t + 0.05 if D.ringFrame.shown then D.ringFrame.scripts.OnUpdate(D.ringFrame, 0.05) end end pass(0.3) ok(f.shown, "and back") waits = 0
+  -- folded: under the header
+  D.Fold() pass(0.4) ok(f.shown and f.pts[1][2] == D.foot and f.mouse == true and f.b.text == "Mailbox", "folded: under the header, all its words", f.b.text)
+  local hc = D.HeadCard D.HeadCard = function() return { def = D.defs["BiSLive:nav"], lines = {} } end pass(0.3) ok(not f.shown, "the header says it already: not twice") D.HeadCard = hc
+  D.Close() pass(0.4)
+  -- dragged
+  f.GetCenter = function() return 700 end f.GetTop = function() return 900 end f.GetLeft = function() return 600 end
+  local ux, uy = UIParent.GetCenter, UIParent.GetTop UIParent.GetCenter = function() return 960 end UIParent.GetTop = function() return 1350 end
+  f.scripts.OnDragStart(f) ok(f.isMoving, "it can be dragged") f.scripts.OnDragStop(f) ok(not f.isMoving and D.Store().ring.spot and near(D.Store().ring.spot[2] < 0 and 1 or 0, 1) and near(f.pts[1][4], D.Store().ring.spot[1]), "and stays there, the cards with it", f.pts[1][4]) D.Store().ring.spot = nil UIParent.GetCenter, UIParent.GetTop = ux, uy f.host = nil D.LivePaint()
+  -- clicks
+  local r0 = f.w click(f) ok(D.Showing("BiSLive:nav") and not f.shown, "a click opens its app") D.Close() pass(0.4)
+  trip.open = function() opened = opened + 1 end click(f) ok(opened == 1, "or what it says")
+  f.scripts.OnClick(f, "RightButton") ok(not f.shown and D.LiveNow() == nil, "right-click: put away") pass(1) D.Live(trip) pass(0.3) ok(not f.shown, "and it stays away until it is over") D.LiveDone("trip") ok(not D.liveBeat.shown and not next(D.lives), "over: nothing runs") D.Live(trip) pass(0.3) ok(f.shown, "the next one shows")
+  -- two of them
+  local boat = "0:58"
+  D.Live{ id = "ride", order = 10, app = "BiSLive:rides", look = function() return boat and { word = "Undercity", sub = boat, pic = "Interface\\boat" } end } pass(0.3) ok(D.LiveNow() == "trip", "the higher one")
+  left = nil pass(0.4) ok(D.LiveNow() == "ride" and f.a.text == "Undercity" and f.pic.tex == "Interface\\boat" and turned ~= nil, "it has nothing to say: the other", f.a.text) left = "98 yd" pass(0.3) ok(D.LiveNow() == "trip", "and back") D.LiveDone("ride")
+  -- a last word
+  D.LiveDone("trip", { word = "There", sub = "Mailbox", ink = "good" }) ok(f.shown and f.a.text == "There" and f.mouse == false and not f.pic.shown, "over: it says so for a moment", f.a.text) opened = 0 click(f) ok(opened == 0, "nothing to click") pass(L.last + 0.4) ok(not f.shown and not next(D.lives) and not D.liveBeat.shown, "then it goes, and nothing runs")
+  -- a fight
+  D.Live(trip) pass(0.3) local ic, dg = _G.InCombatLockdown, _G.UnitIsDeadOrGhost local lies = false _G.UnitIsDeadOrGhost = function() return lies end
+  D.Fight(true) pass(0.3) ok(f.shown and f.mouse == false, "in a fight it stays, the mouse goes through") opened = 0 click(f) ok(opened == 0, "no click")
+  D.Live{ id = "death", order = 30, dead = true, app = "BiSLive:dead", look = function() return lies and { word = "Hogger", sub = "1,234", ink = "red" } or nil end } lies = true pass(0.3)
+  ok(D.LiveNow() == "death" and f.mouse == true, "you died in it: this one can be clicked") click(f) ok(D.Showing("BiSLive:dead"), "and opens")
+  D.Fight(false) D.page = "home" D.Paint() pass(0.3) ok(D.LiveNow() == "death" and f.mouse == true and f.parent == D.frame, "on the phone's own pill too") f.scripts.OnClick(f, "RightButton") pass(0.3) ok(D.LiveNow() == "trip" and f.mouse == false, "put away: the trip again")
+  D.LiveDone("death") lies = false
+  D.SetTheme("dark") D.Paint() pass(0.3) ok(not D.pillAt and f.shown and f.parent == D.frame and f.w == R.PILL_W and near(f.pts[1][4], D.W / 2), "a look without a pill: at the top of the phone all the same", f.w)
+  -- a broken one never takes the phone along
+  D.Live{ id = "bad", order = 99, look = function() error("x") end } ok(pcall(D.LiveTick, 1) and D.LiveNow() == "trip", "one that breaks: skipped") D.LiveDone("bad")
+  asked = 0 pass(1) ok(asked <= 6, "asked a few times a second, not each frame", asked)
+  local m0 = #made for _ = 1, 30 do D.LivePaint() end ok(#made == m0, "nothing new is made") D.LiveDone("trip") ok(not f.shown and D.LiveDone("trip") == false, "gone")
+  _G.InCombatLockdown, _G.UnitIsDeadOrGhost = ic, dg D.NotifyCount = notes D.Store().ring.spot = kept
+  for _, k in ipairs({ "BiSLive:nav", "BiSLive:dead" }) do D.defs[k] = nil end D.sorted = nil D.page = "home" D.Paint() _G.GetTime = keepT
 end
 
 print(string.format("== deck skin %s (%d checks)", fails == 0 and "ok" or ("FAILED " .. fails), n))

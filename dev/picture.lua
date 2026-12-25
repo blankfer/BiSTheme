@@ -74,7 +74,7 @@ function UnitGUID() return "p" end
 date = function(f) return f == "%H" and "20" or f:find("%A", 1, true) and "Wednesday, December 23" or "16:16" end
 RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
 
-for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckStatus.lua", "DeckRing.lua", "DeckNotify.lua", "DeckWall.lua", "DeckWindows.lua" }) do assert(loadfile(f))() end
+for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckStatus.lua", "DeckRing.lua", "DeckLive.lua", "DeckNotify.lua", "DeckWall.lua", "DeckWindows.lua" }) do assert(loadfile(f))() end
 local T = BiSTheme
 local D = T.Deck
 local store = {}
@@ -94,6 +94,7 @@ D.Register{ owner = "Pic", key = "nav", name = "Nav", hidden = true, page = { ki
   hero = function() return { art = "nav", share = 0.5, big = "43 yd", small = "Blood of Heroes", file = "arrow", turn = function() return 0 end, look = { icon = "blood" } } end,
   big = function() return { word = "NOTHING THERE", fn = nop } end, keys = function() return { { word = "LINES OFF", fn = nop }, { word = "END", fn = nop } } end, rows = function() return { { text = "Got", right = "0" } } end } }
 D.SettingsFrom("Pic", function() return { { key = "a", name = "Consumes", on = function() return true end, set = nop }, { key = "b", name = "Rivals", on = function() return false end, set = nop } } end)
+if D.FACE then D.FACE.rim = "rim" end
 T.DECK_LOGIN = true
 
 local out = {}
@@ -157,6 +158,8 @@ local function draw(root, ox, oy, name)
           u < 0.999 and u0 / (1 - u) * 100 or 0, v < 0.999 and v0 / (1 - v) * 100 or 0, c[1] > c[2] and -1 or 1, c[3] > c[4] and -1 or 1, (f.tex == "walls/corner" or f.col and f.col[1] < 0.2) and "filter:brightness(" .. (f.col and f.tex ~= "walls/corner" and f.col[1] * 1.3 or 0) .. ")" or ""))
       elseif f.grad then
         put(('<div style="%sbackground:linear-gradient(to top,%s,%s)"></div>'):format(at, rgba(f.grad[1], a), rgba(f.grad[2], a)))
+      elseif f.tex == "rim" then                              -- (DeckFace.lua: the round frame's rim, a hole of 0.71)
+        put(('<div style="%sborder-radius:50%%;background:radial-gradient(closest-side,transparent 70%%,%s 72%%)"></div>'):format(at, rgba(f.col, a)))
       elseif f.col and w > 0 and h > 0 and (f.solid or f.tex) then
         local round = ""
         if f.tex == D.DISC then
