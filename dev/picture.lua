@@ -76,7 +76,7 @@ function UnitGUID() return "p" end
 date = function(f) return f == "%H" and "20" or f:find("%A", 1, true) and "Wednesday, December 23" or "16:16" end
 RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
 
-for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckFamily.lua", "DeckStatus.lua", "DeckRing.lua", "DeckLive.lua", "DeckTalk.lua", "DeckNotify.lua", "DeckWall.lua", "DeckPins.lua", "DeckWindows.lua", "DeckAPI.lua", "DeckStore.lua", "DeckStorePage.lua" }) do assert(loadfile(f))() end
+for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckFamily.lua", "DeckStatus.lua", "DeckRing.lua", "DeckLive.lua", "DeckTalk.lua", "DeckNotify.lua", "DeckWall.lua", "DeckShow.lua", "DeckPins.lua", "DeckWindows.lua", "DeckAPI.lua", "DeckStore.lua", "DeckStorePage.lua" }) do assert(loadfile(f))() end
 local T = BiSTheme
 local D = T.Deck
 local store = {}
@@ -351,6 +351,34 @@ if arg[2] == "hoard" then
   count = 1081 D.LockPaint(D.frame) for _ = 1, 13 do clock = clock + 0.04 D.LockTick(0.04) end draw(D.frame, 630, 60, "eight more fall") D.LockRest()
   sink = true D.LockPaint(D.frame) draw(D.frame, 930, 60, "the joke")
   D.Unlock(true) D.page = "home" D.Paint() draw(D.frame, 1230, 60, "home")
+end
+-- the three that show something live (`lua dev/picture.lua out.html show`; walls/ship.png, dead-back.png, <scene>-back.png, boss.png, rival.png, paper.png)
+if arg[2] == "show" then
+  out = {}
+  function CreateColor(r, g, b, a) return { r, g, b, a } end
+  local cf, img = CreateFrame, nil
+  function CreateFrame(kind, ...) local f = cf(kind == "PlayerModel" and "Frame" or kind, ...) if kind == "PlayerModel" then f.GetModelFileID = function() return 1 end local h = f:CreateTexture(nil, "ARTWORK") h:SetTexture("walls/rival") h:SetAllPoints(f) end return f end
+  -- (a stand-in for the 3D scene: a picture as big and where the real one puts him)
+  local Sc = {} BiSTheme.Scene = Sc
+  function Sc.New(p) img = p:CreateTexture(nil, "ARTWORK") img:SetTexture("walls/boss") return { f = p, cam = {}, lens = 0.8 } end
+  function Sc.Take() return {} end function Sc.Camera() end function Sc.Aim() end function Sc.Dress() end function Sc.Anim() end function Sc.call() end function Sc.Guard() end
+  function Sc.Project() return 0, D.SHOW.stand.floor end
+  function Sc.Box() return -1, -2.2, 0, 1, 2.2, 5 end
+  function Sc.Place(_, _, _, _, _, _, k) local y = D.H / (2 * D.SHOW.stand.dist * math.tan(0.4)) img:SetSize(4.8 * k * y, 5 * k * y) img:SetPoint("BOTTOM", img:GetParent(), "BOTTOM", 0, D.SHOW.stand.floor - 6) end
+  D.WallCorner("walls/corner", "walls/mask")
+  D.NotifyCount = function() return 2 end
+  local x = 30
+  local function one(w, title) w.dir = "walls/" D.Wall(w) D.SetTheme("wall") D.SetLook("mode", "dark") D.SetWall(w.key) D.page = "home" D.Show() D.Lock() D.LockRest() D.LockPaint(D.frame)
+    for _, f in ipairs(all) do if f.tex == "Interface\\QuestFrame\\QuestBG" then f.tex = "walls/paper" end end
+    draw(D.frame, x, 60, title) x = x + 345 D.Unlock(true) end
+  one({ key = "dep", name = "Departures", c = { "35210e", "7d5426", "ffd27d" }, glass = "ship-glass", layers = { { "ship", a = 0.625, d = 5 }, "clock" }, show = function() return { board = {
+    { "Orgrimmar's zeppelin tower", "240 yd", "dim", head = true }, { "Undercity", "leaves in 0:43", "good" }, { "Grom'gol", "2:12", "gold" }, { "Ratchet's pier", head = true }, { "Booty Bay", "about 4:05", "dim" } } } end }, "departures")
+  one({ key = "rag", name = "Last kill", c = { "160806", "6a1e0a", "ffa03a" }, glass = "rag-glass", layers = { { "rag-back", a = 0.6667, d = 3 }, "clock" }, show = function() return { stand = { display = 11121 }, name = "Ragnaros", line = "down 23:41, second kill" } end }, "last kill")
+  one({ key = "mc", name = "Last kill", c = { "06201a", "2a5a3a", "d0f08a" }, glass = "priest-glass", layers = { { "priest-back", a = 0.6667, d = 3 }, "clock" }, show = function() return { name = "Princess Theradras", line = "down 24 Dec, 18:05, first kill" } end }, "nobody knows his looks")
+  local got
+  local function want() return { poster = { word = "WANTED", display = 5705, name = "Stabbington", line = got and "settled 00:14" or "killed you 7 times", stamp = got and "GOT THEM" or nil } } end
+  one({ key = "want", name = "Wanted", c = { "14100e", "443a34", "d8c8b0" }, glass = "dead-glass", layers = { { "dead-back", a = 0.6667, d = 3 }, "clock" }, show = want }, "wanted") got = true
+  one({ key = "want", name = "Wanted", c = { "14100e", "443a34", "d8c8b0" }, glass = "dead-glass", layers = { { "dead-back", a = 0.6667, d = 3 }, "clock" }, show = want }, "stamped")
 end
 -- all of them on the locked phone (`lua dev/picture.lua out.html gallery ../BiSTools/Tools/WallData.lua`)
 if arg[2] == "gallery" then

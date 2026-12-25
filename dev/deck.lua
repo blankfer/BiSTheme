@@ -3593,7 +3593,7 @@ do
   local Cost = dofile("../_bisdev/dev/cost.lua")
   local keepT, now, mine, waits = _G.GetTime, 70000, { b = false }, 0
   _G.GetTime = function() return now end
-  assert(loadfile("DeckWall.lua"))() assert(loadfile("DeckGallery.lua"))()
+  assert(loadfile("DeckWall.lua"))() assert(loadfile("DeckGallery.lua"))() assert(loadfile("DeckShow.lua"))()
   D.Register{ owner = "BiSWall", key = "p", name = "Wallpage", icon = "Wa", about = "x", page = { tabs = function() return { "ONE", "TWO" } end, big = function() return { word = "GET 5", fn = function() end } end,
     rows = function() local t = {} for i = 1, 30 do t[i] = { text = "Flask " .. i, right = "In bank", act = { fn = function() end } } end return t end } }
   local W, f = D.LOCK, D.frame
@@ -3713,6 +3713,65 @@ do
     D.Gallery(true) local g, mine2 = D.gallery, 0 for _, c in ipairs(g.cells) do if c.x and c.x.w.heap and c.me.shown then mine2 = mine2 + 1 end end ok(g.level > k.top.level and g.level > h.front.level and mine2 >= 1, "all of them: over the heap; your face on this one", g.level .. " " .. k.top.level) D.Gallery(false)
     D.SetWall("a") D.Paint() ok(h.shown == false and h.word.shown == false and not h.on, "another wallpaper: gone")
     _G.CreateFrame = cf for i = #D.walls, 1, -1 do if D.walls[i].key == "h" or D.walls[i].key == "h2" then table.remove(D.walls, i) end end D.WallWear() D.LockRest() D.Paint()
+  end
+  -- SOMETHING LIVE ON IT (DeckShow.lua, 25 Dec 2026): a board, somebody on his feet, a poster
+  do
+    local S, cf, was = D.SHOW, _G.CreateFrame, T.Scene
+    local C = { "101010", "202020", "ffffff" }
+    local what, asked, freshes, broken, box, scale, faces, dressed = nil, 0, 0, nil, nil, nil, 0, 0
+    _G.CreateFrame = function(kind, ...) local m = cf(kind, ...) if kind == "PlayerModel" then faces = faces + 1 m.SetDisplayInfo = function(_, d) m.disp = d end m.ClearModel = function() end m.SetPortraitZoom = function() end m.SetFacing = function() end m.GetModelFileID = function() return m.drawn end end return m end
+    local Sc = { New = function(p, o) return { f = p, o = o, cam = {}, lens = 0.8 } end, Take = function() return { alpha = 1 } end, Camera = function() end, Aim = function() end, Anim = function() end,
+      Dress = function(a, x) dressed = dressed + 1 a.disp = x.display end, Box = function() if box then return unpack(box) end end, Project = function() return 130, S.stand.floor - 9 end,
+      call = function(a, m, v) if m == "SetAlpha" then a.alpha = v end end, Place = function(_, a, x, y, z, yaw, s) a.x, a.y, a.z, a.yaw, a.s = x, y, z, yaw, s end, Guard = function(sc) sc.guards = (sc.guards or 0) + 1 end }
+    T.Scene = Sc
+    D.Wall{ key = "sh", name = "Live", c = C, dir = "Interface\\", glass = "h-glass", layers = { { "h-back", a = 0.66, d = 3 }, "clock" }, sign = "Interface\\Icons\\Sign",
+      show = function(fresh) asked = asked + 1 if fresh then freshes = freshes + 1 end if broken then error("theirs") end return what end }
+    D.SetWall("sh") D.Lock() D.LockRest() D.Paint()
+    local k = f.lock local s = k.show
+    ok(D.Locked() and asked > 0 and not (s and s.on), "nothing to show: the painting alone", asked)
+    -- the board
+    what = { board = { { "The tower", "240 yd", "dim", head = true }, { "Undercity", "leaves in 0:43", "good" }, { "Grom'gol", "2:12", "gold" } }, name = "not with a board" }
+    D.Paint() s = k.show local b = s.board
+    ok(b.shown and b.h == 3 * S.board.row + 2 * S.board.pad and b.w == 260 - 2 * S.board.side and b.rows[2].right.text == "leaves in 0:43" and b.rows[1].left.text == "The tower", "three lines on it", b.h)
+    ok(s.name.shown == false and b.level > k.sheet.level and b.pts[1][5] == S.board.up, "no name beside it; over the picture, over the line of what waits", b.level)
+    local r2 = b.rows[2] local free = r2.left.w r2.right.GetStringWidth = function() return 90 end D.Paint() ok(free - r2.left.w == 90, "the left words leave the right ones their room", r2.left.w)
+    asked = 0 local sets, st = 0, r2.right.SetText r2.right.SetText = function(...) sets = sets + 1 return st(...) end
+    now = now + 0.4 D.LockTick(0.1) ok(asked == 0, "not a second yet: not asked", asked)
+    now = now + 0.7 D.LockTick(0.1) ok(asked == 1 and sets == 0, "a second later: asked, and nothing written that is the same", asked .. " " .. sets)
+    what.board[2][2] = "leaves in 0:42" what.board[3] = nil now = now + 1.1 D.LockTick(0.1)
+    ok(sets == 1 and r2.right.text == "leaves in 0:42" and b.rows[3].left.shown == false and b.h == 2 * S.board.row + 2 * S.board.pad, "it counts down; a line less, a smaller board", sets) r2.right.SetText = st
+    local many = {} for i = 1, 20 do many[i] = { "To " .. i } end what = { board = many } D.Paint() ok(#b.rows == S.board.most, "never more lines than fit", #b.rows)
+    -- somebody on his feet
+    what = { stand = { display = 11121 }, name = "Ragnaros", line = "down 23:41" } D.Paint()
+    local a = s.him
+    ok(b.shown == false and s.stage.shown and a.disp == 11121 and a.alpha == 0 and s.shade.shown == false, "another thing: the board goes; not drawn yet = not seen, no shadow of nobody")
+    ok(s.name.shown and s.name.text == "Ragnaros" and s.line.text == "down 23:41" and s.name.pts[1][5] > s.line.pts[1][5], "his name, and under it when")
+    box = { -1, -2, 0, 1, 2, 5 } now = now + 0.1 D.LockTick(0.1)
+    ok(a.alpha == 1 and a.z == 0 and s.shade.shown and dressed == 1, "drawn: there at the next look, his own ground on the ground", dressed)
+    ok(a.s * 5 * s.yard <= 462 * S.stand.high + 1 and a.s * 5 * s.yard > 100, "as high as half the phone, not more", a.s * 5 * s.yard)
+    ok(s.low == 9 and s.stage.pts[#s.stage.pts][5] >= 9 - S.stand.d and s.shade.pts[#s.shade.pts][5] + s.low == S.stand.floor, "the ground came out lower: the whole stage is moved by that, the shadow stays under his feet", s.low)
+    box = { -10, -20, 0, 10, 20, 2 } what.stand.display = 7 D.Paint() ok(a.disp == 7 and a.s * 40 * s.yard <= 260 * S.stand.wide * 1.3 and dressed == 2, "a wide one: inside the phone", a.s * 40 * s.yard)
+    box = { 4, 6, -1, 6, 10, 5 } what.stand.display = 8 D.Paint() ok(math.abs(a.x - (-(5 * math.cos(a.yaw) - 8 * math.sin(a.yaw)))) < 0.001 and a.z == 0, "one that stands beside its own middle: brought to the middle", a.x)
+    what.stand.display = nil D.Paint() ok(s.stage.shown == false and s.sc.off == true and s.name.shown, "nobody knows how he looks: the painting and the words, never a hole")
+    -- the poster
+    what = { poster = { word = "WANTED", display = 51, icon = "Interface\\Icons\\ClassIcon_rogue", name = "Stabbington", line = "killed you 7 times" } } D.Paint()
+    local p = s.poster
+    ok(p.shown and p.head.text == "WANTED" and p.name.text == "Stabbington" and p.face.disp == 51 and p.icon.shown ~= false and p.rim.shown == false and not s.name.shown, "the poster; until the head has drawn, the class")
+    p.face.drawn = 1 D.Paint() ok(p.icon.shown == false and p.face.shown and faces == 1, "drawn: the head alone, one model")
+    ok(p.pts[#p.pts][5] + p.h < 462 * (1 - S.poster.top) + S.poster.d + 1 and p.over.level > p.face.level and p.face.level > p.level, "under the clock; the stamp over the head", p.h)
+    what.poster.stamp = "GOT THEM" D.Paint() ok(p.rim.shown and p.stamp.text == "GOT THEM" and p.rim.w <= p.w, "stamped", p.rim.w)
+    what.poster.stamp, what.poster.display = nil, nil D.Paint() ok(p.rim.shown == false and p.face.shown == false and p.icon.shown and p.icon.tex:find("rogue"), "the next one, whose looks nobody knows: the class")
+    -- it moves with the mouse, and costs little
+    local st2 = 0 for _, m in ipairs({ p.head, p.name, p.line }) do local o = m.SetText m.SetText = function(...) st2 = st2 + 1 return o(...) end end
+    for _ = 1, 20 do D.Paint() end ok(st2 == 0, "twenty paints: nothing written again", st2)
+    if Cost and Cost.Count then local nc = Cost.Count(function() for _ = 1, 60 do now = now + 1 / 60 D.LockTick(1 / 60) end end) ok(nc <= 230, "BUDGET: a second of it", nc) end
+    -- theirs breaks; the list of all; it opens; another wallpaper
+    broken = true D.Paint() ok(p.shown == false and D.Locked(), "theirs breaks: the painting alone") broken = nil D.Paint() ok(p.shown, "and back")
+    D.Gallery(true) D.Paint() ok(p.shown == false, "the list of all of them: away")
+    local sign for _, c in ipairs(D.gallery.cells) do if c.x and c.x.w.key == "sh" then sign = c.me end end ok(sign and sign.shown and tostring(sign.tex):find("Sign"), "there it wears its mark") D.Gallery(false) D.Paint() ok(p.shown, "back from the list: there again")
+    freshes = 0 D.Unlock() now = now + 0.05 D.LockTick(0.05) ok(p.shown == false, "the phone opens: away at once, a model does not fade") D.LockRest() D.Lock() D.LockRest() D.Paint() ok(freshes >= 1 and p.shown, "locked anew: told so", freshes)
+    D.SetWall("a") D.Paint() ok(p.shown == false and not s.on, "another wallpaper: gone")
+    T.Scene, _G.CreateFrame = was, cf for i = #D.walls, 1, -1 do if D.walls[i].key == "sh" then table.remove(D.walls, i) end end D.WallWear() D.LockRest() D.Paint()
   end
   -- ALL OF THEM (DeckGallery.lua; Arn: "maybe hold right click to see all wallpapers")
   do
