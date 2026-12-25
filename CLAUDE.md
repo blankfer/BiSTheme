@@ -3,7 +3,10 @@ Read ../_bisdev/CLAUDE.md first.
 ## Layout (BiSTheme only)
 
 - `BiSTheme.toc`: `## Interface: 20506`, `## Version: 1.3.1`, `## X-Category: Library`. It has no SavedVariables, no dependencies and no slash commands. Load order: `BiSTheme.lua`, `Console.lua`, `Options.lua`. The TOC notes say it should load first and that other addons list it under OptionalDeps.
-- This addon holds the master copies. `Console.lua` and `Options.lua` are what `../_bisdev/sync.ps1` copies byte for byte into every other addon's `Libs\BiSTheme\`. Change them here and sync out, never the other way. There is no `Libs/` folder in this addon.
+- **THIS REPO IS THE HOME OF BiSKit, THE ONE LIBRARY (25 Dec 2026, Arn: "BiSKit is good, start on the one library").** `kit.txt` = every file, its part (look, pad, motion, scene, minimap, phone, talk, rez, ledger, play) and the load order;
+  `kit-history.txt` = the book: what each numbered kit was; `dev/kit.py` = `put` (into an addon: files, TOC block, book), `check`, `stamp`, `list`; `dev/kit_tests.py`. The four talk files (`LibBiSComm-1.0.lua` ...) live here since that day.
+  WORK: change a file here, bump its MINOR, `python BiSTheme/dev/kit.py put BiSTools`. A new file = one line in `kit.txt`. Below, "sync.ps1" and "Libs/BiSTheme" mean this now. A kit that stands on main never changes; until then `put` writes the open one again.
+  WHY A BOOK: an addon is held to the kit it carries, not to today's: when the look moved on with 2.0.0, addons nobody had touched went red.
 - `BiSTheme.lua` (118 lines): the palette, in the global `BiSTheme` (usually `local T`).
   - `T.hex` (dark, the default) and `T.hexLight`: named colours stored as hex. The ground colours are `bg`, `surface`, `sunken`, `line`, `line2`. The text colours are `ink`, `ink2`, `muted`. The accent is `accent`/`accentSoft`. The meaning colours are `good`, `warn`, `gold`, `slate`, `dim`. Item quality colours are `epic`, `rare` and so on.
   - Helpers: `T.rgb`, `T.rgba`, `T.text` (wraps text in a `|cff…|r` colour code), `T.classRGB`, `T.pctColor`, `T.skin(frame)`. An unknown colour name falls back to `ink`.
