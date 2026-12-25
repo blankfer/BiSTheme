@@ -4157,6 +4157,73 @@ do
   D.WinClose("BiSBack:a") D.defs["BiSBack:a"], D.sorted = nil, nil D.page = "home" D.SetTheme("dark") D.Paint()
 end
 
+-- THE BEST CHOICE GLOWS (24 Dec 2026, Arn: "it should glow the best choice")
+do
+  D.setFrom, D.setList, D.trail, D.page, D.fight, D.appFind = {}, nil, {}, "home", nil, nil
+  local best, played = 1, 0
+  D.Register{ owner = "BiSBest", key = "a", name = "Bestie", order = 3, page = { title = function() return "Bestie" end, fight = function() return true end,
+    keys = function() return { { word = "RECALL", fn = function() end, best = best == 1 }, { word = "FLY", fn = function() end, best = best == 2 }, { word = "END", fight = true, fn = function() end } } end } }
+  local cf = _G.CreateFrame _G.CreateFrame = function(...) local x = cf(...) x.CreateAnimationGroup = function() local g = { SetScript = function() end, SetLooping = function(self, how) self.loop = how end, Play = function() played = played + 1 end, Stop = function() end }
+    g.CreateAnimation = function() return { SetFromAlpha = function() end, SetToAlpha = function() end, SetDuration = function() end } end return g end return x end
+  local function key(word) for _, w in ipairs(D.frame.pieces) do if w.shown and w.kind == "key" and w.a.text == word then return w end end end
+  local function lit(word) local w = key(word) return w and w.halo and w.halo:IsShown() and true or false end
+  local function lum(r, g, b) local function c(v) return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end return 0.2126 * c(r) + 0.7152 * c(g) + 0.0722 * c(b) + 0.05 end
+  for _, look in ipairs{ "dark", "glass", "cards", "quiet", "light" } do
+    D.SetTheme(look) D.page = "BiSBest:a" D.Paint()
+    do local w = key("RECALL") local on, ink = lum(w.bg.r, w.bg.g, w.bg.b), lum(D.Kit.rgb(w.a.tone)) local c = on > ink and on / ink or ink / on ok(w.bg.a == 1 and c >= 3, look .. ": its word stands clear on it", ("%.1f"):format(c)) end
+    ok(lit("RECALL") and not lit("FLY") and not lit("END"), look .. ": the best one glows, no other")
+    ok(key("RECALL").halo:GetFrameLevel() < key("RECALL"):GetFrameLevel(), look .. ": the light is behind it, its word clear")
+  end
+  local h = key("RECALL").halo ok(h.anim and h.anim.loop == "BOUNCE", "it breathes by the client's own animation")
+  local was = played D.Paint() D.Paint() ok(h:IsShown() and played == was, "painted again: it goes on, never starts over", played - was)
+  do local real, paints = D.Paint, 0 D.Paint = function(...) paints = paints + 1 return real(...) end
+    for _ = 1, 5 do D.Scroll(1) D.Scroll(-1) end D.Paint = real ok(paints == 10 and (D.skip or 0) == 0, "the wheel on a page with nothing to scroll: a fresh number every notch (his fidget)", paints) end
+  best = 2 D.Paint() ok(lit("FLY") and not lit("RECALL"), "another is best now: the light goes there")
+  best = 0 D.Paint() ok(not lit("FLY") and not lit("RECALL"), "none is: no light")
+  best = 1 D.Fight(true) D.Paint() ok(key("RECALL") and not lit("RECALL"), "a fight: it cannot be pressed, it does not glow") D.Fight(false) D.Paint() ok(lit("RECALL"), "after it: again")
+  D.page = "home" D.Paint() local left = 0 for _, w in ipairs(D.frame.pieces) do if w.shown and w.halo and w.halo:IsShown() then left = left + 1 end end ok(left == 0, "another page: none left standing", left)
+  _G.CreateFrame = cf D.defs["BiSBest:a"], D.sorted = nil, nil D.SetTheme("dark") D.Paint()
+end
+
+-- THE REELS (24 Dec 2026, Arn: "spin sooo much and it turns to a casino roulet where match 3")
+do
+  D.setFrom, D.setList, D.trail, D.page, D.fight, D.appFind = {}, nil, {}, "home", nil, nil
+  local clock, keepT, keepS, heard = 1000, _G.GetTime, _G.PlaySound, {}
+  _G.GetTime, _G.PlaySound = function() return clock end, function(id) heard[#heard + 1] = id return true end
+  local big, reels = "12,582 yd", true
+  D.Register{ owner = "BiSReel", key = "n", name = "Reely", order = 0.1, page = { hero = function() return { art = "nav", share = 0.55, file = "arrow", big = big, small = "Somebody", turn = function() return 0 end, reels = reels } end, keys = function() return { { word = "END", fn = function() end } } end } }
+  D.SetTheme("dark") D.Show() D.Size(260, 462) D.page = "BiSReel:n" D.Paint()
+  local v for _, w in ipairs(D.frame.pieces) do if w.shown and w.nav and w.nav.shown then v = w.nav end end
+  local function notches(k, gap) for _ = 1, k do clock = clock + (gap or 0.05) D.Scroll(1) end end
+  notches(40) ok(not v.reel and v.a.shown ~= false, "no pictures handed in: no game")
+  D.REELS = function() local t = {} for i = 1, 7 do t[i] = { "pic" .. i, 0.1, 0.9, 0.2, 0.6 } end return t end
+  reels = nil D.Paint() notches(40) ok(not v.reel, "a page that does not ask for it: none") reels = true D.Paint() v.notch = 0 clock = clock + 5
+  notches(D.REEL.notches - 1) ok(not v.reel, "a hand that only plays with the number: nothing yet")
+  clock = clock + 2 notches(D.REEL.notches - 1) ok(not v.reel, "a rest: counted from the start")
+  notches(1) local s = v.reel ok(s and s.on and s.shown and s.n == 5 and not v.a.shown and not v.arrow.shown and not v.c.shown, "like mad: as many reels as digits, the number away", s and s.n)
+  ok(s.size * 5 + D.REEL.gap * 4 <= v.wide and s.size >= 30, "they fit", s.size)
+  local at = s.at notches(40, 0.001) ok(s.at == at, "turning already: not begun again")
+  D.Paint() ok(s.shown and not v.a.shown, "painted in between: they go on")
+  do local was = s.size D.Size(330, 500) D.Paint() ok(s.size > was, "the phone pulled wider: they follow", was .. " > " .. s.size) D.Size(260, 462) D.Paint() ok(s.size == was, "and back", s.size) end
+  -- to a known end
+  local function run(want) D.ReelSpin(v, want) heard = {} local t0 = clock while not s.over and clock < t0 + 30 do clock = clock + 1 / 60 D.ReelTick(v) end return clock - t0 end
+  local secs = run({ 3, 3, 1, 3, 2 }) ok(secs < 4, "over in some seconds", secs)
+  for i, k in ipairs({ 3, 3, 1, 3, 2 }) do ok(s[i].a.tex == "pic" .. k and math.abs(s[i].a.pts[#s[i].a.pts][5]) < 0.001, "reel " .. i .. " stands on its picture, straight", s[i].a.tex) end
+  ok(s.words.text == "THREE ALIKE" and s[1].alpha == 1 and s[3].alpha < 1 and heard[#heard] == D.REEL.win and #heard == 6, "three alike: won, the others faint", s.words.text)
+  run({ 2, 2, 2, 2, 2 }) ok(s.words.text == "JACKPOT" and heard[#heard] == D.REEL.jack, "all alike", s.words.text)
+  run({ 1, 2, 1, 3, 4 }) ok(s.words.text == "A pair. Again?" and s[2].alpha == 1 and #heard == 5, "two are no win", s.words.text)
+  run({ 1, 2, 3, 4, 5 }) ok(s.words.text == "Nothing. Again?" and D.Store().reels.n == 4 and D.Store().reels.best == 5, "none, and counted", D.Store().reels.n)
+  D.Store().mute = true run({ 2, 2, 2, 2, 2 }) ok(#heard == 0, "sounds off: quiet") D.Store().mute = nil
+  clock = clock + D.REEL.show + 0.1 D.ReelTick(v) ok(not s.shown and v.a.shown and v.arrow.shown and v.a.text == "12,582 yd", "the number is back")
+  -- chance: every picture, about as often
+  local many = {} for _ = 1, 700 do D.ReelSpin(v) for i = 1, 5 do many[s[i].stop] = (many[s[i].stop] or 0) + 1 end end
+  local least, most = 9999, 0 for i = 1, 7 do least, most = math.min(least, many[i] or 0), math.max(most, many[i] or 0) end ok(least > 380 and most < 620, "no picture is favoured", least .. " - " .. most)
+  D.Fight(true) D.ReelTick(v) ok(not s.on and v.a.shown, "a fight: the number at once") notches(40) ok(not s.on, "and no game in one") D.Fight(false)
+  big = "43 yd" D.Paint() D.ReelSpin(v) ok(s.n == 3 and not s[4].shown, "two digits: three reels", s.n) big = "Arrived" D.Paint() D.ReelSpin(v) ok(s.n == 3, "no digits: three")
+  if Cost and Cost.Count then local nc = Cost.Count(function() clock = clock + 1 / 60 D.ReelTick(v) end) ok(nc <= 250, "BUDGET: a frame of them", nc) end
+  _G.GetTime, _G.PlaySound, D.REELS, D.Store().reels = keepT, keepS, nil, nil D.defs["BiSReel:n"], D.sorted, D.page = nil, nil, "home" D.Paint()
+end
+
 -- THE GUARD KNOWS ITS OWN NUMBER (24 Dec 2026: DeckLayout stepped aside for any copy from 18 on and called itself 21)
 for line in io.lines("BiSTheme.toc") do
   local file = line:match("^(Deck%w*%.lua)")
