@@ -2111,6 +2111,12 @@ do  -- A PAINTED PICTURE ON TOP (21 Dec 2026, the BiS Tools redo: look A = a pai
     ok(nova and sw.fly == "BiSPaint:f:k", "its pop-out is open") nova.sec.after() ok(sw.fly == nil and D.fly == "mine", "a cast from it: that one is shut", tostring(sw.fly)) D.fly = nil
     D.WinClose("BiSPaint:f") D.defs["BiSPaint:f"], D.sorted = nil, nil T.DECK_LOGIN = login
   end
+  do -- (Arn's Messages page, 24 Dec: the strip under the title said "ON Messages" again and cost two rows)
+    h.gone = true D.Open("BiSPaint:b") D.Paint() D.Open("BiSPaint:a") D.Paint() ok(find("hero").h == full, "one that only repeats the title: seen as you come in")
+    now = now + D.ROLL_AFTER + 0.02 tick(0.02) now = now + D.ROLL_SECS * 0.9 tick(0.02) local w = find("hero") ok(w.h < 40 and w.h >= T.DECK_L.ROLL_LEAST and w.a.text == "" and w.c.text == "", "rolling away: no words cut in half", w.h .. " " .. tostring(w.a.text))
+    now = now + D.ROLL_SECS tick(0.02) ok(not find("hero") and not D.roll.t0 and topOf(find("row")) <= rowY - full, "gone, and the page has its room", topOf(find("row")) .. " / " .. rowY)
+    local was = D.paints tick(1) tick(1) ok(D.paints - was <= 2, "and still") h.gone = nil
+  end
   D.Open("BiSPaint:b") D.Paint() D.Open("BiSPaint:a") D.Paint()
   ok(find("hero").h == full and D.roll.k == 0, "another visit: the whole picture first")
   D.fight = true now = now + 30 tick(1)
@@ -3032,6 +3038,7 @@ do
   for _ = 1, 40 do f.scripts.OnMouseWheel(f, 1) end l.rows[2].x.scripts.OnClick(l.rows[2].x) ok(D.NotifyCount() == 13 and D.Mine().past[1].title == "Thing 14" and l.rows[2].title.text == "Thing 13", "x: down to EARLIER")
   went = 0 l.rows[2].yes.scripts.OnClick(l.rows[2].yes) ok(went == 1 and not D.listOpen and f.leaving, "its button: done, the list goes up") pass(1) ok(not f.shown)
   D.List(true) pass(1) l.quiet[1].scripts.OnClick(l.quiet[1]) ok(D.RingLeft() == 300 and l.quiet[3].a.text == "RING AGAIN" and not l.quiet[1].shown, "quiet from the list") l.quiet[3].scripts.OnClick(l.quiet[3]) ok(not D.RingLeft() and l.quiet[1].shown, "and back")
+  D.Paint() do local g for _, w in ipairs(D.frame.pieces) do if w.shown and w.kind == "size" then g = w end end ok(g and not (g.fill and g.fill.shown), "the corner you size it by steps aside") end
   ok(l.clear.shown and l.clear.level > l.up.level and l.name.pts[1][1] == "TOPLEFT", "CLEAR ALL stands beside the name, over the strip that shuts it", l.clear.level)
   do -- (Arn, 24 Dec: "need a clear all")
     local was, id = D.NotifyCount(), D.notes[1].id
