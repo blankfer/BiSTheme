@@ -223,11 +223,16 @@ if arg[2] == "family" then
   D.Store().top = { ["Pic:GMaps"] = true, ["Pic:GWorkshop"] = true, ["Pic:GHealth"] = true, ["Pic:GPvP"] = true, ["Pic:FGold"] = true }
 end
 local pages = arg[2] == "family" and { { "home", "Home" }, { "Pic:FNav", "Maps" }, { "Pic:FProcessing", "Workshop" }, { "Pic:FBosses", "Dungeon" }, { "Pic:FWindfury", "Shaman" }, { "Pic:FPvP", "PvP" } } or arg[2] == "chat" and { { "Pic:list", "The list" }, { "Pic:blue", "Two phones" }, { "Pic:green", "Everybody else" } } or { { "home", "Home" }, { "Pic:con", "Consumes" }, { "Pic:nav", "Nav" }, { "set:look", "Look" }, { "settings", "Settings" }, { "switches", "The phone" } }
+if arg[2] == "reset" then                                    -- (Settings > Reset, asked and not, and its neighbours)
+  D.ResetAdd({ key = "windows", name = "Windows", about = "Where they first stood", fn = function() end })
+  if D.Kind then D.Kind({ key = "a", name = "Whispers", level = "card" }) end
+  pages = { { "settings", "Settings" }, { "set:reset", "Reset" }, { "set:reset", "Reset, pressed", function() for _, r in ipairs(D.ResetRows()) do if r.text == "Start over" then r.act.fn() end end end }, { "set:notify", "Notifications" } }
+end
 local y = 60
 for _, l in ipairs({ { "dark" }, { "glass", "dark" }, { "glass", "light" }, { "cards", "dark" }, { "cards", "light" }, { "quiet", "dark" }, { "quiet", "light" } }) do
   D.SetTheme(l[1]) D.SetLook("mode", l[2])
   for i, p in ipairs(pages) do
-    D.page = p[1] D.Show() D.Paint()
+    D.page = p[1] D.Show() if p[3] then p[3]() end D.Paint()
     draw(D.frame, 30 + (i - 1) * 300, y, l[1] .. " " .. (l[2] or "") .. " - " .. p[2])
   end
   if arg[2] == "chat" and D.Ring then

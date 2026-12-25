@@ -1367,7 +1367,7 @@ do
   rest = true D.Paint() ok(find("clock").bits[21].shown and find("status").tip:find("Resting", 1, true), "resting: the bed, and it says so") rest = false
   -- the page
   click(find("status"))
-  ok(D.page == "BiSDeck:status" and find("title").a.text == "Status" and find("box", 1).a.text == "42", "a click: the Status page", D.page)
+  ok(D.page == "BiSDeck:status" and find("title").a.text == "Status" and count("box") == 0, "a click: the Status page, each thing said once", D.page)
   D.Size(300, 700)
   local function row(name) for i = 1, count("row") do local x = find("row", i) if x.a.text == name then return x end end end
   ok(row("Connection").b.text == "42 ms" and row("Frames a second").b.text == "60" and row("Free bag slots").b.text == "4 (25%)" and row("BiS network").b.text == "4 heard" and row("Moo").b.text == "in your group" and row("Sue").b.text == "heard", "in words and numbers", row("Free bag slots").b.text)
@@ -1510,7 +1510,7 @@ do
   ok(f.state == "get" and f.from == "FishLog" and f.needs == "Fishing" and f.news == "Counts pools." and f.met == true and f.isNew and f.frame == nil and f.text == "7", "a guest: who made it, words only", tostring(f.needs) .. "/" .. tostring(f.news))
   ok(D.StoreFits(f), "level 30: for you") level = 5 ok(not D.StoreFits(f), "level 5: too low") level = 41 ok(not D.StoreFits(f), "41: past it") level = 30
   -- GET and off again
-  ok(#D.SettingsList() == (D.NotifyRows and 7 or 6), "its switches are not in the settings before GET", #D.SettingsList())
+  ok(#D.SettingsList() == (D.NotifyRows and 8 or 7), "its switches are not in the settings before GET", #D.SettingsList())
   ok(D.StoreGet("set:BiSStore:gold") == "have" and sw.gold and get("set:BiSStore:gold").state == "have" and D.StoreDrop("set:BiSStore:gold") == true and sw.gold == false, "GET switches a tool on, off again")
   ok(D.StoreGet("FishLog:main") == "have" and app:Added() and get("FishLog:main").state == "have", "GET puts a guest on the phone")
   D.setList = nil
@@ -1643,6 +1643,38 @@ do
   -- only the settings were asked for
   D.Close() D.OpenSettings(nil, true) for i = 1, count("settile") do if find("settile", i).a.text == "Apps" then click(find("settile", i)) break end end
   ok(D.page == D.STORE and D.visit and D.Store().open == false, "a visit: the store too, and the save does not say open") click(find("back")) ok(D.page == "settings", "back: the settings", D.page) D.StoreOpen(nil, 2) click(find("gear")) ok(not D.frame.shown and not D.visit, "DONE: all of it gone")
+  do on.nav = true D.Show() D.Open("BiSShop:nav") D.Paint() ok(find("title").a.text == "Nav" and (find("kicker") == nil or find("kicker").a.text == ""), "an app with nothing to say over its name does not say its name twice", find("kicker") and find("kicker").a.text) D.page, D.trail = "home", {} end
+  -- SETTINGS > RESET (25 Dec 2026, Arn: "if they installed too many things they can onboard again as a new person")
+  do
+    for _, k in ipairs({ "nav", "gold", "lamp", "bad", "key" }) do on[k] = true end
+    local st, m, put = D.Store(), D.Mine(), 0
+    D.ResetAdd{ key = "w", name = "Windows", about = "x", fn = function() put = put + 100 end } D.ResetAdd{ key = "w", name = "Windows", about = "Where they first stood", tip = "t", fn = function() put = put + 1 end }
+    m.shop, st.mine.other = { ready = true, look = true }, { shop = { ready = true }, at = { page = "x" }, past = { 1 } }
+    D.trail = {} D.Show() D.OpenSettings("reset") D.page = "set:reset" D.Paint()
+    ok(find("title").a.text == "Reset" and count("row") == 5 and row("What you collected stays") and row("Start over") and row("Home screen") and row("Look and settings") and row("Windows"), "Reset: four things, and what stays; an addon's own once", count("row"))
+    local function key(name) local w = row(name) return w.v and w.v.shown and w.v.text or w.b.text end
+    ok(key("Start over") == "START", "its key", key("Start over"))
+    now = now + 50 click(row("Start over")) ok(key("Start over") == "SURE?" and row("Start over").c.text == "Takes 5 apps off the phone" and on.nav, "one press: it asks, and says how many", row("Start over").c.text)
+    now = now + 0.2 click(row("Start over")) ok(on.nav and key("Start over") == "SURE?", "a double click is one click")
+    click(row("Home screen")) ok(key("Home screen") == "SURE?" and key("Start over") == "START", "another one asks for itself")
+    now = now + 6 D.Dirty(true) D.Paint() ok(key("Home screen") == "RESET", "nobody answered: it is over") click(row("Home screen")) ok(key("Home screen") == "SURE?", "and asks again")
+    st.apps, st.top, st.cardWhen, st.cardSize, st.outAs, m.hush = { ["BiSShop:nav"] = false }, { "BiSShop:gold" }, { a = "off" }, { a = "L" }, { a = "bar" }, { a = {} } D.WinOut("BiSShop:gold") ok(D.IsOut("BiSShop:gold"), "(one is out)")
+    now = now + 1 click(row("Home screen")) ok(next(st.apps) == nil and #st.top == 0 and not st.cardWhen and not st.cardSize and not st.outAs and next(D.Hushes()) == nil and not D.IsOut("BiSShop:gold") and on.nav and key("Home screen") == "DONE", "HOME: pins, hidden words, cards, pop-outs; the apps stay", key("Home screen"))
+    now = now + 1 click(row("Windows")) now = now + 1 click(row("Windows")) ok(put == 1, "an addon's own", put)
+    D.SetTheme("quiet") D.SetLook("mode", "light") D.SetLook("clear", true) st.sw.signs, st.battery, st.scale, st.headPos, st.easy = false, "bags", 1.2, { 1, 2 }, { speak = true } st.notify, st.ring = { level = { zz = "off" } }, { mute = true } st.portrait = { w = 300, h = 620, pos = { "LEFT", "LEFT", 5, 5 } }
+    now = now + 5 click(row("Look and settings")) now = now + 1 click(row("Look and settings"))
+    ok(D.Theme().key == "glass" and not st.mode and not D.IsClear() and st.sw.signs == nil and not st.battery and not st.scale and not st.headPos and not st.easy and not (st.ring or {}).mute and not (st.notify and st.notify.level.zz) and not st.portrait.pos and on.nav, "LOOK AND SETTINGS: as on a new phone")
+    D.Size(300, 620) D.Paint()
+    -- the whole of it
+    now = now + 5 click(row("Start over")) now = now + 1 click(row("Start over"))
+    ok(not on.nav and not on.gold and not on.lamp and not on.bad and not on.key and D.page == D.STORE and find("title").a.text == "Your look", "START OVER: every app off, and its first step stands there", find("title").a.text)
+    ok(not st.mine.other.shop and not st.mine.other.at and st.mine.other.past[1] == 1 and D.StoreNew(), "every character is asked again; what was kept stays")
+    click(find("big")) ok(find("title").a.text == "Your phone", "NEXT") D.StoreEnd() ok(D.page == "home" and find("big").a.text == "GET APPS", "left in the middle: home is one big key", find("big") and find("big").a.text)
+    -- a fight, a phone that is off
+    on.nav = true D.fight = true ok(D.StartOver() == false and D.ResetHome() == false and D.ResetPhone() == false and on.nav, "never in a fight") D.fight = nil
+    D.Close() D.OpenSettings("reset", true) D.page = "set:reset" D.Paint() ok(not row("Start over") and row("Home screen") and D.StartOver() == false and on.nav, "the phone is off: nobody starts over") D.Close() D.visit = nil
+    D.resets, st.mine.other = {}, nil D.SetTheme("dark") D.Show() D.Size(300, 620)
+  end
   -- an old friend is asked nothing; every size
   D.Mine().shop = nil for _, k in ipairs({ "nav", "gold", "lamp", "bad", "key" }) do on[k] = true end D.Show() D.StoreOpen() ok(find("title").a.text == "Store" and D.Mine().shop.ready, "five on already: nobody new")
   D.fight = true ok(D.StoreOpen() == false, "not in a fight") D.fight = nil
@@ -2899,12 +2931,12 @@ do
   D.SettingsFrom("BiSBad", function() error("no list") end)
   local before = #said
   D.page = "home" D.Dirty(true) D.Open("BiSDeck:settings")
-  ok(D.page == "settings" and count("settile") == 4 and find("title").a.text == "Settings", "Settings: the phone's own, the addon's, and the way to the apps; a list that breaks takes nothing with it", count("settile"))
+  ok(D.page == "settings" and count("settile") == 4 and find("title").a.text == "Settings", "Settings: the phone's own, the addon's, and the way back to the start; a list that breaks takes nothing with it", count("settile"))
   ok(#said == before + 1, "(and is said once)", #said - before)
   ok(find("kicker").a.text == "THE PHONE'S OWN", "whose they are", find("kicker").a.text)
   local own, a = find("settile", 3), find("settile", 4)
   ok(own.a.text == "Addon" and own.a.tone == "gold" and own.b.text == "" and not (own.dot and own.dot.shown) and not own.hush, "the addon's own page: gold, no lamp, nothing to switch")
-  ok(a.a.text == "Apps" and not a.hush, "a tool is no tile here: Apps leads to them") click(a)
+  ok(a.a.text == "Reset" and not a.hush, "a tool is no tile here, and the store has one door: STORE at the foot of home") D.StoreOpen(nil, 2)
   ok(D.page == D.STORE and find("tab", 2).a.tone ~= nil and D.defs[D.STORE].tab == 2 and count("row") > 3, "to all of them", D.page) click(find("back")) ok(D.page == "settings", "back: the settings", D.page)
   D.StoreOpen(nil, 2) D.storeS.words = "alpha" D.Paint() click(find("row", 1)) ok(find("title").a.text == "Alpha" and find("row", 1).a.text == "Settings", "an app's page there: its settings") click(find("row", 1))
   ok(D.page == "set:BiSOne:a" and find("title").a.text == "Alpha" and count("row") == 4, "a click: its page", D.page)
@@ -3439,12 +3471,17 @@ do
   D.SetNotifyLevel("a", "list") ok(note("a") == "list" and not D.NotifyPicked("b") and D.NotifyPicked("a"), "list only") pass(5) ok(not up()) D.SetNotifyLevel("a", "off") ok(D.NotifyCount() == 0 and select(2, note("a")) == "off", "off: nowhere") clean()
   D.RingQuiet(nil, 5) note("a") pass(3) ok(not up() and D.NotifyCount() == 1, "quiet: the list has it") D.RingQuiet(nil, nil) pass(5) ok(not up(), "and it does not come after all") clean()
   local rows = D.NotifyRows() local by = {} for _, r in ipairs(rows) do by[r.text] = r end
-  ok(#rows == 7 and table.concat(by.Alpha.seg.values, " ") == "Card List Off" and by.Alpha.seg.at == 1 and table.concat(by.Rings.seg.values, " ") == "Ring List Off" and table.concat(by.Low.seg.values, " ") == "List Off", "Settings: each kind, its choices", #rows)
+  ok(#rows == 8 and table.concat(by.Alpha.seg.values, " ") == "Card List Off" and by.Alpha.seg.at == 1 and table.concat(by.Rings.seg.values, " ") == "Ring List Off" and table.concat(by.Low.seg.values, " ") == "List Off", "Settings: each kind, its choices", #rows)
+  by.Sound.act.fn() ok(D.Store().ring.mute and D.NotifyRows()[2].sw == false, "Sound: off for a card, a job and a call") D.NotifyRows()[2].act.fn() ok(not D.Store().ring.mute and D.NotifyRows()[2].sw == true, "and on")
   by["Show me one"].act.fn() pass(0.5) ok(up() == "This is a note", "TEST: a pretend one") pass(1) D.RingRow(1) ok(D.NotifyCount() == 0) clean()
   by.Alpha.seg.pick(3) ok(D.NotifyLevel("a") == "off") by["Quiet for"].seg.pick(4) ok(D.RingLeft() == true and D.NotifyRows()[1].seg.at == 4, "until I say") by["Quiet for"].seg.pick(1) ok(not D.RingLeft()) clean()
   local tiles = 0 for _, x in ipairs(D.SettingTiles and D.SettingTiles() or {}) do if x.key == "notify" then tiles = tiles + 1 end end
 
   ok(note("a", { quiet = true }) == "list") pass(3) ok(not up(), "quiet this once: only the list") clean()
+  -- "until I say" of one kind IS its line in Settings > Notifications, both ways round
+  D.RingQuiet("a", true) ok(D.NotifyLevel("a") == "list" and D.RingLeft("a") == true and D.RingWords("a") == "Silent until you turn it on" and D.Store().ring.quiet.a == nil, "off by the bell: the line says List") D.RingQuiet("a", nil) ok(D.NotifyLevel("a") == "card" and not D.NotifyPicked("a") and not D.RingLeft("a"), "on by the bell")
+  D.SetNotifyLevel("a", "off") ok(D.RingLeft("a") == true, "off by the line: the bell says so") D.RingQuiet("a", 5) ok(D.NotifyLevel("a") == "card" and D.RingLeft("a") == 300, "five minutes instead") D.RingQuiet("a", nil)
+  D.Store().ring.quiet.a = true D.SetNotifyLevel("a", "card") ok(not D.RingLeft("a"), "an old silence goes with the line") D.SetNotifyLevel("a", nil)
   D.RingQuiet("a", 5) note("a") note("b") pass(3) ok(up() == "B", "one kind silenced: the other comes alone", up()) D.RingQuiet("a", nil) clean()
   note("a") pass(1) ok(D.ringFrame.r == math.min(R.CORNER, math.floor(D.ringFrame.h / 2))) D.NotifyDone("a") ok(not up(), "it is over while its card is up: the card goes") pass(0.15) ok(D.ringFrame.r <= D.ringFrame.h / 2, "round to the last") clean()
   note("a") pass(1) D.ringFrame.IsMouseOver = function() return true end pass(20) ok(up() == "A", "the mouse on a card: it stays while you read") D.ringFrame.IsMouseOver = function() return false end pass(R.SMALL + 1) ok(not up()) clean()
