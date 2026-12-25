@@ -3757,11 +3757,26 @@ do
   say("LOGOUT_CANCEL") ok(D.offOn and k.shown and k.out, "stopped: it wakes") pass(O.wake / 2) ok(k.alpha < 0.9 and k.alpha > 0.1, "on its way", k.alpha)
   say("LOGOUT_CANCEL") pass(O.wake) ok(not D.offOn and not k.shown and D.page == "BiSOff:a" and k.scripts.OnUpdate == nil, "awake, where it was", D.page)
   -- to the end
-  say("PLAYER_QUITING") pass(O.black + O.gone + 0.5) ok(k.shown and k.alpha == 1 and k.top.alpha == 0 and k.scripts.OnUpdate == nil, "the last moment: black, and nothing runs", k.top.alpha)
+  say("PLAYER_QUITING") pass(O.black + O.gone + 0.5) ok(k.shown and k.alpha == 1 and k.top.alpha == 0, "the last moment: black", k.top.alpha)
   k.scripts.OnClick(k, "LeftButton") pass(1) ok(not D.offOn and not k.shown, "a click wakes it")
   say("PLAYER_CAMPING") pass(2) say("PLAYER_REGEN_DISABLED") ok(not D.offOn and not k.shown, "a fight: gone at once")
   say("PLAYER_CAMPING") pass(2) D.Close() say("LOGOUT_CANCEL") ok(not D.offOn and not k.shown, "shut meanwhile, then stopped: nothing is left behind")
   ok(D.PowerOn() == false, "nothing to stop")
+  -- NEVER STUCK (live, 24 Dec: Arn moved, the game said nothing, the phone stayed black for good)
+  do
+    local keepV, up = _G.StaticPopup_Visible, nil
+    local function off(e) D.Show() D.Paint() up = nil say(e or "PLAYER_CAMPING") pass(1) end
+    off() ok(ev.events == nil or ev.events.PLAYER_STARTED_MOVING, "moving is listened for while it is dark") say("PLAYER_STARTED_MOVING") pass(1)
+    ok(not D.offOn and not k.shown and D.offBy == "PLAYER_STARTED_MOVING", "you moved: awake", tostring(D.offBy)) ok(ev.events == nil or not ev.events.PLAYER_STARTED_MOVING, "and not listened for after")
+    _G.StaticPopup_Visible = function(w) if w == up then return w end end
+    off() up = "CAMP" pass(3) ok(D.offOn, "the game counts: it stays dark") up = nil pass(1.2) ok(not D.offOn and D.offBy == "countdown gone", "its window is gone: awake", tostring(D.offBy))
+    off("PLAYER_QUITING") up = "QUIT" pass(3) ok(D.offOn, "the same for /quit") pass(O.black - 4 + 0.1) up = nil pass(2) ok(D.offOn, "in the last moment the window goes by itself: still dark")
+    pass(O.over) ok(not D.offOn and D.offBy == "still here", "still here after the count: awake, whatever the game said", tostring(D.offBy))
+    _G.StaticPopup_Visible = function() error("no such window") end off() pass(5) ok(D.offOn, "a game that cannot say: it waits") pass(O.over) ok(not D.offOn, "but never for good")
+    _G.StaticPopup_Visible = nil off() pass(O.over + 2) ok(not D.offOn and D.offBy == "still here", "no such question at all: the same")
+    off() D.frame.off.scripts.OnHide(k) ok(not D.offOn, "put away meanwhile: an ordinary phone when it is opened again")
+    _G.StaticPopup_Visible = keepV D.PowerOn(true) D.Show()
+  end
   if Cost and Cost.Count then D.Show() D.PowerOff() pass(2) local nc = Cost.Count(function() for _ = 1, 60 do if k.scripts.OnUpdate then k.scripts.OnUpdate(k, 1 / 60) end end end) ok(nc <= 700, "BUDGET: a second of the ring", nc) D.PowerOn(true) end
   D.defs["BiSOff:a"] = nil D.page = "home" D.Show() D.Paint()
 end
