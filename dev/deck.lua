@@ -958,6 +958,20 @@ do
   local a0 = asked
   D.Paint() D.Paint()
   ok(asked == a0, "what is installed is asked once", asked - a0)
+  -- the addon the phone lives in is no app on it (24 Dec: its word only opened the phone you were looking at)
+  do
+    local was = D.defs["BiSTools:app"] D.defs["BiSTools:app"], D.sorted, D.HOST, D.appsIn = nil, nil, "BiSTools", nil D.Apps()
+    ok(D.defs["BiSTools:app"] == nil and icon("Tools") == nil and icon("Healing"), "no word for the phone itself")
+    D.HOST, D.appsIn = nil, nil D.Apps() D.sorted = nil ok(D.defs["BiSTools:app"] and was, "a phone that lives elsewhere: it is one") D.Paint()
+  end
+  -- a long name beside a number: the number gives way before the word does
+  do
+    local w = { a = { GetStringWidth = function(s) return #(s.text or "") * s.size * 0.46 end }, b = { GetStringWidth = function(s) return #(s.text or "") * s.size * 0.5 end } }
+    for _, t in pairs(w) do t.SetText = function(s, x) s.text = x end t.SetFont = function(s, _, px) s.size = px return true end t.SetTextColor = function() end t.SetJustifyH = function() end t.GetUnboundedStringWidth = t.GetStringWidth t.Show = function() end t.Hide = function() end end
+    local function tile(name, num, wide) D.WordTile(w, { w = wide, h = 24 }, { id = "x", name = name, badge = num and function() return num end }, "on") return w.a.size, w.b.size, 8 + w.a:GetStringWidth() + w.b:GetStringWidth() + 6 end
+    local a, b = tile("Health", 10, 76) ok(a == 12 and b == 11, "a short one: as it was", a .. " " .. b)
+    a, b = tile("Nebbinator", 52, 76) local a9 = a local _, _, wide = tile("Nebbinator", 52, 76) ok(a9 >= 11 and b == 9 and wide <= 76, "a long one: the word stays, its number is smaller", a9 .. " " .. b .. " " .. wide)
+  end
   -- an addon of ours without a door: its words, no error
   _G.SlashCmdList.BISHEALING = nil
   click((icon("Healing")))
@@ -3426,6 +3440,26 @@ do
     D.lockSaid, D.lockSaidAt = "High Warlord", now D.Paint() ok(k.wait.text == "", "its name is not said twice", k.wait.text) waits = 3 D.lockSaid = nil D.Paint() ok(k.wait.text == "3 things waiting", "what waits is")
     D.Wall{ key = "s", name = "Grunt", badge = "Interface\\other", c = C, dir = "Interface\\", glass = "s-glass", layers = { { "s-back", a = 0.66 }, "clock" } } D.Paint() ok(k.badge.tex == "Interface\\other" and k.title.text == "Grunt", "the same key handed in again: drawn again", k.title.text)
     table.remove(D.walls) D.SetWall("a") D.Paint() ok(not k.badge.shown and not k.title.shown and k.wait.pts[1][5] == W.wait, "and gone with it")
+  end
+  -- seen in the studio's pictures (24 Dec): the 3D head's square corner beside the phone's round one, the date on two of the pop art heads
+  do
+    local cf = CreateFrame
+    local head CreateFrame = function(kind, ...) local x = cf(kind, ...) if kind == "PlayerModel" then head = x end return x end
+    D.Wall{ key = "me", name = "Me", c = C, dir = "Interface\\", glass = "g", face = true, layers = { { "a-back", a = 0.66 }, "clock" } } D.SetWall("me") D.Paint() CreateFrame = cf
+    local R, B = T.DeckLook.BODY.screen, T.DeckLook.BODY.edge      -- (the screen's own corner, and how much black there is outside of it)
+    local up = (k.face or head).pts[1][5]
+    ok(up > 0 and R * R + (R - up) ^ 2 <= (R + B) ^ 2, "the head's square corners are behind the phone's black edge", up .. " / " .. B)
+    D.Wall{ key = "pop", name = "Pop", c = C, pop = true, clock = "mid", dir = "Interface\\", glass = "g", layers = { "clock" } } D.SetWall("pop") D.Paint()
+    local clash, heads = nil, 0
+    local top = -k.date.pts[1][5] local foot = top + 13 + 2 + (k.time.size or 0)
+    for i = 2, 8, 2 do
+      local p = k.pics[i] local y, s = -p.pts[1][5], p.h
+      heads = heads + 1
+      if y - s / 2 < foot and y + s / 2 > top then clash = i end
+      if y - s / 2 < 40 or y + s / 2 > D.H - 26 then clash = i .. " off" end
+    end
+    ok(heads == 4 and not clash, "pop art: no head under the date or the clock, the pill or the bar", tostring(clash) .. " " .. top .. "-" .. foot)
+    table.remove(D.walls) table.remove(D.walls) D.SetWall("a") D.Paint()
   end
   -- your race stands in front
   local ur, us, race, sex = _G.UnitRace, _G.UnitSex, "Troll", 2
