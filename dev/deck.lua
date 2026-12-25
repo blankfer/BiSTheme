@@ -1246,6 +1246,53 @@ do
   _G.C_Container = { GetContainerNumSlots = function(b) return b == 0 and 16 or 0 end, GetContainerNumFreeSlots = function(b) return b == 0 and 4 or 0, 0 end }
   _G.IsResting = function() return rest end
   assert(loadfile("DeckStatus.lua"))()
+  do -- AN ARROW, A PICTURE, HOW FAR (25 Dec 2026, the farm arrow and the shop's ticket in the bar), AND A WINDOW OF THE GAME TO STAND AT
+    D.Show() local F
+    local function on(k, i) local n0 = 0 for _, x in ipairs(F.frame.pieces) do if x.shown and x.kind == k then n0 = n0 + 1 if n0 == (i or 1) then return x end end end end
+    local rad, says, pressed, kinds = 1, nil, 0, {}
+    says = { text = "Lion", right = "43 yd", turn = function() return rad end, arrow = "Arr", pic = "Skull", coords = { 0, 1, 0, 1 }, frac = 0.5 }
+    D.Register{ owner = "BiSBar", key = "b", name = "Bar", order = 90, page = { fight = function(kind) kinds[#kinds + 1] = kind or "phone" return kind == "bar" end,
+      bar = function() return says end, big = function() return { word = "BIG", fn = function() pressed = pressed + 1 end } end, rows = function() return { { text = "row" } } end } }
+    local b = "BiSBar:b" D.WinOut(b, nil, "bar") F = D.winSurfs[b]
+    local a, p, t = on("barpic"), on("barpic", 2), on("barwords")
+    local arr = a.signs.arrow arr.t.SetRotation = function(self, r) self.rot = r end arr.rad = nil arr.scripts.OnUpdate(arr, 1)
+    ok(arr.shown and arr.t.tex == "Arr" and arr.t.rot == 1 and arr.t.alpha ~= 0.35 and p.pic.shown and p.pic.tex == "Skull", "an arrow and a picture at its left", tostring(arr.t.tex) .. " " .. tostring(arr.t.rot))
+    ok(a.at[2] >= 0 and a.at[2] + a.w <= p.at[2] and p.at[2] + p.w <= t.at[2] and t.w >= 60 and a.at[3] >= 0 and a.at[3] + a.h <= F.H, "beside each other, its words after them", t.w)
+    ok(on("barkey").a.text == "BIG", "no key of its own: the page's big one")
+    ok(t.bits and t.bits[1] and t.bits[1].shown and t.bits[2].shown and math.abs(t.bits[2].w / t.bits[1].w - 0.5) < 0.01, "how far: half the line", t.bits[2].w)
+    rad = 2 arr.scripts.OnUpdate(arr, 0.01) ok(arr.t.rot == 1, "not every frame") arr.scripts.OnUpdate(arr, 0.05) ok(arr.t.rot == 2, "20 times a second it turns", arr.t.rot)
+    rad = nil arr.scripts.OnUpdate(arr, 0.06) ok(arr.t.alpha == 0.35, "it cannot say: faint") rad = 3 arr.scripts.OnUpdate(arr, 0.06) ok(arr.t.alpha == 1 and arr.t.rot == 3, "and back")
+    GAME.fight = true fire("PLAYER_REGEN_DISABLED") ok(F.frame.alpha == 1 and kinds[#kinds] == "bar", "a page that stays in a fight as a bar only: it is told the kind") GAME.fight = false fire("PLAYER_REGEN_ENABLED")
+    says = { text = "Lion", button = false } D.WinPaint(b, true) ok(not on("barpic") and not on("barkey") and not (arr.shown and a.shown) and not (t.bits[1].shown and t.shown), "none of it any more: gone, and `button = false` is no key")
+    D.WinKind(b, "hug") GAME.fight = true fire("PLAYER_REGEN_DISABLED") ok(F.frame.alpha == D.FIGHT_ALPHA, "as a window it steps back") GAME.fight = false fire("PLAYER_REGEN_ENABLED")
+    do -- a picture that was rolling up when its window became a bar
+      local pg = D.defs[b].page pg.hero = function() return { art = "paint", file = "Interface\\x", iw = 100, ih = 100, big = "A picture" } end
+      D.WinKind(b, "bar") local s = D.winSurfs[b] ok(s.roll, "(its page has a picture)") s.roll = { page = b, at = 0, k = 0, to = 1, t0 = GetTime() }
+      local p = D.paints for _ = 1, 20 do D.winRoot.scripts.OnUpdate(D.winRoot, 0.01) end ok(D.paints - p <= 1 and not s.roll, "a bar rolls no picture: no paint between its beats", D.paints - p) pg.hero = nil D.WinKind(b, "hug")
+    end
+    -- the window of the game
+    local g = { shown = true, l = 100, b = 300, t = 700 }
+    function g:IsShown() return self.shown end function g:GetEffectiveScale() return 1 end function g:GetLeft() return self.l end function g:GetBottom() return self.b end function g:GetTop() return self.t end
+    ok(D.Beside(b, g) == false and F.kind == "hug", "out as something bigger: left alone") D.WinClose(b)
+    D.KindKeep(b, nil) D.page = b D.Paint()
+    local scale = F.frame.GetEffectiveScale F.frame.GetEffectiveScale = function() return 2 end
+    ok(D.Beside(b, g) and F.frame.shown and F.kind == "bar" and D.page == "home" and D.KindKept(b) == nil, "a window opens: its bar comes out, nothing is remembered of it")
+    local function at() local q = F.frame.pts[#F.frame.pts] return q[1], q[4], q[5] end
+    local a1, x1, y1 = at() ok(a1 == "TOPLEFT" and x1 == 50 and y1 == 144, "right under it, in the bar's own scale", tostring(x1) .. " " .. tostring(y1))
+    g.l = 200 D.WinPaint(b) x1 = select(2, at()) ok(x1 == 100, "it is moved: the bar goes along", x1)
+    g.b = 20 D.WinPaint(b) ok(select(3, at()) == 356 + D.BAR.h, "no room under it: over it", select(3, at()))
+    ok(D.Beside(b, g) and D.Wins()[b].pos == nil, "asked again: the same; that place is not kept")
+    ok(D.Beside(b) and not D.IsOut(b) and not F.frame.shown and D.page == b, "shut: home again, the page you had in front of you")
+    ok(D.Beside(b) == false, "and nothing to end twice")
+    D.page = "home" D.Beside(b, g) D.Beside(b) ok(D.page == "home", "it was not in front: neither is it now")
+    D.Beside(b, g) g.shown = false D.WinPaint(b) ok(not D.IsOut(b) and not D.beside[b], "gone and nobody told: it sees for itself") g.shown = true
+    D.Beside(b, g) click(on("close")) ok(not D.IsOut(b) and D.Beside(b, g) and not D.IsOut(b), "put away by its x: not again for this one") ok(D.Beside(b) and D.page == "home" and D.Beside(b, g) and D.IsOut(b), "the next one: again") D.Beside(b)
+    D.Beside(b, g) D.WinTake(b) D.WinDrop() local was = select(2, at()) g.l = 300 D.WinPaint(b) ok(D.IsOut(b) and select(2, at()) == was, "held somewhere else: it stays there") D.Beside(b) ok(not D.IsOut(b), "till the end") g.l = 200
+    D.Beside(b, g) D.beside[b] = nil D.WinPaint(b) ok(not D.IsOut(b), "a /reload in the middle: no bar is left over")
+    D.WinOut(b, nil, "bar") D.Wins()[b].pos = { "CENTER", "CENTER", 7, 8 } D.Beside(b, g) ok(select(2, at()) == 100 and D.Wins()[b].pos[3] == 7, "one that is out already goes there") D.Beside(b) ok(D.IsOut(b) and select(2, at()) == 7, "and back to its own place", select(2, at()))
+    D.WinClose(b) GAME.fight = true fire("PLAYER_REGEN_DISABLED") ok(D.Beside(b, g) == false and not D.IsOut(b), "never in a fight") D.Wins()[b] = { kind = "bar" } ok(D.Beside(b, g) == false and not D.beside[b], "nor one that is out") D.Wins()[b] = nil GAME.fight = false fire("PLAYER_REGEN_ENABLED")
+    F.frame.GetEffectiveScale = scale
+  end
   _G.LibBiSComm = lib
   ok(D.Bars(30) == 4 and D.Bars(120) == 3 and D.Bars(250) == 2 and D.Bars(900) == 1 and D.Bars(nil) == 0, "signal: fewer bars, slower")
   ok(D.Ping() == 42, "the worse of home and world", D.Ping())
@@ -1354,7 +1401,7 @@ do
   _G.C_AddOns = { IsAddOnLoaded = function(n) return here[n] or n == "BiSTools" end, GetAddOnInfo = function(n) return n, n, "", here[n] and true or false, not here[n] and "MISSING" or nil end, EnableAddOn = function() end }
   assert(loadfile("DeckAPI.lua"))()
   local A = BiSDeckAPI
-  ok(A.major == 1 and A.version == 3, "BiSDeckAPI major 1")
+  ok(A.major == 1 and A.version == 4, "BiSDeckAPI major 1")
   local pressed2 = 0
   local theirs = { key = "main", name = "My |cffff0000Addon|r", icon = "Mya", about = "It counts.", dev = true, hidden = true, order = 1, store = function() error("no") end, state = function() return "off" end,
     card = { when = "news", prio = function() return 99 end, lines = function() return { "MINE", "", "Forty two", "42", "gold" } end, buttons = function() return { { word = "GO", fn = function() end }, { word = "CAST", spell = "Fireball" } } end },
@@ -1370,6 +1417,15 @@ do
   ok(why2("MyAddon", { key = "a b", name = "x", page = {} }) == "key" and why2("MyAddon", { key = "ok", page = {} }) == "name" and why2("MyAddon", { key = "ok", name = "x" }) == "page" and why2("MyAddon", nil) == "key", "wrong: why")
   ok(A.Register("Greedy", { key = "a", name = "A", page = {} }) and A.Register("Greedy", { key = "b", name = "B", page = {} }) and why2("Greedy", { key = "c", name = "C", page = {} }) == "too many", "two apps at most")
   ok(A.Register("Greedy", { key = "a", name = "A2", page = {} }), "one again: in its place")
+  do -- its bar (version 4): only what may stand there
+    local says = { text = "|cffff0000Fish|r near", right = "12 yd", ink = "hotpink", button = { word = "GO", fn = function() end, macro = "/say hi" }, turn = function() return 1 end, arrow = "C:/x", frac = 0.5, pic = "x", hot = true }
+    local g = A.Register("Other", { key = "bar", name = "Net Bar", page = { bar = function() return says end } }) local d = D.defs["Other:bar"]
+    local v = d.page.bar()
+    ok(v.text == "Fish near" and v.right == "12 yd" and v.ink == nil and v.button.word == "GO" and not v.button.macro and v.turn() == 1 and not v.arrow and v.frac == 0.5 and not v.pic and not v.hot, "a guest's bar: words, a key, an arrow, how far")
+    says.arrow, says.button, says.ink = "Interface\\AddOns\\NetLog\\a", false, "gold" v = d.page.bar() ok(v.arrow == says.arrow and v.button == false and v.ink == "gold", "its own arrow, and no key when it says so") says = nil ok(d.page.bar() == nil, "nothing said: the page speaks")
+    local w = { IsShown = function() return true end } ok(g:Beside(w) == false and g:Beside("x") == false and g:Beside() == false, "beside a window: not before you have it")
+    D.defs["Other:bar"] = nil
+  end
   -- not on the deck until ADD
   D.SetTheme("dark") D.Store().sw = {} D.Store().apps = {} D.page = "home" D.Show() D.Flip("portrait") D.Size(400, 760)
   local function icon(name) for i = 1, count("app") do local w = find("app", i) if w.c.text == name or (w.a.text == name and w.c.text == "") then return w end end end

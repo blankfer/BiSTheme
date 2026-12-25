@@ -40,6 +40,7 @@ local function node(kind, parent)
   function M:AddMaskTexture(m) self.mask = m end
   function M:SetVertexColor(r, g, b, a) self.col = { r, g, b, a or 1 } end
   function M:SetTexture(t) self.tex = t end
+  function M:SetRotation(r) self.rot = r end
   function M:SetTexCoord(a, b, c, d) self.co = { a, b, c, d } end
   function M:SetDrawLayer(l, s) self.layer, self.sub = l, s or 0 end
   function M:SetFont(_, s) self.px = s end
@@ -171,7 +172,7 @@ local function draw(root, ox, oy, name)
         if f.tex == D.DISC then
           local c = f.co
           if c and c[2] - c[1] < 0.9 then local k = (c[1] == 0 and (c[3] == 0 and "top-left" or "bottom-left") or (c[3] == 0 and "top-right" or "bottom-right")) round = ("border-%s-radius:%.2fpx;"):format(k, w) else round = "border-radius:50%;" end
-        elseif f.tex == "arrow" then round = "clip-path:polygon(50% 5%,85% 90%,50% 70%,15% 90%);" end
+        elseif f.tex == "arrow" then round = "clip-path:polygon(50% 5%,85% 90%,50% 70%,15% 90%);" .. (f.rot and ("transform:rotate(%.2frad);"):format(-f.rot) or "") end
         put(('<div style="%s%sbackground:%s"></div>'):format(at, round, rgba(f.col, a)))
       elseif f.tex and tostring(f.tex):find("^art/") then     -- (a sign: white with a soft edge, in its colour; needs art/<name>.png beside out.html)
         local c = f.co or { 0, 1 }
@@ -443,6 +444,9 @@ if arg[2] == "kinds" then
     card = { prio = function() return 5 end, lines = function() return { "ZEPPELIN IN", "", "To Undercity", "0:58", "gold" } end },
     page = { settings = "Pic:a", kicker = function() return "timed by your guild" end, boxes = function() return { { "NEXT", "0:58", "gold" }, { "AT THE DOCK", 0 }, { "TIMED", "2 / 3", "accent" } } end,
       rows = function() return { { text = "To Undercity", sub = "zeppelin, 88% sure", right = "0:58", ink = "accent" }, { text = "To Grom'gol Base Camp", sub = "zeppelin, 91% sure", right = "2:58", ink = "accent" }, { text = "To Ratchet", sub = "boat", right = "?", ink = "dim" } } end } }
+  -- (25 Dec 2026: the farm arrow and the shop's ticket, as Tools/FarmArrow.lua and Tools/Apps/Shop.lua say them)
+  D.Register{ owner = "Pic", key = "farmbar", name = "Farm", hidden = true, page = { rows = function() return {} end, bar = function() return { text = "Rare Lion", right = "0:41, 43 yd", ink = "gold", turn = function() return -0.6 end, arrow = "arrow", pic = "skull", button = { word = "TARGET", fn = nop } } end } }
+  D.Register{ owner = "Pic", key = "shopbar", name = "Shop", hidden = true, page = { rows = function() return {} end, bar = function() return { text = "Test: Fiery Weapon", right = "Their mats are in: press", frac = 5 / 7, button = { word = "ENCHANT", fn = nop } } end } }
   local y = 60
   for _, l in ipairs({ { "glass", "dark" }, { "cards", "light" }, { "dark" }, { "quiet", "dark" } }) do
     D.SetTheme(l[1]) D.SetLook("mode", l[2])
@@ -454,8 +458,8 @@ if arg[2] == "kinds" then
       D.WinOut("Pic:rides", nil, k) local s = D.winSurfs["Pic:rides"] D.WinPaint("Pic:rides", true) draw(s.frame, x, y, D.KIND[k]) x = x + s.W + 40
       D.WinClose("Pic:rides")
     end
-    for i, id in ipairs({ "Pic:con", "Pic:nav", "Pic:blue" }) do
-      D.WinOut(id, nil, "bar") D.WinPaint(id, true) draw(D.winSurfs[id].frame, x - 360, y + 100 + i * 90, id) D.WinClose(id)
+    for i, id in ipairs({ "Pic:con", "Pic:nav", "Pic:blue", "Pic:farmbar", "Pic:shopbar" }) do
+      D.WinOut(id, nil, "bar") D.WinPaint(id, true) draw(D.winSurfs[id].frame, x - 360, y + 70 + i * 78, id) D.WinClose(id)
     end
     D.WinOut("Pic:nav", nil, "phone") D.WinPaint("Pic:nav", true) draw(D.winSurfs["Pic:nav"].frame, x, y, "Maps, a phone") D.WinClose("Pic:nav")
     D.WinOut("Pic:rides", true) D.WinDrop() draw(D.winSurfs["Pic:rides"].frame, x + 340, y, "dragged out: asked") D.AskEnd() D.WinClose("Pic:rides")
