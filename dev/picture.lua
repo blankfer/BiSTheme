@@ -160,13 +160,16 @@ local function draw(root, ox, oy, name)
         put(('<div style="%sbackground:linear-gradient(to top,%s,%s)"></div>'):format(at, rgba(f.grad[1], a), rgba(f.grad[2], a)))
       elseif f.tex == "rim" then                              -- (DeckFace.lua: the round frame's rim, a hole of 0.71)
         put(('<div style="%sborder-radius:50%%;background:radial-gradient(closest-side,transparent 70%%,%s 72%%)"></div>'):format(at, rgba(f.col, a)))
-      elseif f.col and w > 0 and h > 0 and (f.solid or f.tex) then
+      elseif f.col and w > 0 and h > 0 and (f.solid or f.tex) and not tostring(f.tex or ""):find("^art/") then
         local round = ""
         if f.tex == D.DISC then
           local c = f.co
           if c and c[2] - c[1] < 0.9 then local k = (c[1] == 0 and (c[3] == 0 and "top-left" or "bottom-left") or (c[3] == 0 and "top-right" or "bottom-right")) round = ("border-%s-radius:%.2fpx;"):format(k, w) else round = "border-radius:50%;" end
         elseif f.tex == "arrow" then round = "clip-path:polygon(50% 5%,85% 90%,50% 70%,15% 90%);" end
         put(('<div style="%s%sbackground:%s"></div>'):format(at, round, rgba(f.col, a)))
+      elseif f.tex and tostring(f.tex):find("^art/") then     -- (a sign: white with a soft edge, in its colour; needs art/<name>.png beside out.html)
+        local c = f.co or { 0, 1 }
+        put(('<div style="%s-webkit-mask:url(%s.png) 0 0/%.1f%% 100%% no-repeat;background:%s"></div>'):format(at, f.tex, 100 / math.max(0.01, c[2] - c[1]), rgba(f.col or { 1, 1, 1 }, a)))
       elseif f.tex == "head" then put(('<div style="%s"><i style="position:absolute;left:26%%;top:4%%;width:48%%;height:62%%;border-radius:46%%;background:#b98a6a"></i><i style="position:absolute;left:6%%;top:64%%;width:88%%;height:36%%;border-radius:45%% 45%% 0 0;background:#5a6b8c"></i></div>'):format(at))
       elseif f.tex then put(('<div style="%sborder-radius:3px;background:linear-gradient(135deg,#3b8f6b,#22406b);opacity:%.2f"></div>'):format(at, a)) end
     end
@@ -190,6 +193,7 @@ D.Register{ owner = "Pic", key = "list", name = "Messages", hidden = true, page 
   rows = function() local o = {} for i, x in ipairs({ { "Totemguy Storm", "can you get me 20 candles?", "NEW 2" }, { "Test Friend", "You: omw", "now" }, { "Priestess Light", "ty!", "12 min" }, { "Mike", "you on tonight?", "3 h" }, { "Somebody Withalongname", "lf crusader, my mats, 10g tip if you can do it now", "2 d" } }) do
     o[i] = { text = x[1], sub = x[2], right = x[3], ink = i == 1 and "gold" or "dim", pic = "Interface\\Icons\\INV_Letter_15", dot = ({ "red", "good", "gold", "dim" })[i], verb = ">", face = { key = x[1], display = i ~= 4 and 5486 or nil }, act = { word = "read", peek = true, fn = print } } end return o end } }
 D.WinCan = function(id) local d = D.defs[id] return d and d.page and d or nil end      -- (these pages are hidden ones, and still show POP OUT)
+D.ART.wifi, D.ART.bed, D.ART.battery = "art/Wifi", "art/Bed", "art/Battery"      -- (BiSTools' Media/Phone, as png)
 D.OnEvent("PLAYER_LOGIN")
 local pages = arg[2] == "chat" and { { "Pic:list", "The list" }, { "Pic:blue", "Two phones" }, { "Pic:green", "Everybody else" } } or { { "home", "Home" }, { "Pic:con", "Consumes" }, { "Pic:nav", "Nav" }, { "set:look", "Look" }, { "settings", "Settings" }, { "switches", "The phone" } }
 local y = 60

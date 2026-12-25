@@ -1797,7 +1797,7 @@ do
   ok(big.w == find("big").w * (find("big").scale or 1) and find("big").a.text == "CAST" and not find("big").tip, "as big as the drawn one, which is not dim")
   for _, b in ipairs(list) do if b.piece.kind == "key" then ok(b.attr["*type1"] == "item" and b.attr["*item1"] == "item:1234", "an item") elseif b.piece.kind == "row" then ok(b.attr["*spell1"] == "Magma Totem", "a row") end end
   -- ITS OWN KEYS KEEP THEIR ROOM (Arn, 23 Nov: "skip does not hide the item" - the row's secure click lay over SKIP)
-  for _, b in ipairs(list) do if b.piece.kind == "row" then ok(b.w == (b.piece.w - 52) * (b.piece.scale or 1), "a row's secure click stops short of its SKIP key", b.w .. " of " .. b.piece.w) end end
+  for _, b in ipairs(list) do if b.piece.kind == "row" then ok(b.w == (b.piece.w - 57) * (b.piece.scale or 1), "a row's secure click stops short of its SKIP key", b.w .. " of " .. b.piece.w) end end
   D.Paint() ok(D.overOf[D.mainSurf][1] == list[1] and D.overN == 3, "painted again: the same ones")
   -- a click: the last word, then used
   big.scripts.PreClick(big) big.scripts.PostClick(big)
@@ -3633,6 +3633,68 @@ do
   _G.RAID_CLASS_COLORS = keepC
   UP.GetWidth, UP.GetHeight = uw, uh f.GetLeft, f.GetRight, f.GetTop, f.GetBottom = nil, nil, nil, nil
   st.headPos, st.ring.spot, st.scale = nil, spot, keepScale st.portrait.pos = keepPos D.Place() D.page = "home" D.Paint()
+end
+
+-- A CLEANER LOOK (Deck MINOR 37, 24 Dec 2026, Arn: "no more jagged lines", "more cleaner look", "there is a lot of redundancy")
+do
+  local st, art, gps, ues, dots = D.Store(), D.ART, _G.GetPhysicalScreenSize, UIParent.GetEffectiveScale, nil
+  local near = function(a, b) return math.abs(a - b) < 0.001 end
+  st.sw, st.apps = {}, {} D.setFrom, D.setList, D.trail, D.page = {}, nil, {}, "home" D.SetTheme("dark") D.Show() D.Flip("portrait") D.Size(300, 620)
+  _G.GetPhysicalScreenSize = function() return 3440, 1440 end UIParent.GetEffectiveScale = function() return 768 / 1440 end
+  D.Rescale() D.Paint()
+  ok(near(D.Dots(), 1.25), "dots in a unit", D.Dots())
+  ok(near(D.Px(1) * 1.25, 1) and near(D.Px(2) * 1.25, 3) and near(D.Px(0.1) * 1.25, 1), "a thin line is whole dots, one at least", D.Px(1) .. " " .. D.Px(2))
+  st.scale = 2 D.Rescale() ok(near(D.Dots(), 2.5) and near(D.Px(1) * 2.5, 3), "another SIZE: asked again", D.Dots()) st.scale = nil D.Rescale()
+  -- the round picture just big enough
+  ok(D.Disc(10) == D.DISC, "no pictures handed in: the game's")
+  D.ART = { disc = { [8] = "d8", [16] = "d16", [32] = "d32" } }
+  ok(D.Disc(6) == "d8" and D.Disc(6.5) == "d16" and D.Disc(20) == "d32" and D.Disc(90) == "d32", "the next above it, the biggest for more", D.Disc(6.5))
+  local fr, side = CreateFrame("Frame"), 80
+  fr.GetWidth, fr.GetHeight = function() return side end, function() return side end
+  local rr = D.Rounded(fr, "BACKGROUND", 12) rr:Fit()
+  ok(rr.c[1].tex == "d16" and rr.c[4].tex == "d16", "all four corners", rr.c[1].tex)
+  side = 10 rr:Fit() ok(rr.c[1].tex == "d8", "smaller: a smaller one", rr.c[1].tex)
+  D.ART = { wifi = "w", bed = "b", battery = "bat" }
+  D.page = "home" D.Dirty(true) D.Paint()
+  local s = find("status") ok(s and s.bits[12] and tostring(s.bits[12].tex):match("^w[0-3]$") and s.bits[6].tex == "bat" and not (s.bits[8] and s.bits[8].shown), "the signs are pictures", s and s.bits[12] and s.bits[12].tex)
+  D.ART = art
+
+  -- one SETTINGS, one way out to the old window
+  local opened, on = 0, true
+  local function app(key, tabs, setTab) D.Register{ owner = "BiSClean", key = key, name = "Clean " .. key, page = { settings = "BiSClean:" .. key, setTab = setTab, tabs = tabs and function() local t = {} for i, x in ipairs(tabs) do t[i] = x end return t end,
+    rows = function() return { { text = "One", sub = "two lines", act = { word = ">", chip = true, fn = function() end } }, { text = "Two", verb = "FIND", act = { word = "FIND", chip = true, fn = function() end } }, { text = "Three", less = { fn = function() end }, more = { fn = function() end } } } end,
+    keys = function() return { { word = "POP OUT", old = true, tip = "the old one", fn = function() opened = opened + 1 end }, { word = "GO", fn = function() end } } end } } end
+  app("a", { "ONE", "TWO", "SETTINGS" }, true) app("b", { "ONE", "SETTINGS" }, true) app("c", { "ONE", "TWO" })
+  D.page = "BiSClean:a" D.Dirty(true) D.Paint()
+  ok(count("tab") == 3 and count("key") == 2, "no settings handed in: nothing is taken away", count("tab") .. " " .. count("key"))
+  D.SettingsFrom("BiSClean", function() local o = {} for i, k in ipairs({ "a", "b" }) do o[i] = { key = k, name = "Clean " .. k, on = function() return on end, set = function(v) on = v end, rows = function() return { { text = "Loud", sw = true, flush = true } } end } end return o end)
+  D.Dirty(true) D.Paint()
+  ok(count("tab") == 2 and find("tab", 2).a.text == "TWO", "the SETTINGS tab is the word at the foot", count("tab"))
+  ok(count("key") == 1 and find("key").a.text == "GO", "no second POP OUT", count("key"))
+  D.defs["BiSClean:a"].tab = 2 D.Paint() click(find("gear"))
+  ok(D.page == "set:BiSClean:a" and find("gear").a.text == "DONE", "SETTINGS in an app: that app's own", D.page)
+  local big for i = 1, count("row") do local w = find("row", i) if w.a.text == "The big window" then big = w end end
+  ok(big ~= nil, "the old window stands there") if big then click(big) end ok(opened == 1, "and opens", opened)
+  click(find("gear")) ok(D.page == "BiSClean:a" and D.defs["BiSClean:a"].tab == 2, "DONE: back in the app, on its tab", D.page)
+  click(find("gear")) click(find("back")) ok(D.page == "BiSClean:a", "back too", D.page)
+  click(find("gear")) on = false D.Dirty(true) D.Paint() click(find("gear")) on = true ok(D.page == "BiSClean:a" or D.page == "settings" or D.page == "home", "switched off meanwhile: no error", D.page)
+  D.page = "BiSClean:b" D.Dirty(true) D.Paint() ok(count("tab") == 0, "one tab left: none", count("tab"))
+  D.page = "BiSClean:c" D.Dirty(true) D.Paint() ok(count("tab") == 2 and count("key") == 2, "an app without settings keeps what it has", count("tab"))
+  click(find("gear")) ok(D.page == "settings", "its SETTINGS = everybody's", D.page) D.setApp = "BiSClean:a"
+  D.OpenSettings(nil) ok(D.setApp == nil, "asked for from outside: no app to go back to") D.page = "home"
+
+  -- rows
+  D.SetTheme("glass") D.SetLook("mode", "dark") D.page = "BiSClean:b" D.Dirty(true) D.Paint()
+  local r1, r2, r3 = find("row", 1), find("row", 2), find("row", 3)
+  ok(r1.a.pts[1][1] == "LEFT" and r1.a.pts[1][5] == D.PAIR and r1.c.pts[1][5] == -D.PAIR, "two lines stand together round the middle")
+  ok(r1.v.text == ">" and r1.vb.bg.shown == false and r2.vb.bg.shown ~= false, "a plain > has no ground, a word has one")
+  ok(r2.vb.pts[1][4] <= -6 and r2.vb.bg.rounded, "a round key, off the edge", r2.vb.pts[1][4])
+  local src = io.open("DeckAct.lua"):read("*a") ok(src:find("or 1) + 2)", 1, true) and r2.vb.level == r2.level + 1, "what a press is doing lies over the round key", r2.vb.level)
+  local l = find("less") ok(l and l.h * (l.scale or 1) <= 24.01 and l.h < r3.h + 0.01, "- and + are small keys, not blocks", l and l.h)
+  D.SetTheme("dark") D.Paint() ok(find("row", 1).vb.bg.shown ~= false, "the looks from before keep their >")
+  for _, k in ipairs({ "a", "b", "c" }) do D.defs["BiSClean:" .. k] = nil end
+  D.setFrom, D.setList, D.setApp, D.page = {}, nil, nil, "home"
+  _G.GetPhysicalScreenSize, UIParent.GetEffectiveScale = gps, ues D.Rescale() D.Paint()
 end
 
 print(string.format("== deck skin %s (%d checks)", fails == 0 and "ok" or ("FAILED " .. fails), n))
