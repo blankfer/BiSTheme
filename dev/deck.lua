@@ -2829,6 +2829,9 @@ do
   box = nil hero.look = { file = 219437 } D.Paint() ok(v.it.file == 219437 and v.it.alpha == 0 and not v.icon.shown, "another thing: the last one is not left standing there")
   hero.look = { npc = 3323, icon = 9 } D.Paint() ok(who and who.is == 3323 and who.shown and v.sc.on == false and v.icon.shown, "a creature: by its number, and its picture until it is there")
   local cam = {} who.SetCamDistanceScale = function(_, k) cam[#cam + 1] = k end for _ = 1, 10 do tick2(v, 1 / 60) end ok(#cam == 0, "not there yet: the camera waits")
+  do local n, real = 0, who.SetCreature who.SetCreature = function(...) n = n + 1 return real(...) end
+    for _ = 1, 125 do tick2(v, 1 / 60) end ok(n >= 1 and n <= 3, "never met: asked for again, about once a second", n)
+    for _ = 1, 60 * 30 do tick2(v, 1 / 60) end ok(n == D.NAV_ASK - 1, "and not for ever", n) who.SetCreature = real end
   who.drawn = 119 for _ = 1, 10 do tick2(v, 1 / 60) end ok(not v.icon.shown and who.yaw == v.yaw, "there: it turns too")
   ok(#cam == 1 and cam[1] == D.NAV_BACK and who.w == v.stage.h and who.h == v.stage.h, "a square and a step back, asked once: head to feet", #cam)
   D.Size(300, 520) D.Paint() ok(#cam == 2 and who.h == v.stage.h, "another size: asked again", #cam) D.Size(260, 462) D.Paint()
