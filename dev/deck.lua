@@ -1559,8 +1559,9 @@ do
   ok(find("big") and find("big").a.text == "GET APPS" and find("text") and count("card") == 0 and count("find") == 0, "a new phone: home is one big key and a few words", find("big") and find("big").a.text)
   local w1 = find("app", 1) ok(w1 and w1.a.text == "Settings" and -w1.pts[1][5] > -find("big").pts[1][5] + find("big").h, "its own settings under it", w1 and w1.a.text)
   on.gold = true D.Dirty(true) ok(find("big") == nil and find("app", 1).a.text == "Gold", "one on already: home, with its word") on.gold = nil D.Dirty(true)
+  click(find("big")) ok(D.page == D.STORE and find("title").a.text == "Your look" and find("kicker").a.text:upper() == "1 OF 2" and count("seg") >= 4 and not find("hero"), "first how it looks (no wallpapers in this addon: the looks alone)", find("title").a.text)
   click(find("big")) ok(D.page == D.STORE and find("title").a.text == "Your phone" and count("tab") == 0 and count("seg") == 3 and find("big").a.text == "PICK THEM MYSELF", "it asks who you are and what you like; nothing picked: do it yourself", find("title").a.text)
-  click(find("big")) ok(find("title").a.text == "Store" and D.defs[D.STORE].tab == 2 and row("Nav"), "by yourself: all of them") D.Mine().shop = nil D.StoreEnd() D.StoreOpen()
+  click(find("big")) ok(find("title").a.text == "Store" and D.defs[D.STORE].tab == 2 and row("Nav"), "by yourself: all of them") D.Mine().shop = { look = true } D.StoreEnd() D.StoreOpen()
   click(row("Make gold")) ok(row("Make gold").pill.a.text == "ON" and find("big").a.text == "GET 1 APP", "gold: one fits (the other is for level 60)", find("big") and find("big").a.text)
   click(row("Raid")) ok(find("big").a.text == "GET ALL 2", "raid too: nobody said what they are, so it is offered", find("big").a.text)
   click(seg("DPS")) ok(seg("DPS").lit and find("big").a.text == "GET 1 APP", "a DPS: what is for healers only goes", find("big").a.text)
@@ -1646,7 +1647,7 @@ do
   D.Mine().shop = nil for _, k in ipairs({ "nav", "gold", "lamp", "bad", "key" }) do on[k] = true end D.Show() D.StoreOpen() ok(find("title").a.text == "Store" and D.Mine().shop.ready, "five on already: nobody new")
   D.fight = true ok(D.StoreOpen() == false, "not in a fight") D.fight = nil
   for _, z in ipairs({ { 220, 300 }, { 260, 462 }, { 400, 760 } }) do for _, id in ipairs({ "set:BiSShop:gold", "set:BiSShop:nav" }) do for _, t in ipairs({ "dark", "glass", "cards" }) do D.SetTheme(t) now = now + 5 D.StoreOpen(id) D.Size(z[1], z[2]) ok(find("big") and find("title"), id .. " at " .. z[1] .. " " .. t) end end end
-  D.Mine().shop = { role = "heal" } local keepNew = D.StoreNew D.StoreNew = function() return true, 0 end
+  D.Mine().shop = { look = true, role = "heal" } local keepNew = D.StoreNew D.StoreNew = function() return true, 0 end
   for _, t in ipairs({ "glass", "cards", "quiet" }) do for _, mode in ipairs({ "light", "dark" }) do D.SetTheme(t) D.SetLook("mode", mode) D.Size(300, 620) D.StoreOpen() D.Paint() local r, g, b = D.Kit.rgb("fill")
     ok(seg("Heal").bg.mid.r == r and seg("Heal").a.tone == "onFill" and seg("Tank").a.tone == "ink2", "what you picked is lit like a switch that is on: " .. t .. " " .. mode) end end
   D.StoreNew = keepNew D.Mine().shop = { ready = true } D.SetLook("mode", nil)
@@ -1899,7 +1900,7 @@ do
   -- the Look page
   D.SetTheme("dark") D.SetLook("mode", nil)
   D.page = "set:look" D.Dirty(true)
-  ok(find("title").a.text == "Look" and count("seg") == 8 and find("seg", 1).a.text == "Glass" and find("seg", 4).a.text == "Wallpaper", "the Look page: the four, and the ones from before", count("seg"))
+  ok(find("title").a.text == "Look" and count("seg") == 10 and find("seg", 1).a.text == "Glass" and find("seg", 4).a.text == "Wallpaper", "the Look page: the four, and the ones from before", count("seg"))
   click(find("seg", 1)) ok(D.Theme().key == "glass" and count("seg") == 13, "pressed: at once, and now light or dark too", count("seg"))
   click(find("seg", 6)) ok(D.Store().mode == "dark" and find("seg", 6).lit, "dark")
   click(find("seg", 7)) ok(D.Store().mode == nil and find("seg", 7).lit, "auto")
@@ -1908,6 +1909,26 @@ do
   local worn1 = D.worn
   D.SetLook("mode", "light") ok(D.foot.bg.r > 0.9 and D.foot.a.col < 0.6 and D.worn > worn1, "and changes with it: dark words on a light plate", D.foot.a.col)
   ok(T.hex.ground == "08060d" and T.hex.ink == "ece8f6", "the family's own colours are never touched")
+  -- ONE OF EACH (25 Dec 2026, Arn: "kinda repetative"): how it looks is on this page, and on no other
+  do
+    local function words() local t = {} for _, g in ipairs(D.SwitchGroups()) do t[g[1]] = true for _, s in ipairs(g[2]) do t[s[2]] = true end end return t end
+    local has = D.HasSettings
+    D.HasSettings = function() return true end local w = words()
+    ok(not w.THEME and not w.Glass and not w.Dark and not w["Stronger words"] and w["Read aloud"] and w["Live cards"] and w["Faint code line"], "The phone: nothing about its look")
+    D.Show() D.page = "switches" D.Size(400, 760) D.Paint()
+    local function row(word) for i = 1, count("switch") do local x = find("switch", i) if x.a.text == word then return x end end end
+    local n = 0 for _, g in ipairs(D.SwitchGroups()) do n = n + #g[2] end
+    ok(row("Live cards") and row("Read aloud") and not row("Glass") and count("switch") <= n, "each row its own words", count("switch") .. " of " .. n)
+    click(row("Live cards")) ok(D.Store().sw.cards == false, "and its own switch") click(row("Live cards")) ok(D.Store().sw.cards == nil, "on again")
+    D.HasSettings = function() return false end w = words() ok(w.THEME and w.Glass and w["Stronger words"], "a kit alone has no Look page: there they are") D.HasSettings = has
+    -- easier to read = one setting, on every look
+    D.Store().easy = { strong = true, speak = true } D.SetTheme("glass") ok(D.Theme().strong, "an older save's stronger words: High contrast here")
+    D.SetLook("clear", nil) ok(not D.IsClear() and D.Store().easy.strong == nil and D.Store().easy.speak, "Normal: off, whichever way it was on; the rest of it stays")
+    D.SetTheme("dark") D.page = "set:look" D.Dirty(true) D.Paint()
+    ok(find("seg", 6).a.text == "Stronger words", "an older look has it too", find("seg", 6).a.text) click(find("seg", 6)) ok(D.strong and find("seg", 6).lit, "on") click(find("seg", 5)) ok(not D.strong and find("seg", 5).lit, "off")
+    D.Store().easy = {}
+    click(f.key) ok(D.foot.shown and not f.shown, "folded again")
+  end
   D.SetLook("mode", nil) D.SetTheme("dark")
   ok(D.foot.bg.r == 0 and D.foot.bg.R == D.RADIUS.head, "back to the one from before")
   D.Show() D.Fight(false)
@@ -2567,6 +2588,23 @@ ok(D.Bare("|cff8fe3a8W|r |cffff8a80L|r") == "W L" and D.Bare(nil) == "" and D.Ba
   ok(hp and hp[1] == "RIGHT" and hp[3] == -33, "dragged: its own spot, saved")
   D.Show() D.Fold()
   ok(D.foot.pts[1][2] == UIParent and D.foot.pts[1][4] == -33, "folded again: where you left it")
+  -- ONE PLACE (25 Dec 2026, Arn: "i drag where i want it click it and it opens the phone in the old place")
+  do
+    local st, k, gh, at = D.Store(), D.Scale(), UIParent.GetHeight, { 100, 700 }
+    local keep = st.portrait and st.portrait.pos
+    UIParent.GetHeight = function() return 1000 * k end
+    ft.GetLeft, ft.GetTop, ft.GetBottom = function() return at[1] end, function() return at[2] end, function() return at[2] - ft.h end
+    local function stands() local p = D.frame.pts[#D.frame.pts] return p[1] .. " " .. p[4] .. " " .. p[5] end
+    D.Show() ok(#D.frame.pts == 1 and stands() == "TOPLEFT 100 700" and st.portrait.pos[4] == 700, "opened: its top where the header's was, and kept", stands())
+    D.Fold() ok(st.headPos and ft.pts[1][4] == -33, "folded: the header where you left it")
+    at = { 40, 90 } D.Show() ok(stands() == "BOTTOMLEFT 40 " .. (90 - ft.h), "a header at the foot of the screen: up from it", stands())
+    at = { 300, 800 } D.Paint() D.Show() ok(stands():find("BOTTOMLEFT 40", 1, true), "already open: it stays", stands())
+    D.Fold() D.fight = true D.Show() ok(stands():find("BOTTOMLEFT 40", 1, true), "in a fight: nothing is moved", stands()) D.fight = nil
+    D.frame.moving = true D.DragEnd() ok(st.headPos == nil, "the phone itself dragged: the header goes with it") D.Fold() ok(ft.pts[1][2] == D.frame, "folded there", ft.pts[1][1])
+    at = { 555, 555 } D.Show() ok(not stands():find("555", 1, true), "never dragged by itself: the phone where it was", stands()) D.Fold()
+    ft.GetLeft, ft.GetTop, ft.GetBottom, UIParent.GetHeight = nil, nil, nil, gh
+    st.headPos, st.portrait.pos = hp, keep D.Place() D.HeadPlace(ft, 0)
+  end
   ft.scripts.OnShow(ft) ft.scripts.OnUpdate(ft, 0.05)
   ok(ft.pts[1][4] == -33 and ft.pts[1][5] > 12, "and it drops in to there, from a little above", ft.pts[1][5])
   ft.scripts.OnUpdate(ft, 0.3)
@@ -4095,6 +4133,40 @@ do
   D.Paint() local m0 = #made D.Paint() D.Lock() beat(1) D.Unlock() beat(1) local m1 = #made D.Lock() beat(1) D.Unlock() beat(1) ok(#made == m1 and m1 >= m0, "locked and opened again: nothing new is made", #made - m1)
   D.Lock() D.locked = nil fire("PLAYER_LOGIN") ok(D.Locked(), "locked before a /reload: still") D.Unlock(true)
   D.SetWall("a") D.NotifyCount = notes D.walls, D.wallIs = {}, nil T.DeckLook.wall = nil D.SetTheme("dark") D.SetLook("mode", nil) D.defs["BiSWall:p"], D.sorted = nil, nil D.page = "home" D.Paint() _G.GetTime = keepT
+end
+-- FIRST HOW IT LOOKS (25 Dec 2026, Arn: "have them select a theme wallpaper at onboard like store")
+do
+    local keepNew2, shop2, page2, size2 = D.StoreNew, D.Mine().shop, D.page, { D.W, D.H }
+    local function row(s) for i = 1, count("row") do local x = find("row", i) if x.a.text == s then return x end end end
+    local function seg(s) for i = 1, count("seg") do local x = find("seg", i) if x.a.text == s then return x end end end
+    D.StoreNew = function() return true, 0 end D.Mine().shop = nil D.Unlock(true) D.fight = nil D.Show()
+    local keepWalls, theme, mode, wall = D.walls, D.Store().theme, D.Store().mode, D.Store().wall
+    D.walls = {} D.wallIs = nil
+    for i = 1, 6 do D.walls[i] = { key = "w" .. i, name = "Wall " .. i, c = { "2a1538", "743262", "ffb45e" }, glass = "g" .. i, small = "s" .. i, layers = { { "g" .. i, a = 0.6, d = 3 } }, got = function() return i ~= 2 end } end
+    D.SetTheme("glass") D.SetLook("mode", "dark") D.Size(260, 462)
+    D.page = "home" D.Dirty(true) click(find("big"))
+    ok(D.page == D.STORE and find("title").a.text == "Your look" and find("kicker").a.text:upper() == "1 OF 2" and find("big").a.text == "NEXT" and count("tab") == 0, "GET APPS: first how it looks", find("title").a.text)
+    local g = D.wallFew
+    ok(g and g:IsShown() and #g.cells == 4 and g.cells[4].shown and g.cells[1].x.w.key == "w1" and g.cells[2].x.w.key == "w3", "four that are yours, as small phones")
+    ok(find("text").a.text == "1 more are earned by playing.", "and how many are earned", find("text").a.text)
+    ok(seg("Glass").lit and seg("Cards") and seg("Quiet") and seg("Wallpaper") and seg("Light") and seg("Dark").lit and seg("Auto"), "the looks and light or dark, the ones of the Look page")
+    local hero = find("hero") local c1, c4 = g.cells[1], g.cells[4]
+    ok(g.parent == hero and c1.w * 4 + 24 <= hero.w and c1.h <= hero.h and c1.w >= 40 and c1.pts[1][4] >= 3 and c4.pts[1][4] + c4.w <= hero.w - 3, "they fit in their place", c1.w .. " x " .. c1.h .. " in " .. hero.w .. " x " .. hero.h)
+    ok(not c1.ring.shown, "Glass: none of them is lit")
+    c4.scripts.OnClick(c4, "LeftButton") D.Paint()
+    ok(D.Theme().key == "wall" and D.WallNow().key == "w5" and c4.ring.shown and seg("Wallpaper").lit, "a press: the phone wears it", D.Theme().key)
+    c1.scripts.OnClick(c1, "RightButton") ok(D.WallNow().key == "w5", "the right button does nothing here")
+    click(seg("Quiet")) ok(D.Theme().key == "quiet" and D.WallNow().key == "w5" and not c4.ring.shown, "another look: the wallpaper stays for the locked phone")
+    D.SetWall("w6") D.Dirty(true) D.Paint() ok(g.cells[4].x.w.key == "w6", "the one that is on is always among them")
+    D.fight = true c1.scripts.OnClick(c1, "LeftButton") ok(D.WallNow().key == "w6", "nothing in a fight") D.fight = nil D.Paint()
+    for _, z in ipairs({ { 220, 300 }, { 300, 620 }, { 400, 760 } }) do for _, t in ipairs({ "glass", "cards", "quiet", "wall", "dark" }) do D.SetTheme(t) D.Size(z[1], z[2]) D.Paint() ok(find("big") and find("title"), "step 1 at " .. z[1] .. " " .. t) end end
+    D.SetTheme("glass") D.Size(300, 620)
+    local pad = T.PadOn T.PadOn = function() return true end D.Dirty(true) D.Paint() ok(row("Wall 1") and row("Wall 6"), "a gamepad: their names") click(row("Wall 3")) ok(D.WallNow().key == "w3" and row("Wall 3").b.text == "ON", "and a press on one") T.PadOn = pad D.Dirty(true) D.Paint()
+    click(find("big")) ok(find("title").a.text == "Your phone" and find("kicker").a.text:upper() == "2 OF 2" and not g:IsShown(), "NEXT: who you are", find("title").a.text)
+    click(find("back")) ok(find("title").a.text == "Your look" and g:IsShown(), "back: the look again") click(find("big"))
+    D.StoreEnd() ok(D.page == "home") click(find("big")) ok(find("title").a.text == "Your phone", "left and come again: not asked twice")
+    D.walls, D.wallIs = keepWalls, nil D.SetLook("mode", mode) D.SetTheme(theme or "dark") D.Store().wall = wall
+    D.StoreNew, D.Mine().shop = keepNew2, shop2 D.StoreEnd() D.page = page2 D.Size(size2[1], size2[2]) D.Paint()
 end
 
 -- GOING AFK LOCKS IT (24 Dec 2026)

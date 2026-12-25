@@ -500,13 +500,22 @@ if arg[2] == "store" then
   for _, l in ipairs({ { "glass", "dark" }, { "glass", "light" }, { "cards", "light" }, { "dark" }, { "quiet", "dark" } }) do
     D.SetTheme(l[1]) D.SetLook("mode", l[2])
     for k in pairs(on) do on[k] = nil end
-    D.Store().shop, D.page, D.trail = nil, "home", {}
+    D.Mine().shop, D.page, D.trail = nil, "home", {}
     local x = 30
     local function shot(name) clock = clock + 10 D.Dirty(true) D.Paint() D.Paint() draw(D.frame, x, y, name) x = x + 345 end
     D.Show() shot(l[1] .. " " .. (l[2] or "") .. " - just installed")
-    D.StoreOpen() shot("GET APPS")
-    D.Store().shop = { role = "heal", wants = { gold = true, way = true, people = true } } shot("picked")
-    for _, e in ipairs(D.StorePicks(true)) do on[e.key] = true end D.Store().shop.ready = true
+    if l[1] == "glass" and l[2] == "dark" and arg[3] then     -- (the wallpapers too: `... store ../BiSTools/Tools/WallData.lua`)
+      function CreateColor(r, g, b, a) return { r, g, b, a } end
+      function SetPortraitTexture(t) t:SetTexture(D.DISC) end
+      local ns = {} assert(loadfile(arg[3]))("x", ns) assert(loadfile("DeckGallery.lua"))() D.WallCorner("walls/corner", "walls/mask")
+      for i, w in ipairs(ns.WallData) do w.dir = "walls/" w.got = function() return w.key == "road" or w.key == "fire" end D.Wall(w) end
+      D.Wall{ key = "self", name = "Your face", c = ns.WallData[2].c, dir = "walls/", glass = "road-glass", small = "road-small", face = true, layers = { { "road", a = 0.625, d = 4 }, "clock" } }
+      D.Wall{ key = "pop", name = "Pop art", c = { "2a1033", "7a2f6a", "ffd23f" }, pop = true, clock = "mid", layers = { "clock" }, dir = "walls/", glass = "dragon-glass" }
+    end
+    D.StoreOpen() shot("GET APPS: how it looks")
+    if arg[3] then D.SetTheme("wall") D.Dirty(true) shot("a wallpaper pressed") D.SetTheme(l[1]) end
+    D.Mine().shop = { look = true, role = "heal", wants = { gold = true, way = true, people = true } } shot("picked")
+    for _, e in ipairs(D.StorePicks(true)) do on[e.key] = true end D.Mine().shop.ready = true
     D.page = "home" shot("GET ALL: home")
     on.nav, on.rides = nil, nil
     D.StoreOpen(nil, 1) shot("the next time: STORE")
