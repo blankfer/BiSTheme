@@ -1357,7 +1357,8 @@ do
   _G.C_AddOns = { IsAddOnLoaded = function(n) return here[n] or n == "BiSTools" end, GetAddOnInfo = function(n) return n, n, "", here[n] and true or false, not here[n] and "MISSING" or nil end, EnableAddOn = function() end }
   assert(loadfile("DeckAPI.lua"))()
   local A = BiSDeckAPI
-  ok(A.major == 1 and A.version == 2, "BiSDeckAPI major 1")
+  assert(loadfile("DeckStore.lua"))()
+  ok(A.major == 1 and A.version == 3, "BiSDeckAPI major 1")
   local pressed2 = 0
   local theirs = { key = "main", name = "My |cffff0000Addon|r", icon = "Mya", about = "It counts.", dev = true, hidden = true, order = 1, store = function() error("no") end, state = function() return "off" end,
     card = { when = "news", prio = function() return 99 end, lines = function() return { "MINE", "", "Forty two", "42", "gold" } end, buttons = function() return { { word = "GO", fn = function() end }, { word = "CAST", spell = "Fireball" } } end },
@@ -1407,6 +1408,61 @@ do
   ok(not icon("My Addon") and not card("MINE") and not app:Added(), "a click removes it")
   for _, id in ipairs({ "MyAddon:main", "Greedy:a", "Greedy:b", "Other:x" }) do D.defs[id] = nil end
   D.sorted = nil D.page = "home"
+end
+
+-- WHAT THE STORE KNOWS (DeckStore.lua, 24 Dec 2026, Arn: "maybe for new people that just installed we make an App Store" - "We could tell in the
+-- API on others on how to show up on the App Store")
+do
+  local here, A, level = { FishLog = true }, BiSDeckAPI, 30
+  local keepA, keepL, keepR, keepF = _G.C_AddOns, _G.UnitLevel, _G.ReloadUI, D.setFrom
+  local enabled, reloads
+  _G.C_AddOns = { IsAddOnLoaded = function(x) return here[x] or false end, GetAddOnInfo = function(x) return x, x, "", false, x ~= "BiSShell" and "MISSING" or "DISABLED" end, EnableAddOn = function(x) enabled = x end }
+  _G.ReloadUI = function() reloads = (reloads or 0) + 1 end _G.UnitLevel = function() return level end
+  D.states = {} D.setFrom = {}
+  local sw = { nav = true, gold = false }
+  D.SettingsFrom("BiSStore", function() return {
+    { key = "general", name = "Addon", own = true, rows = function() return {} end },
+    { key = "nav", name = "Nav", about = "An arrow.", on = function() return sw.nav end, set = function(v) sw.nav = v end, rows = function() return {} end, app = function() return "BiSStore:nav" end,
+      shop = { wants = { "way", "bogus" }, tells = "Nothing", news = ("x"):rep(500), level = "60" } },
+    { key = "gold", name = "Gold", on = function() return sw.gold end, set = function(v) sw.gold = v end, rows = function() return {} end, app = function() return "BiSStore:nobody" end, shop = { wants = { "gold" }, needs = "Prices", met = function() return false end } },
+    { key = "plain", name = "arrows", on = function() return true end, set = function() end } } end)
+  D.Register{ owner = "BiSStore", key = "nav", name = "Nav", order = 1, page = { rows = function() return {} end } }
+  local fish, count = { card = true }, function() return 1 end
+  local app = A.Register("FishLog", { key = "main", name = "Fish Log", about = "Every catch.", page = { rows = function() return {} end },
+    store = { wants = { "gold", "level" }, level = 10, upto = 40, needs = "|cffff0000Fishing|r", met = function() return true end, tells = "Nothing", news = "Counts\npools.", isNew = true, frame = {}, text = 7 },
+    settings = function() return { { text = "Card while you fish", sub = "In the pill", on = function() return fish.card end, set = function(v) fish.card = v end }, { text = "no switch" }, { set = count }, "junk" } end })
+  ok(app, "an app with its store lines")
+  local function get(id) return D.StoreOf(id) end
+  local l = D.StoreList()
+  local names = {} for i, e in ipairs(l) do names[i] = e.kind .. " " .. e.name end
+  ok(names[1] == "tool arrows" and names[2] == "tool Gold" and names[3] == "tool Nav" and names[4] == "guest Fish Log" and names[5] == "addon BiS Gamba", "ours A to Z, then other people's, then the addons", table.concat(names, ", "))
+  ok(#D.StoreList("way") == 1 and #D.StoreList("gold") == 2 and #D.StoreList("people") == 0, "only what is for that", #D.StoreList("gold"))
+  local nav, gold, f = get("set:BiSStore:nav"), get("set:BiSStore:gold"), get("FishLog:main")
+  ok(nav.state == "have" and nav.app == "BiSStore:nav" and nav.set == "set:BiSStore:nav" and #nav.news == 160 and nav.level == nil and not nav.wants.bogus and nav.needs == nil, "a tool: on, where it opens, its facts cut, a wrong one left out, a missing one nil")
+  ok(gold.state == "get" and gold.app == nil and gold.met == false and not D.StoreFits(gold) and D.StoreFits(nav), "a tool that is off; what it needs is not here; no page that is not there")
+  ok(f.state == "get" and f.from == "FishLog" and f.needs == "Fishing" and f.news == "Counts pools." and f.met == true and f.isNew and f.frame == nil and f.text == "7", "a guest: who made it, words only", tostring(f.needs) .. "/" .. tostring(f.news))
+  ok(D.StoreFits(f), "level 30: for you") level = 5 ok(not D.StoreFits(f), "level 5: too low") level = 41 ok(not D.StoreFits(f), "41: past it") level = 30
+  -- GET and off again
+  ok(#D.SettingsList() == (D.NotifyRows and 7 or 6), "its switches are not in the settings before GET", #D.SettingsList())
+  ok(D.StoreGet("set:BiSStore:gold") == "have" and sw.gold and get("set:BiSStore:gold").state == "have" and D.StoreDrop("set:BiSStore:gold") == true and sw.gold == false, "GET switches a tool on, off again")
+  ok(D.StoreGet("FishLog:main") == "have" and app:Added() and get("FishLog:main").state == "have", "GET puts a guest on the phone")
+  D.setList = nil
+  local set for _, e in ipairs(D.SettingsList()) do if e.id == "set:FishLog:main" then set = e end end
+  local rows = set and set.rows()
+  ok(rows and #rows == 1 and rows[1].sw == true and rows[1].text == "Card while you fish" and D.defs["FishLog:main"].page.settings == "FishLog:main", "now they are: one switch, the junk left out", rows and #rows)
+  rows[1].act.fn() ok(fish.card == false and set.rows()[1].sw == false, "and it works")
+  ok(D.StoreDrop("FishLog:main") and not app:Added(), "off again") ok(D.StoreDrop("FishLog:main") == false, "twice: nothing")
+  -- an addon
+  local s, g = get("addon:BiSShell"), get("addon:BiSGamba")
+  ok(s.state == "off" and g.state == "missing" and D.StoreGet("addon:BiSShell") == "reload" and not enabled and not reloads, "an addon that is off: it takes a reload, never by itself")
+  ok(select(2, D.StoreGet("addon:BiSGamba")) == "missing" and D.StoreReload("addon:BiSGamba") == false and not reloads and select(2, D.StoreGet("nobody")) == "none" and D.StoreDrop("addon:BiSShell") == false, "not installed: not from here")
+  ok(D.StoreReload("addon:BiSShell") and enabled == "BiSShell" and reloads == 1, "said yes: on, and the reload")
+  -- one that breaks
+  D.defs["FishLog:main"].shop.met = function() error("theirs") end
+  ok(get("FishLog:main").met == nil and D.StoreFits(get("FishLog:main")), "its own fn breaks: nobody knows")
+  D.StoreList() ok(D.defs["FishLog:main"].parked and get("FishLog:main").state == "stopped" and select(2, D.StoreGet("FishLog:main")) == "stopped", "three times: stopped, and GET says so")
+  _G.C_AddOns, _G.UnitLevel, _G.ReloadUI, D.setFrom = keepA, keepL, keepR, keepF
+  D.defs["FishLog:main"], D.defs["BiSStore:nav"], D.states, D.sorted, D.setList, D.page = nil, nil, {}, nil, nil, "home"
 end
 
 -- CARD SIZES, DRAWN (Arn, 22 Nov: "smarty size them for live cards")

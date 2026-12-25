@@ -34,6 +34,7 @@ DeckOff.lua
 DeckFamily.lua
 DeckApps.lua
 DeckAPI.lua
+DeckStore.lua
 Options.lua
 Minimap.lua
 Settings.lua
