@@ -89,7 +89,7 @@ end
 local function item(n, r, ink) return { text = n, right = r, ink = ink, pic = "x", act = { chip = false, fn = nop } } end
 D.Register{ owner = "Pic", key = "con", name = "Consumes", hidden = true, page = { kicker = function() return "Resto, 9 missing" end, tabs = function() return { "TONIGHT", "AUCTION", "SETTINGS" } end,
   boxes = function() return { { "ON YOU", 1, "good" }, { "LOW", 0 }, { "IN BAGS", 0 }, { "MISSING", 9, "red" } } end,
-  big = function() return { word = "GET 5 FROM THE BANK", fn = nop } end, keys = function() return { { word = "SKIP", fn = nop }, { word = "PRICES", fn = nop } } end,
+  big = function() return { word = "TARGET AND MARK", fn = nop } end, keys = function() return { { word = "SKIP", fn = nop }, { word = "PRICES", fn = nop } } end,
   rows = function() return { { text = "FLASK AND ELIXIRS", head = true }, item("Flask of Distilled Wisdom", "In bank 1", "gold"), item("Mageblood Elixir", "In bank 26", "gold"), item("Kreeg's Stout", "Missing", "red"),
     { text = "HABITS", head = true }, { text = "Cheaper ones count", sw = true, act = { fn = nop } }, { text = "Eat before the pull", sw = false, act = { fn = nop } }, { text = "Priestess", tint = "PRIEST", right = "helps", act = { fn = nop } }, { text = "Totemguy", tint = "SHAMAN", right = "helps" } } end } }
 D.Register{ owner = "Pic", key = "nav", name = "Nav", hidden = true, page = { kicker = function() return "Stop 12 of 81" end, tabs = function() return { "GO", "LIST", "SETTINGS" } end,

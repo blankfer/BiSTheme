@@ -1122,6 +1122,20 @@ do
   -- a size of your own outlives the other kinds
   D.Wins()[id].w, D.Wins()[id].h = 340, 390 F.W = nil D.WinPaint(id, true) D.WinKind(id, "bar") D.WinKind(id, "hug") ok(F.W == 340 and F.H == 390, "pulled at, made a bar, made a window: the size you gave it", F.W .. "x" .. F.H)
   D.Wins()[id].w, D.Wins()[id].h = nil, nil F.W = nil D.WinPaint(id, true)
+  do -- ONE WIDTH (Arn, a bar wider than his phone: "lets keep this consistant to what ever size they have thier phone")
+    D.WinKind(id, "bar") local w0, h0, look = D.W, D.H, D.worn
+    for _, size in ipairs({ { 260, 462 }, { 352, 640 } }) do for _, theme in ipairs({ "dark", "glass" }) do
+      D.SetTheme(theme) D.Size(size[1], size[2]) D.WinPaint(id)
+      local seen = D.W + (theme == "glass" and 2 * D.Edge(true) or 0)
+      ok(F.W == seen and F.frame.w == seen and F.H == D.BAR.h, "a bar: as wide as the phone you see, body and all", theme .. " " .. F.W .. " / " .. seen)
+      local k, c, b = on("barkey"), on("close"), on("barwords") ok(b.w >= 60 and b.at[2] + b.w <= k.at[2] and k.at[2] + k.w <= on("kind").at[2] and c.at[2] + c.w <= F.W, "its words still have room", b.w)
+      ok(b.b.px <= 12, "beside a key the number stands under its words", b.b.px)
+      D.WinKind(id, "hug") ok(F.W == seen, "just enough: the same", F.W) D.WinKind(id, "phone") ok(F.W == D.W and F.H == D.H, "a phone: the same, its body stands round it", F.W) D.WinKind(id, "bar")
+    end end
+    D.WinKind(id, "hug") D.Wins()[id].w, D.Wins()[id].h = 340, 390 F.W = nil D.WinPaint(id, true) D.Size(300, 600) D.WinPaint(id) ok(F.W == 340 and F.H == 390, "one you pulled at keeps your size") D.Wins()[id].w, D.Wins()[id].h = nil, nil
+    D.WinKind(id, "bar") D.Size(280, 600) D.WinPaint(id) ok(F.W == D.WinWide(), "pulled narrower, not lower: it follows", F.W)
+    D.SetTheme("dark") D.Size(w0, h0) D.WinPaint(id, true)
+  end
   -- a click on the bar's words = more of it
   D.WinKind(id, "bar") click(on("barwords")) ok(F.kind == "hug" and on("row") and D.KindKept(id) == "bar", "a click on its words: more of it, and a bar is still what you picked") D.WinKind(id, "bar")
   D.Open(id) ok(F.kind == "hug" and D.KindKept(id) == "bar", "the app asked for while it is a bar: more of it, never nothing") D.WinKind(id, "bar")
@@ -1699,7 +1713,7 @@ do
   ok(tile.shown, "and the piece that is dragged is not painted away")
   s.frame.GetPoint = function() return "TOP", UIParent, "BOTTOMLEFT", 900, 614 end
   tile.scripts.OnDragStop(tile)
-  ok(not s.frame.isMoving and s.frame.shown and D.Wins()["BiSWin:a"].pos[3] == 900 and D.Wins()["BiSWin:a"].w == nil and s.W == D.WIN_W, "let go: it stands there, kept")
+  ok(not s.frame.isMoving and s.frame.shown and D.Wins()["BiSWin:a"].pos[3] == 900 and D.Wins()["BiSWin:a"].w == nil and s.W == D.WinWide(), "let go: it stands there, kept")
   ok(not wfind(s, "clock") and not wfind(s, "home") and not wfind(s, "railapp") and not wfind(s, "back") and wfind(s, "close") and wfind(s, "size") and wfind(s, "code") and wfind(s, "title").a.text == "Wind", "a window: its name, x, the corner, the faint code")
   ok(s.frame.corner.mouse, "its corner")
   -- its own tab, search, scroll; the phone's own beside it
@@ -1730,7 +1744,7 @@ do
   down = false
   D.winRoot.scripts.OnUpdate(D.winRoot, 0.06)
   ok(D.winGrip == nil and D.Wins()["BiSWin:a"].w == s.W, "let go and never told: kept")
-  s.frame.corner.scripts.OnDoubleClick(s.frame.corner) ok(s.W == D.WIN_W and s.hug and s.H <= D.WIN_H and D.Wins()["BiSWin:a"].w == nil, "double-click: its normal size")
+  s.frame.corner.scripts.OnDoubleClick(s.frame.corner) ok(s.W == D.WinWide() and s.hug and s.H <= D.H and D.Wins()["BiSWin:a"].w == nil, "double-click: its normal size")
   -- a beat with nothing new paints nothing
   D.winRoot.scripts.OnUpdate(D.winRoot, 1.1)
   local was = D.paints
@@ -3887,12 +3901,12 @@ do
   local s = D.winSurfs["BiSHug:a"]
   local function kinds(k) local t = {} for _, w in ipairs(s.frame.pieces) do if w.shown and w.kind == k then t[#t + 1] = w end end return t end
   local function low() local h = 0 for _, w in ipairs(s.frame.pieces) do if w.shown and w.kind ~= "size" and w.kind ~= "code" and w.at then h = math.max(h, w.at[3] + w.h) end end return h end
-  ok(s.W == D.HOME[1] and s.H < 220 and s.frame.w == s.W and s.frame.h == s.H, "two rows: a low window, as wide as the phone", s.W .. "x" .. s.H)
+  ok(s.W == D.WinWide() and s.H < 220 and s.frame.w == s.W and s.frame.h == s.H, "two rows: a low window, as wide as the phone", s.W .. "x" .. s.H)
   ok(#kinds("row") == 2 and #kinds("box") == 3 and kinds("title")[1].a.text == "Rides" and #kinds("size") == 1, "nothing of it is missing")
   ok(s.H - low() < 45 and s.H - low() > 15, "its foot right under the last row", s.H - low())
   ok(kinds("row")[1].flush, "words over words: no empty place at the left for a number nobody draws")
   local two = s.H n = 4 D.WinPaint("BiSHug:a", true) ok(s.H > two and #kinds("row") == 4, "more rows: higher", s.H)
-  n = 60 D.WinPaint("BiSHug:a", true) ok(s.H == D.HOME[2] and s.list and s.list.max > 0, "a long list: as high as the phone, and it rolls", s.H)
+  n = 60 D.WinPaint("BiSHug:a", true) ok(s.H == D.H and s.list and s.list.max > 0, "a long list: as high as the phone, and it rolls", s.H)
   n = 0 D.WinPaint("BiSHug:a", true) ok(s.H >= T.DECK_L.HUG_H and s.H < two, "nothing in it: lower still", s.H)
   n = 2 D.WinPaint("BiSHug:a", true) ok(s.H == two, "and back", s.H)
   -- a page that fills its room keeps it; a conversation too
@@ -3911,7 +3925,7 @@ do
   f.GetPoint, f.GetLeft, f.GetTop, f.SetPoint = nil, nil, nil, keepSP n = 2 D.WinPaint("BiSHug:a", true)
   -- pulled at: that size stays; the old normal size in a save was never pulled at
   D.Wins()["BiSHug:a"] = { w = 340, h = 390 } s.W, s.hug = nil, nil D.WinPaint("BiSHug:a", true) ok(s.W == 340 and s.H == 390 and not s.hug, "a size of your own is yours", s.W .. "x" .. s.H)
-  D.Wins()["BiSHug:a"] = { w = 300, h = 420 } s.W = nil D.WinPaint("BiSHug:a", true) ok(s.W == D.HOME[1] and s.H == two, "the old normal size: the new one", s.W .. "x" .. s.H)
+  D.Wins()["BiSHug:a"] = { w = 300, h = 420 } s.W = nil D.WinPaint("BiSHug:a", true) ok(s.W == D.WinWide() and s.H == two, "the old normal size: the new one", s.W .. "x" .. s.H)
   -- the corner lights up
   local c = f.corner c.scripts.OnEnter(c) ok(c.wash:IsShown(), "its corner lights up under the mouse") c.scripts.OnLeave(c) ok(not c.wash:IsShown(), "and goes out")
   local pc = D.frame.corner pc.scripts.OnEnter(pc) ok(pc.wash:IsShown() and pc.wash.rounded, "the phone's too, round") pc.scripts.OnLeave(pc)
