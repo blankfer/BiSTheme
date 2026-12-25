@@ -968,7 +968,7 @@ do
   do
     local w = { a = { GetStringWidth = function(s) return #(s.text or "") * s.size * 0.46 end }, b = { GetStringWidth = function(s) return #(s.text or "") * s.size * 0.5 end } }
     for _, t in pairs(w) do t.SetText = function(s, x) s.text = x end t.SetFont = function(s, _, px) s.size = px return true end t.SetTextColor = function() end t.SetJustifyH = function() end t.GetUnboundedStringWidth = t.GetStringWidth t.Show = function() end t.Hide = function() end end
-    local function tile(name, num, wide) D.WordTile(w, { w = wide, h = 24 }, { id = "x", name = name, badge = num and function() return num end }, "on") return w.a.size, w.b.size, 8 + w.a:GetStringWidth() + w.b:GetStringWidth() + 6 end
+    local function tile(name, num, wide) D.WordTile(w, { w = wide, h = 24 }, { id = "x", name = name, badge = num and function() return num end }, "on") return w.a.size, w.b.size, 8 + w.a:GetStringWidth() + 2 + w.b:GetStringWidth() + 6 end
     local a, b = tile("Health", 10, 76) ok(a == 12 and b == 11, "a short one: as it was", a .. " " .. b)
     a, b = tile("Nebbinator", 52, 76) local a9 = a local _, _, wide = tile("Nebbinator", 52, 76) ok(a9 >= 11 and b == 9 and wide <= 76, "a long one: the word stays, its number is smaller", a9 .. " " .. b .. " " .. wide)
   end
@@ -1669,7 +1669,7 @@ do
   ok(tile.shown, "and the piece that is dragged is not painted away")
   s.frame.GetPoint = function() return "TOP", UIParent, "BOTTOMLEFT", 900, 614 end
   tile.scripts.OnDragStop(tile)
-  ok(not s.frame.isMoving and s.frame.shown and D.Wins()["BiSWin:a"].pos[3] == 900 and D.Wins()["BiSWin:a"].w == D.WIN_W, "let go: it stands there, kept")
+  ok(not s.frame.isMoving and s.frame.shown and D.Wins()["BiSWin:a"].pos[3] == 900 and D.Wins()["BiSWin:a"].w == nil and s.W == D.WIN_W, "let go: it stands there, kept")
   ok(not wfind(s, "clock") and not wfind(s, "home") and not wfind(s, "railapp") and not wfind(s, "back") and wfind(s, "close") and wfind(s, "size") and wfind(s, "code") and wfind(s, "title").a.text == "Wind", "a window: its name, x, the corner, the faint code")
   ok(s.frame.corner.mouse, "its corner")
   -- its own tab, search, scroll; the phone's own beside it
@@ -1696,11 +1696,11 @@ do
   s.frame.corner.scripts.OnMouseDown(s.frame.corner, "LeftButton")
   cx, cy = 560, 440
   D.winRoot.scripts.OnUpdate(D.winRoot, 0.06)
-  ok(s.W > D.WIN_W and s.H > D.WIN_H and D.W == 300, "the corner: this window, not the phone", s.W)
+  ok(s.W > D.WIN_W and s.H > 0 and not s.hug and D.W == 300, "the corner: this window, not the phone", s.W)
   down = false
   D.winRoot.scripts.OnUpdate(D.winRoot, 0.06)
   ok(D.winGrip == nil and D.Wins()["BiSWin:a"].w == s.W, "let go and never told: kept")
-  s.frame.corner.scripts.OnDoubleClick(s.frame.corner) ok(s.W == D.WIN_W and s.H == D.WIN_H, "double-click: its normal size")
+  s.frame.corner.scripts.OnDoubleClick(s.frame.corner) ok(s.W == D.WIN_W and s.hug and s.H <= D.WIN_H and D.Wins()["BiSWin:a"].w == nil, "double-click: its normal size")
   -- a beat with nothing new paints nothing
   D.winRoot.scripts.OnUpdate(D.winRoot, 1.1)
   local was = D.paints
@@ -1852,7 +1852,7 @@ do
   D.PinBack("BiSCast:a") ok(not D.overOf[pf], "back: gone from there")
   -- a window, and what it covers
   D.Open("BiSCast:a") lay(D.frame) D.Paint() lay(D.frame) D.Paint()
-  D.WinOut("BiSCast:a") local s = D.winSurfs["BiSCast:a"] D.page = "BiSCast:a" lay(s.frame) D.WinPaint("BiSCast:a", true) lay(s.frame) D.WinPaint("BiSCast:a", true)
+  D.WinOut("BiSCast:a") local s = D.winSurfs["BiSCast:a"] D.page = "BiSCast:a" s.hug, s.W, s.H = nil, 300, 420 s.frame:SetSize(300, 420) lay(s.frame) D.WinPaint("BiSCast:a", true) lay(s.frame) D.WinPaint("BiSCast:a", true)
   ok(D.overOf[s] and #D.overOf[s] == 3, "a window has its own")
   lay(D.frame) D.Paint() ok(not D.overOf[D.mainSurf] or #D.overOf[D.mainSurf] < 3, "the phone's under it are put away")
   D.WinClose("BiSCast:a") ok(not D.overOf[s], "closed: gone")
@@ -3058,6 +3058,18 @@ do
     local was, id = D.NotifyCount(), D.notes[1].id
     GAME.fight = true l.clear.scripts.OnClick(l.clear) ok(D.NotifyCount() == was, "not in a fight") GAME.fight = false
     l.clear.scripts.OnClick(l.clear) ok(was > 5 and D.NotifyCount() == 0 and #D.Mine().past == 0 and not D.listOpen, "CLEAR ALL: every one of them, and the list goes up", was .. " " .. D.NotifyCount() .. " " .. #D.Mine().past)
+    -- ONE PRESS AND IT IS OVER (Arn, 24 Dec, on PUT IT ON: "i put it on and the notification still does not go away")
+    do
+      local did, works = 0, true
+      local function once(id) return D.Notify{ kind = "phone", id = id, title = "New wallpaper", line = id, once = true, quiet = true, yes = { word = "PUT IT ON", fn = function() did = did + 1 if not works then return false end end } } end
+      local function n(id) for _, x in ipairs((D.NotifyList())) do if x.id == id then return x end end end
+      once("w1") once("w1") D.ListDo(n("w1"), "yes") ok(did == 1 and not n("w1") and D.NotifyCount() == 0 and (not D.light or not D.light.shown), "pressed: it did it once, the note and the red light are gone", did)
+      works = false once("w2") D.ListDo(n("w2"), "yes") ok(n("w2"), "it did not work: the note stays") D.NotifyDone("w2", "drop")
+      D.Notify{ kind = "phone", id = "w3", title = "Repair", quiet = true, yes = { word = "GO", fn = function() end } } D.ListDo(n("w3"), "yes") ok(n("w3"), "one that is still so stays until its app says it is over") D.NotifyDone("w3", "drop")
+      local function town(line) return D.Notify{ kind = "phone", id = "w4", title = "In town", line = line, seen = true, quiet = true, open = function() did = did + 1 end, yes = { word = "SHOW ME", fn = function() did = did + 1 end } } end
+      did = 0 town("two") D.ListDo(n("w4"), "yes") ok(did == 1 and not n("w4") and town("two") == "away", "one that only shows: seen, and the next look does not bring it back") town("three") ok(n("w4"), "something new does")
+      D.ListDo(n("w4"), "open") ok(did == 2 and not n("w4"), "a press on its line is seen too") D.NotifyDone("w4", "drop") D.Mine().past = {}
+    end
     ok(D.Mine().away[id] ~= nil, "put away: the same one does not come back at the next look") pass(1)
     D.Mine().past = { { id = "o", title = "Old one", line = "x", at = 1 } } D.List(true) pass(1)
     ok(l.clear.shown and l.rows[1].title.text == "EARLIER" and l.rows[2].age.text ~= "", "what was") l.clear.scripts.OnClick(l.clear) pass(1) ok(#D.Mine().past == 0, "that too")
@@ -3781,6 +3793,59 @@ do
   D.defs["BiSOff:a"] = nil D.page = "home" D.Show() D.Paint()
 end
 
+-- A PULLED-OUT WINDOW: AS WIDE AS THE PHONE, AS HIGH AS WHAT IS IN IT (24 Dec 2026, Arn: "these are both defaut size and differnt sizes", "the pop out window has a lot of empty space")
+do
+  D.setFrom, D.setList, D.trail, D.page, D.fight = {}, nil, {}, "home", nil
+  local n, hero = 2, nil
+  D.SetTheme("glass")
+  D.Register{ owner = "BiSHug", key = "a", name = "Rides", page = { title = function() return "Rides" end, kicker = function() return "by your guild" end,
+    boxes = function() return { { "NEXT", "1:18" }, { "DOCK", "0" }, { "TIMED", "2" } } end, hero = function() return hero end,
+    rows = function() local t = {} for i = 1, n do t[i] = { mark = tostring(i), text = "Ride " .. i, sub = "zeppelin", right = "1:0" .. i % 10 } end return t end } }
+  D.Show() D.Paint() D.WinOut("BiSHug:a")
+  local s = D.winSurfs["BiSHug:a"]
+  local function kinds(k) local t = {} for _, w in ipairs(s.frame.pieces) do if w.shown and w.kind == k then t[#t + 1] = w end end return t end
+  local function low() local h = 0 for _, w in ipairs(s.frame.pieces) do if w.shown and w.kind ~= "size" and w.kind ~= "code" and w.at then h = math.max(h, w.at[3] + w.h) end end return h end
+  ok(s.W == D.HOME[1] and s.H < 220 and s.frame.w == s.W and s.frame.h == s.H, "two rows: a low window, as wide as the phone", s.W .. "x" .. s.H)
+  ok(#kinds("row") == 2 and #kinds("box") == 3 and kinds("title")[1].a.text == "Rides" and #kinds("size") == 1, "nothing of it is missing")
+  ok(s.H - low() < 45 and s.H - low() > 15, "its foot right under the last row", s.H - low())
+  ok(kinds("row")[1].flush, "words over words: no empty place at the left for a number nobody draws")
+  local two = s.H n = 4 D.WinPaint("BiSHug:a", true) ok(s.H > two and #kinds("row") == 4, "more rows: higher", s.H)
+  n = 60 D.WinPaint("BiSHug:a", true) ok(s.H == D.HOME[2] and s.list and s.list.max > 0, "a long list: as high as the phone, and it rolls", s.H)
+  n = 0 D.WinPaint("BiSHug:a", true) ok(s.H >= T.DECK_L.HUG_H and s.H < two, "nothing in it: lower still", s.H)
+  n = 2 D.WinPaint("BiSHug:a", true) ok(s.H == two, "and back", s.H)
+  -- a page that fills its room keeps it; a conversation too
+  local L = T.DECK_L
+  local function hug(v) return T.DeckHug(v, 260, 462, {}, nil) end
+  ok(hug{ kind = "page", win = true, boxes = 0, tabs = 0, rows = 0, keys = 0, hero = true, titleN = 4, kickN = 0 } == 462, "a picture takes all there is")
+  ok(hug{ kind = "page", win = true, boxes = 0, tabs = 0, rows = 1, keys = 0, find = true, write = true, titleN = 4, kickN = 0 } == 462, "a conversation: the line to write on stays at the foot")
+  local v = { kind = "page", win = true, boxes = 3, tabs = 2, rows = 3, keys = 2, titleN = 4, kickN = 0 }
+  local at = hug(v) ok(at < 300, "tabs, boxes, rows and keys at the foot: the band between them goes", at)
+  ok(T.DeckShape(500, 100) == "landscape", "and nothing else is measured differently after it")
+  -- its top stays where it is, however it was put down
+  local f, setp = s.frame, {}
+  f.GetPoint = function() return "CENTER", UIParent, "CENTER", 5, 5 end f.GetLeft = function() return 111 end f.GetTop = function() return 777 end
+  local keepSP = f.SetPoint f.SetPoint = function(self, ...) setp = { ... } return keepSP(self, ...) end
+  n = 5 D.WinPaint("BiSHug:a", true) ok(setp[1] == "TOPLEFT" and setp[3] == "BOTTOMLEFT" and setp[4] == 111 and setp[5] == 777, "higher: held at its top left corner", tostring(setp[1]))
+  f.GetPoint, f.GetLeft, f.GetTop, f.SetPoint = nil, nil, nil, keepSP n = 2 D.WinPaint("BiSHug:a", true)
+  -- pulled at: that size stays; the old normal size in a save was never pulled at
+  D.Wins()["BiSHug:a"] = { w = 340, h = 390 } s.W, s.hug = nil, nil D.WinPaint("BiSHug:a", true) ok(s.W == 340 and s.H == 390 and not s.hug, "a size of your own is yours", s.W .. "x" .. s.H)
+  D.Wins()["BiSHug:a"] = { w = 300, h = 420 } s.W = nil D.WinPaint("BiSHug:a", true) ok(s.W == D.HOME[1] and s.H == two, "the old normal size: the new one", s.W .. "x" .. s.H)
+  -- the corner lights up
+  local c = f.corner c.scripts.OnEnter(c) ok(c.wash:IsShown(), "its corner lights up under the mouse") c.scripts.OnLeave(c) ok(not c.wash:IsShown(), "and goes out")
+  local pc = D.frame.corner pc.scripts.OnEnter(pc) ok(pc.wash:IsShown() and pc.wash.rounded, "the phone's too, round") pc.scripts.OnLeave(pc)
+  -- the word on home says where it is
+  local function tile(name) for _, w in ipairs(D.frame.pieces) do if w.shown and w.kind == "app" and w.a.text == name then return w end end end
+  D.page = "home" D.Dirty(true) D.Paint() local t = tile("Rides") ok(t and t.b.text == "OUT" and t.tip:find("Out on your screen", 1, true), "its word says OUT", t and t.b.text)
+  f.call = nil D.Open("BiSHug:a") ok(D.page == "home" and f.alpha == 0.35, "pressed: its window answers")
+  -- (with the client's animations: it lights up in the accent)
+  local played = 0
+  local cf = _G.CreateFrame _G.CreateFrame = function(...) local x = cf(...) x.CreateAnimationGroup = function() local g = { SetScript = function(self, _, fn) self.done = fn end, Play = function() played = played + 1 end, Stop = function() end }
+    g.CreateAnimation = function() return { SetFromAlpha = function() end, SetToAlpha = function() end, SetDuration = function() end } end x.g = g return g end return x end
+  f.call = nil D.Open("BiSHug:a") _G.CreateFrame = cf ok(played == 1 and f.call.shown, "and lights up") f.call.g.done() ok(not f.call.shown, "for a moment")
+  if Cost and Cost.Count then local nc = Cost.Count(function() D.WinPaint("BiSHug:a", true) end) ok(nc <= 4000, "BUDGET: a paint of a window that measures itself", nc) end
+  D.WinClose("BiSHug:a") D.Paint() ok(tile("Rides").b.text ~= "OUT", "back in the phone: a word like the others") D.defs["BiSHug:a"], D.sorted = nil, nil D.SetTheme("dark")
+end
+
 -- A FEW APPS UNDER ONE WORD (DeckFamily.lua, 24 Dec 2026, Arn: "yes fold to 15")
 do
   D.setFrom, D.setList, D.trail, D.page, D.fight, D.appFind = {}, nil, {}, "home", nil, nil
@@ -3804,6 +3869,14 @@ do
   ok(home() == "Maps Bank", "one word for them, and pinned as one of them was", home())
   st.top["Fm:maps"] = nil ok(home() == "Bank Maps", "unpinned stays unpinned", home())
   ok(D.Call(fam, "badge", fam.badge) == 5, "its number: theirs together")
+  do -- (Arn, 24 Dec: "maps dont open anyhting" - "because i poped out the rides" - "no idication that thats why")
+    st.familyAt = { ["Fm:maps"] = "Fm:rides" } D.Show()
+    D.WinOut("Fm:rides") D.page = "home" D.Open("Fm:maps") ok(D.page == "Fm:nav", "the part you used last is out on the screen: the word opens the next one", D.page)
+    D.Paint() local said, w = nil, nil for _, x in ipairs(D.frame.pieces) do if x.shown and x.kind == "part" and tostring(x.a.text):find("Boats", 1, true) then said, w = x.a.text, x end end
+    ok(said == "Boats out" and w.tip:find("Out on your screen", 1, true), "and the title row says which one is out", said) ok(not D.AppOut(fam), "the word itself is not out")
+    for _, k in ipairs({ "nav", "farm" }) do D.WinOut("Fm:" .. k) end D.page = "home" ok(D.AppOut(fam), "all of them out: it is") D.Open("Fm:maps") ok(D.page == "home", "then the last one's window answers", D.page)
+    for _, k in ipairs({ "nav", "rides", "farm" }) do D.WinClose("Fm:" .. k) end D.page = "home" D.Open("Fm:maps") ok(D.page == "Fm:rides" or D.page == "Fm:nav", "back in: as ever", D.page) D.page, st.familyAt = "home", nil
+  end
   local function names(l) local o = {} for _, a in ipairs(l or {}) do o[#o + 1] = a.name end return table.concat(o, " ") end
   ok(names(D.Find("farm")) == "Farm" and names(D.Find("map")) == "Map Maps" and names(D.Find("does")) == "Farm Map Nav Rides", "typed: the part itself", names(D.Find("map")))
   local listed for _, r in ipairs(D.AppRows and D.AppRows() or {}) do if r.text == "Maps" then listed = true end end
