@@ -3152,6 +3152,29 @@ do
   click(f.yes) ok(took == 1 and f.need.text == "Told her" and f.h > R.HEAD and not f.yes.shown and not f.no.shown and not f.quiet[1].shown and how == "a yes", "taken: it says what it did", f.need.text)
   click(f.yes) ok(took == 1, "one click, one answer")
   pass(0.3) ok(f.h == R.HEAD, "smaller: only the name and the answer", f.h) pass(R.SAID - 0.25) ok(f.shown and f.leaving and not D.ring and not f.body.shown and f.mouse == false, "then back into the pill") pass(0.3) ok(not f.shown and f.w == R.PILL_W and f.h == R.PILL_H, "and goes", f.w)
+  do -- IT REALLY RINGS (minor 11, Arn: "i dont think i heard actual riging"): the addon's own files, a call round after round, cut off with the answer
+    local keepF, keepS, keepA, files, stopped, will = _G.PlaySoundFile, _G.StopSound, D.ART.tone, {}, {}, true
+    _G.PlaySoundFile = function(f, ch) if type(f) ~= "string" or ch ~= "Master" then error("PlaySoundFile", 2) end files[#files + 1] = f if will then return true, #files end end
+    _G.StopSound = function(h) if type(h) ~= "number" then error("StopSound", 2) end stopped[#stopped + 1] = h end
+    local which = "harp"
+    D.ART.tone = { ring = function() return which end, dial = "dial", job = "chime" }
+    local function list() return table.concat(files, " ") end
+    local function person(id, more) local o = job(id, more) o.kind, o.call = "calls", true return o end
+    rang = 0
+    D.Ring(person("t1")) pass(0.1) ok(list() == "harp" and rang == 0, "a call: the ringtone, not the bell", list())
+    which = "bell" pass(6) ok(list() == "harp bell bell", "again every so many seconds, whichever is picked now", list())
+    local n = #stopped D.RingYes("Hello") ok(stopped[#stopped] == 3 and #stopped > n, "answered: cut off") pass(R.SAID + 1) ok(#files == 3 and not D.ring, "and it stays quiet", list())
+    files = {} D.Ring(person("t2")) pass(0.1) D.RingDrop("t2") ok(stopped[#stopped] == 1 and D.toneOn == nil, "they hang up: cut off") pass(1)
+    files = {} D.Ring(person("t3")) pass(0.1) n = #stopped D.RingFight(true) ok(#stopped == n + 1, "a fight: cut off") D.RingFight(false) pass(1)
+    files = {} D.Ring(job("t4")) pass(9) ok(list() == "chime chime" and rang == 0, "a job: the chime, twice", list()) D.RingDrop("t4") pass(1)
+    files = {} D.Ring(person("t5", { rings = 0 })) pass(4) ok(#files == 0 and rang == 0, "told to be quiet: quiet", list()) D.RingDrop("t5") pass(1)
+    will = false files = {} D.Ring(person("t6")) pass(3.2) ok(rang == 2, "a file the game cannot play yet: the bell, as often", rang) D.RingDrop("t6") pass(1)
+    rang = 0 D.Ring(job("t7")) pass(9) ok(rang == 4, "a job without its file: the four notes of before", rang) D.RingDrop("t7") pass(1)
+    will = true files, rang = {}, 0 D.Store().ring.mute = true D.Ring(person("t8")) pass(4) ok(#files == 0 and rang == 0 and D.Tone("dial") == false, "muted: nothing at all", list()) D.Store().ring.mute = nil D.RingDrop("t8") pass(1)
+    D.Tone("dial") D.Tone("dial") ok(stopped[#stopped] == 1 and D.toneOn == 2, "one sound at a time") D.ToneStop() D.ToneStop() ok(stopped[#stopped] == 2 and D.toneOn == nil, "")
+    D.Ring(person("t9", { hush = false })) pass(0.6) over = true pass(0.4) ok(not f.quiet[1].shown, "hush = false: no silences on it") over = false pass(0.4) D.RingDrop("t9") pass(1)
+    _G.PlaySoundFile, _G.StopSound, D.ART.tone = keepF, keepS, keepA
+  end
   do -- A MESSAGE (minor 4): a row of answers, no notes of its own, renewed by the next line of the same person
     local read, yes = 0, 0
     local function msg(words, n)
