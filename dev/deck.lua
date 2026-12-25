@@ -2037,10 +2037,14 @@ do
     ok(r1.actBox.shown and r1.actBox.w == D.ACT_W and r1.actBox.v.text == "1.5" and bar.shown and math.abs(bar.w - D.ACT_W / 2) < 3, "the one pressed counts, on a small chip", r1.actBox.v.text)
     ok(not (r2.actBox and r2.actBox.shown), "the others do not: another item's press")
     ok(big.actBox.shown and big.actBox.v.text == "1.5" and big.a.text == "NEXT: Robe 1", "the wide button aims at the same one: its small chip counts too")
+    local function edge(w) return w.a.pts[#w.a.pts][4] end
+    ok(big.w + edge(big) <= big.w - 6 - D.ACT_W, "and its word stands left of it, never under it (Arn: RECALL under STOP)", edge(big))
+    D.Paint() ok(edge(big) == -(D.ACT_W + 8), "a paint in between: still", edge(big))
     hear("UNIT_SPELLCAST_SUCCEEDED", "player", "c9", 13262)
     ok(r1.actBox.v.text == "DONE" and not bar.shown, "DONE on it", r1.actBox.v.text)
     spells.Disenchant = nil cast = nil run(3)
     ok(not r1.actBox.shown and not big.actBox.shown, "then the chips are gone")
+    ok(edge(big) == -2, "the word back in the middle", edge(big))
     press("Robe 1") cast = { clock * 1000, (clock + 3) * 1000 } hear("UNIT_SPELLCAST_START", "player", "c10", 13262) run(0.5)
     gone = true D.Paint()
     local n = 0 for _, w in ipairs(D.frame.pieces) do if w.shown and w.actBox and w.actBox.shown then n = n + 1 end end
