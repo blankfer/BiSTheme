@@ -3697,5 +3697,40 @@ do
   _G.GetPhysicalScreenSize, UIParent.GetEffectiveScale = gps, ues D.Rescale() D.Paint()
 end
 
+-- LOGGING OUT SWITCHES THE PHONE OFF (DeckOff.lua, 24 Dec 2026, Arn: "a shutting down animation cancel if stop logging out")
+do
+  D.setFrom, D.setList, D.trail, D.page, D.fight = {}, nil, {}, "home", nil
+  assert(loadfile("DeckOff.lua"))()
+  local O, ev = D.POWER, D.offEvents
+  local function say(e) ev.scripts.OnEvent(ev, e) end
+  D.Close() say("PLAYER_CAMPING") ok(not D.offOn and not (D.frame and D.frame:IsShown()), "a shut phone stays shut")
+  D.Register{ owner = "BiSOff", key = "a", name = "Off", page = { rows = function() return { { text = "x" } } end, big = function() return { word = "CAST", spell = "Windfury Weapon" } end } }
+  D.Show() D.page = "BiSOff:a" D.Dirty(true) D.Paint()
+  D.fight = true ok(D.PowerOff() == false, "not in a fight") D.fight = nil
+  local cleared, keepC = nil, D.OverlayClear
+  D.OverlayClear = function(o) cleared = o return keepC and keepC(o) end
+  say("PLAYER_CAMPING")
+  local k = D.frame.off
+  ok(D.offOn and k and k.shown and k.alpha == 0 and cleared == D.mainSurf, "camping: it begins to go dark, its secure buttons away", k and k.alpha) D.OverlayClear = keepC
+  ok(k.level > D.frame.level + 14 and k.level < D.LEVEL + 40, "over all of the phone, under its pulled-out windows", k.level)
+  ok(k.bg.rounded and k.bg.radius == D.frame.bg.radius and k.word.text == O.word, "as round as the phone", k.bg.radius)
+  local function pass(s) while s > 1e-6 and k.scripts.OnUpdate do local d = math.min(s, 0.05) s = s - d k.scripts.OnUpdate(k, d) end end
+  pass(O.dark / 2) ok(k.alpha > 0.3 and k.alpha < 0.7, "half dark", k.alpha)
+  pass(1) ok(k.alpha == 1 and k.top.alpha == 1, "dark, the ring turns", k.top.alpha)
+  local function lit() local b, at = 0, nil for i, t in ipairs(k.dots) do local a = t.vc and t.vc[4] or t.a or 0 if a > b then b, at = a, i end end return at, b end
+  local l = k.lit pass(O.turn / O.dots * 2) ok(k.lit ~= l, "it goes round", k.lit)
+  -- stopped
+  say("LOGOUT_CANCEL") ok(D.offOn and k.shown and k.out, "stopped: it wakes") pass(O.wake / 2) ok(k.alpha < 0.9 and k.alpha > 0.1, "on its way", k.alpha)
+  say("LOGOUT_CANCEL") pass(O.wake) ok(not D.offOn and not k.shown and D.page == "BiSOff:a" and k.scripts.OnUpdate == nil, "awake, where it was", D.page)
+  -- to the end
+  say("PLAYER_QUITING") pass(O.black + O.gone + 0.5) ok(k.shown and k.alpha == 1 and k.top.alpha == 0 and k.scripts.OnUpdate == nil, "the last moment: black, and nothing runs", k.top.alpha)
+  k.scripts.OnClick(k, "LeftButton") pass(1) ok(not D.offOn and not k.shown, "a click wakes it")
+  say("PLAYER_CAMPING") pass(2) say("PLAYER_REGEN_DISABLED") ok(not D.offOn and not k.shown, "a fight: gone at once")
+  say("PLAYER_CAMPING") pass(2) D.Close() say("LOGOUT_CANCEL") ok(not D.offOn and not k.shown, "shut meanwhile, then stopped: nothing is left behind")
+  ok(D.PowerOn() == false, "nothing to stop")
+  if Cost and Cost.Count then D.Show() D.PowerOff() pass(2) local nc = Cost.Count(function() for _ = 1, 60 do if k.scripts.OnUpdate then k.scripts.OnUpdate(k, 1 / 60) end end end) ok(nc <= 700, "BUDGET: a second of the ring", nc) D.PowerOn(true) end
+  D.defs["BiSOff:a"] = nil D.page = "home" D.Show() D.Paint()
+end
+
 print(string.format("== deck skin %s (%d checks)", fails == 0 and "ok" or ("FAILED " .. fails), n))
 os.exit(fails == 0 and 0 or 1)

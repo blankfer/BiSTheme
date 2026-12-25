@@ -28,6 +28,7 @@ DeckLive.lua
 DeckNotify.lua
 DeckWall.lua
 DeckStatus.lua
+DeckOff.lua
 DeckApps.lua
 DeckAPI.lua
 Options.lua
