@@ -2,6 +2,7 @@
 --   cd BiSTheme && lua5.1 dev/decklayout.lua
 BiSTheme = nil
 assert(loadfile("DeckLayout.lua"))()
+assert(loadfile("DeckLook.lua"))()
 local T = BiSTheme
 local L = T.DECK_L
 local n, fails, said = 0, 0, {}
@@ -12,6 +13,7 @@ local function ok(c, what, seen)
   if not said[what] then said[what] = true print("FAIL: " .. what .. "  " .. tostring(seen)) end
 end
 
+local rowNow = L.ROW                                      -- (a look's own row height, as Deck.lua asks for it)
 local VIEWS = {
   home = { kind = "home", cards = 5, apps = 12, dock = 5 },
   homeSized = { kind = "home", cards = { { p = 9, lines = 3 }, { p = 6, lines = 2, size = "L" }, { p = 4, size = "S" }, { p = 4, lines = 9, btn = false }, { p = 2 }, { p = 1, size = "M" }, { p = 1 }, { p = 0.5 } }, apps = 22, dock = 5 },
@@ -20,6 +22,7 @@ local VIEWS = {
   bosses = { kind = "page", boxes = 3, tabs = 2, rows = 21, keys = 2, big = true, hero = true, say = true, strip = true, apps = 12 },
   sounds = { kind = "page", find = true, boxes = 2, tabs = 3, rows = 60, keys = 2, big = true, apps = 12 },
   long = { kind = "page", say = true, sayN = 130, rows = 30, keys = 2, big = true, apps = 12, titleN = 14, kickN = 18, lens = function(i) return i % 3 == 0 and 60 or 8, 40 end },
+  chat = { kind = "page", find = true, write = true, rows = 30, keys = 4, apps = 12, titleN = 14, kickN = 13, lens = function(i) return i % 4 == 0 and 105 or 12, 52 end },
   tour = { kind = "steps", steps = 2, textLines = 3, note = true, titleN = 9, kickN = 15, lens = function() return 95, 8 end },
   huge = { kind = "page", say = true, rows = 9, keys = 2, apps = 12, lens = function(i) return 400, 40 end },
   number = { kind = "page", number = true, hero = true, icons = { 4, 3 }, rows = 8, tabs = 4, keys = 3, big = true, say = true, apps = 12 },
@@ -36,8 +39,12 @@ local VIEWS = {
   steps = { kind = "steps", steps = 24, textLines = 4, note = true, keys = 3, hero = true },
   stepsBare = { kind = "steps", steps = 1, textLines = 1 },
   switches = { kind = "switches", groups = { 12, 4, 9, 6 } },
+  tiles = { kind = "page", tiles = 28, find = true, say = true, sayN = 44, titleN = 8, kickN = 11 },
+  tilesMid = { kind = "page", tiles = 40, find = true, say = true, sayN = 44, skip = 4 },
+  tilesEnd = { kind = "page", tiles = 60, find = true, skip = 99 },
+  choices = { kind = "page", hero = true, rows = 12, lens = function(i) return 20, 8, i % 3 == 0 and rowNow + L.LINE2 + L.SEG or i % 3 == 1 and rowNow + L.SEG or true, i == 2 and 10 or 0 end },
 }
-local SW = { "cards", "apps", "dock", "hero", "boxes", "tabs", "strip", "say", "keys", "list", "code" }
+local SW = { "cards", "apps", "words", "dock", "hero", "boxes", "tabs", "strip", "say", "keys", "list", "code" }
 
 local SIZES = {}
 for w = L.MIN_W, 560, 34 do for _, k in ipairs({ 1.2, 16 / 9, 2.1 }) do SIZES[#SIZES + 1] = { w, math.floor(w * k) } end end
@@ -61,13 +68,19 @@ local function hit(a, b)
 end
 
 local laid = 0
-local CLICKS = { status = 1, morecards = 1, close = 1, shape = 1, gear = 1, back = 1, home = 1, card = 1, app = 1, railapp = 1, dock = 1, tab = 1, row = 1, big = 1, key = 1, link = 1, step = 1, preset = 1, switch = 1, size = 1, more = 1, appprev = 1, appnext = 1 }
+-- (as it was, and every look of DeckLook.lua that puts its parts elsewhere)
+local LOOKS = { { name = "", row = L.ROW } }
+for _, t in ipairs(T.DeckLook.THEMES) do if t.shape then LOOKS[#LOOKS + 1] = { name = " " .. t.key, slots = t.shape.slots, row = t.shape.slots.row } end end
+ok(#LOOKS == 5, "the four looks are swept too", #LOOKS)
+local CLICKS = { settile = 1, more = 1, status = 1, morecards = 1, close = 1, shape = 1, gear = 1, back = 1, home = 1, card = 1, app = 1, railapp = 1, dock = 1, tab = 1, row = 1, big = 1, key = 1, link = 1, step = 1, preset = 1, switch = 1, size = 1, more = 1, appprev = 1, appnext = 1 }
 for name, v in pairs(VIEWS) do
-  for _, size in ipairs(SIZES) do
-    for _, sw in ipairs(SETS) do
-      local boxes, w, h = T.DeckLayout(v, size[1], size[2], sw)
+ for _, look in ipairs(LOOKS) do
+  rowNow = look.row
+  for at, size in ipairs(SIZES) do
+    for _, sw in ipairs((not look.slots or at % 2 == 0 or size[1] < 300) and SETS or {}) do      -- (a look: every other size, and all the narrow ones)
+      local boxes, w, h = T.DeckLayout(v, size[1], size[2], sw, look.slots)
       laid = laid + 1
-      local where = name .. " " .. w .. "x" .. h
+      local where = name .. look.name .. " " .. w .. "x" .. h
       local big, heads = 0, 0
       for i, b in ipairs(boxes) do
         if b.w <= 0 or b.h <= 0 then ok(false, "a box has a size: " .. b.kind, where) end
@@ -82,18 +95,21 @@ for name, v in pairs(VIEWS) do
         if b.kind == "title" then heads = heads + 1 end
         -- EASY TO HIT (Arn, 22 Nov): 22 high and 24 wide at least, before the deck's own 1.25
         if CLICKS[b.kind] then ok(b.w >= 20 and b.h >= 22, "easy to hit: " .. b.kind, where .. " " .. b.w .. "x" .. b.h) end
-        if b.kind == "row" or b.kind == "step" then ok(b.w >= 160 and (b.h == L.ROW or b.icons and (b.h >= 30 or b.h == L.LOW) or b.two and b.lines <= L.ROW_LINES and b.h == L.ROW + (b.lines - 1) * L.LINE2), "a row can be read", where .. " " .. b.w) end
-        if b.kind == "app" or b.kind == "railapp" then ok(b.w >= (b.bare and 34 or 44) and b.h >= (b.bare and 34 or b.wide and 32 or 46), "an app can be clicked", where .. " " .. b.w) end
+        if b.kind == "row" or b.kind == "step" then ok(b.w >= 160 and (b.h == look.row or b.icons and (b.h >= 30 or b.h == L.LOW) or b.seg and (b.h == look.row + L.SEG or b.h == look.row + L.LINE2 + L.SEG) or b.two and b.lines <= L.ROW_LINES and b.h == look.row + (b.lines - 1) * L.LINE2), "a row can be read", where .. " " .. b.w) end
+        if b.words then ok(b.w >= 60 and b.h >= L.WORD_H, "a word app can be read and clicked", where .. " " .. b.w .. "x" .. b.h)
+        elseif b.kind == "app" or b.kind == "railapp" then ok(b.w >= (b.bare and 34 or 44) and b.h >= (b.bare and 34 or b.wide and 32 or 46), "an app can be clicked", where .. " " .. b.w) end
         if b.kind == "key" or b.kind == "tab" then ok(b.w >= 40, "a key can be clicked: " .. b.kind, where .. " " .. b.w) end
         if b.kind == "box" then ok(b.w >= 40, "a number box can be read", where .. " " .. b.w) end
       end
-      ok(heads == 1, "every view has its title", where)
+      ok(heads == 1 or look.slots and v.kind == "home" and heads == 0, "every view has its title", where)
       if v.kind == "steps" or (v.kind == "page" and v.big) then ok(big == 1, "the one big button is always there", where .. " " .. big) end
       ok(#boxes > 4, "something is drawn", where)
     end
   end
+ end
 end
 
+rowNow = L.ROW
 -- HOW BIG A CARD IS (22 Nov: "smarty size them for live cards")
 do
   local function sizes(cards, wide, room)
@@ -138,6 +154,32 @@ do
     local gone = 0 for i = 1, 11 do if not got[i] then gone = gone + 1 end end
     ok(gone == 0 or size[2] == 300, "every card can be reached by MORE", size[1] .. "x" .. size[2] .. " missing " .. gone)
   end
+end
+
+-- THE SETTINGS' TILES (22 Dec 2026): every tool on one page at the phone's normal size, taller with room; a small phone rolls
+do
+  local function look(n, w, h, skip)
+    local c, seen = { high = 0 }, {}
+    for _, b in ipairs((T.DeckLayout({ kind = "page", tiles = n, find = true, say = true, sayN = 44, skip = skip }, w, h))) do
+      if b.kind == "settile" then c.tiles, c.high = (c.tiles or 0) + 1, b.h seen[b.i] = true elseif b.kind == "more" then c.more = b.i elseif b.kind == "say" then c.say = true end
+    end
+    return c, seen
+  end
+  local c = look(28, 260, 462)
+  ok(c.tiles == 28 and not c.more and c.say, "28 tools at 260 x 462: one page, and its line of words", tostring(c.tiles))
+  ok(look(28, 260, 620).high > c.high and look(6, 260, 620).high == L.TILE_MAX, "room to spare: taller tiles, up to a point", look(28, 260, 620).high)
+  local past = look(28, 220, 300, 99)
+  ok((past.tiles or 0) >= 4 and past.more == -1, "scrolled past the end: the last tiles, not an empty page", tostring(past.tiles))
+  local got, at, last = {}, 0, nil
+  for _ = 1, 20 do
+    local c2, seen = look(28, 220, 300, at)
+    for i in pairs(seen) do got[i] = true end
+    last = c2.more
+    if last < 0 then break end
+    at = at + last
+  end
+  local missing = 0 for i = 1, 28 do if not got[i] then missing = missing + 1 end end
+  ok(missing == 0 and last == -1, "the smallest phone: MORE reaches every tile, then it goes back to the top", missing .. " " .. tostring(last))
 end
 
 -- portrait and landscape, by the size
@@ -210,6 +252,29 @@ do
   local two, one = 0, 0
   for _, b in ipairs((T.DeckLayout(VIEWS.long, 260, 462))) do if b.kind == "row" then if b.two then two = two + 1 else one = one + 1 end end end
   ok(two >= 2 and one >= 4, "a long row: two lines; a short one: one", two .. " " .. one)
+end
+-- BY THE PIXEL (23 Dec, DeckScroll.lua): at any spot the rows in sight stand one under another with no hole, whole numbers are where the
+-- old list stood, and the end is the last row's foot
+for _, size in ipairs({ { L.MIN_W, L.MIN_H }, { 260, 462 }, { 300, 533 }, { 600, 420 } }) do
+  for name, v0 in pairs({ bosses = VIEWS.bosses, full = VIEWS.full, long = VIEWS.long }) do
+    for _, skip in ipairs({ 0, 0.5, 1, 3, 3.7, 8.2, 999 }) do
+      local v = {} for k, x in pairs(v0) do v[k] = x end v.skip, v.smooth = skip, true
+      local rows = {}
+      for _, b in ipairs((T.DeckLayout(v, size[1], size[2]))) do if b.kind == "row" then rows[#rows + 1] = b end end
+      local l, what = v.list, name .. " " .. size[1] .. "x" .. size[2] .. " at " .. skip
+      if #rows > 0 and l then
+        local a, z, fine = rows[1], rows[#rows], true
+        for i = 2, #rows do if rows[i].i ~= rows[i - 1].i + 1 or math.abs(rows[i].y - (rows[i - 1].y + rows[i - 1].h) - (l.tops[rows[i].i] - l.tops[rows[i].i - 1] - l.high[rows[i].i - 1])) > 1e-6 then fine = false end end
+        ok(fine, "one under another: " .. what)
+        ok(a.i == l.first and z.i == l.last and (a.i == 1 or a.y <= l.y + 14) and (z.i == l.n or z.y + z.h >= l.y + l.h - 14), "from edge to edge: " .. what, a.y .. " " .. z.y + z.h)
+        ok((a.cut or false) == (a.y < l.y or a.y + a.h > l.y + l.h), "cut or whole: " .. what)
+        ok(l.px >= 0 and l.px <= l.max and l.max == math.max(0, l.total - l.h), "never past an end: " .. what, l.px)
+        if skip == 999 then ok(z.i == l.n and (l.max == 0 or math.abs(z.y + z.h - l.y - l.h) < 1e-6), "the end = the last row's foot: " .. what, z.y + z.h) end
+        if skip % 1 == 0 and l.px < l.max then ok(a.i == skip + 1 and math.abs(a.y - l.y) < 1e-6, "a whole number: that row at the top: " .. what, a.i) end
+        local b = l.box(l.n) ok(b.i == l.n and b.glides and not b.cut and math.abs(b.y - (l.y + l.pad + l.tops[l.n] - l.px)) < 1e-6 and b.h == l.high[l.n], "a row out of sight has its place too: " .. what)
+      end
+    end
+  end
 end
 -- NOTHING IS OUT OF REACH (22 Nov: the accessibility switches did not fit, and nothing led to them): every row, step and
 -- switch comes up at some scroll, at the smallest size and the everyday one

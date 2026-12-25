@@ -524,6 +524,8 @@ do
     function r:SetWordWrap(w) self.wrap = w end
     function r:SetText(t) self.text = t end
     function r:GetText() return self.text end
+    function r:SetTexture(t) self.file = t end
+    function r:SetShown(on) if on then self:Show() else self:Hide() end end
     -- the client answers 0 for a size nothing set (an anchored frame's size is the client's to work out)
     function r:GetWidth() return self.w or 0 end
     function r:GetHeight() return self.h or 0 end
@@ -581,7 +583,7 @@ do
   function LibBiSComm:SetEnabled(v) self.on = v end
   T.settingsRoot, T.settingsPages, T.settingsOrder = nil, {}, {}
   local okL, why = pcall(function() assert(loadfile("Settings.lua"))() end)
-  ok(okL and T.SETTINGS_MINOR == 3 and T.SettingsPage and T.OpenSettings, "Settings.lua minor 3 loads", why)
+  ok(okL and T.SETTINGS_MINOR == 4 and T.SettingsPage and T.OpenSettings, "Settings.lua minor 4 loads", why)
 
   local win = Frame(UIParent)                 -- an addon's own options window, out on the screen
   win:SetScale(1.2) win:SetFrameStrata("MEDIUM") win:SetPoint("CENTER", UIParent, "CENTER", 40, 10)
@@ -602,6 +604,24 @@ do
   T.settingsRoot.frame:Show()
   local root = T.settingsRoot.frame
   ok(root.rows[1].name.text == "BiS> Guild" and root.rows[2].name.text == "BiS> Healing", "the front page lists them")
+  do                                                       -- minor 4 (25 Dec): a whole name, the addon's own icon, a page all its own
+    local keepMeta, keepC = rawget(_G, "GetAddOnMetadata"), rawget(_G, "C_AddOns")
+    _G.C_AddOns = { GetAddOnMetadata = function(a, k) if k == "IconTexture" then return a == "BiSTools" and "Interface\\AddOns\\BiSTools\\Media\\OS" or a == "BiSGuild" and "" or nil end return "1.0" end }
+    local made, painted = 0, 0
+    local p = T.SettingsPage("BiSTools", { title = "OS", name = "BiS>OS", whole = function(f) made = made + 1 f.mine = true end, refresh = function() painted = painted + 1 end })
+    ok(p and p.category.name == "BiS>OS", "a whole name is taken as it is", p and p.category.name)
+    T.PaintSettingsRoot()
+    local r = root.rows[3]
+    ok(r.name.text == "BiS>OS" and r.icon.file == "Interface\\AddOns\\BiSTools\\Media\\OS" and r.icon.shown, "its row: that name, its own icon")
+    ok(not root.rows[1].icon.shown and not root.rows[2].icon.shown, "an addon without one: no icon, no hole in it")
+    p.frame:Show() p.frame:Hide() p.frame:Show()
+    ok(made == 1 and painted == 2 and p.frame.mine and not p.frame.title and not p.frame.openBtn, "its page is drawn once by itself, painted every time, nothing of ours on it", made, painted)
+    T.settingsPages.BiSTools = nil
+    for i, a in ipairs(T.settingsOrder) do if a == "BiSTools" then table.remove(T.settingsOrder, i) break end end
+    T.PaintSettingsRoot()
+    ok(not root.rows[3].shown, "gone: its row too")
+    _G.GetAddOnMetadata, _G.C_AddOns = keepMeta, keepC
+  end
   ok(root.commBtn and root.commBtn.label.text:find("ON", 1, true), "the shared channel: said ON, a switch")
   root.commBtn.scripts.OnClick(root.commBtn)
   ok(LibBiSComm.on == false and root.commBtn.label.text:find("OFF", 1, true), "one click turns it off, and it says so")
@@ -872,7 +892,7 @@ do
   end
 
   local okL, why = pcall(function() assert(loadfile("Pad.lua"))() end)
-  ok(okL and T.PAD_MINOR == 1 and T.PadOn and T.EscapeCloses and T.PadNav, "Pad.lua minor 1 loads", why)
+  ok(okL and T.PAD_MINOR == 2 and T.PadOn and T.EscapeCloses and T.PadNav, "Pad.lua minor 2 loads", why)
   local regAtLoad = regCalls
   ok(T.padEvents and T.padEvents.events.PLAYER_REGEN_ENABLED and regAtLoad == 1,
      "one event, registered once at file load", regAtLoad)
@@ -1066,7 +1086,7 @@ do
   BiSTheme = nil
   assert(loadfile("Pad.lua"))()
   local T2 = BiSTheme
-  ok(T2 ~= mainT and T2.PAD_MINOR == 1 and not T2.rgb, "Pad.lua alone loads with no palette")
+  ok(T2 ~= mainT and T2.PAD_MINOR == 2 and not T2.rgb, "Pad.lua alone loads with no palette")
   local w4 = CreateFrame("Frame", "BiSTestWin4", nil)
   local b4 = CreateFrame("Button", nil, w4)
   b4.cx, b4.cy = 10, 10
@@ -1176,6 +1196,140 @@ do
   local calls = 0
   for i = 1, 20 do st:At(11.3 + i * 0.01) end
   ok(r1.sets == before, "a still line is never written again")
+  BiSTheme = mainT
+end
+
+-- 13. SCENE (Scene.lua minor 1, 21 Dec 2026; the BiS Tools redo): ONE ModelScene per screen - the lens MEASURED (this
+-- mock's client halves the asked field of view, as Forever's did, and turns its pitch the other way), actors pooled and
+-- parked, dressed and fitted once, hidden in a fight or while the interface is faded.
+do
+  local mainT = BiSTheme
+  local keep = { cf = _G.CreateFrame, ui = rawget(_G, "UIParent"), hook = rawget(_G, "hooksecurefunc"), icl = rawget(_G, "InCombatLockdown") }
+  BiSTheme = nil
+  local fight = false
+  _G.InCombatLockdown = function() return fight end
+  local ui = { alpha = 1 }
+  function ui:SetAlpha(a) self.alpha = a end
+  function ui:GetAlpha() return self.alpha end
+  _G.UIParent = ui
+  _G.hooksecurefunc = function(o, m, fn) local old = o[m] o[m] = function(...) local r = old(...) fn(...) return r end end
+  local events, made, box = nil, 0, {}
+  local function Frame(kind, parent)
+    local f = { kind = kind, parent = parent, shown = true, pts = {}, w = 400, h = 300 }
+    function f:SetPoint(...) self.pts[#self.pts + 1] = { ... } end
+    function f:SetSize(w, h) self.w, self.h = w, h end
+    function f:GetWidth() return self.w end
+    function f:GetHeight() return self.h end
+    function f:Show() self.shown = true end
+    function f:Hide() self.shown = false end
+    function f:GetFrameLevel() return 3 end
+    function f:SetFrameLevel(l) self.level = l end
+    function f:RegisterEvent(e) self.ev = self.ev or {} self.ev[e] = true end
+    function f:SetScript(k, fn) self[k] = fn end
+    if kind == "ModelScene" then
+      local cam = { x = 0, y = 0, z = 0, p = 0, fov = 1 }
+      function f:SetCameraFieldOfView(v) cam.fov = v * 0.5 end            -- (Forever's lens: half of what was asked)
+      function f:SetCameraPosition(x, y, z) cam.x, cam.y, cam.z = x, y, z end
+      function f:SetCameraOrientationByYawPitchRoll(_, p) cam.p = -p end  -- (and its pitch turned the other way)
+      function f:Project3DPointTo2D(x, y, z)
+        local dx, dy, dz = x - cam.x, y - cam.y, z - cam.z
+        local cp, sp = math.cos(cam.p), math.sin(cam.p)
+        local fwd = dx * cp - dz * sp
+        if fwd <= 0 then return nil end
+        local right, up = -dy, dx * sp + dz * cp
+        local fl = (self.h / 2) / math.tan(cam.fov / 2)
+        return (self.w / 2 + fl * right / fwd) / 2, (self.h / 2 + fl * up / fwd) / 2   -- (its own units: half the frame's)
+      end
+      function f:CreateActor()
+        made = made + 1
+        local a = { n = made, alpha = 1, clears = 0, pos = 0 }
+        function a:SetAlpha(v) self.alpha = v end
+        function a:Show() end
+        function a:ClearModel() self.clears = self.clears + 1 self.disp = nil end
+        function a:SetModelByCreatureDisplayID(d) self.disp = d end
+        function a:SetPosition(x, y, z) self.pos = self.pos + 1 self.x, self.y, self.z = x, y, z end
+        function a:SetYaw(v) self.yaw = v end
+        function a:SetScale(v) self.scale = v end
+        function a:SetAnimation(v) self.anims = (self.anims or 0) + 1 end
+        function a:GetActiveBoundingBox() local s = box[self.disp] if s then return 0, 0, 0, s / 2, s / 3, s end end
+        return a
+      end
+    end
+    if kind == "Frame" and not parent then events = f end
+    return f
+  end
+  _G.CreateFrame = function(kind, _, parent) return Frame(kind, parent) end
+  assert(loadfile("Scene.lua"))()
+  local Sc = BiSTheme.Scene
+  ok(BiSTheme.SCENE_MINOR == 2 and Sc and Sc.New and events and events.ev.PLAYER_REGEN_DISABLED, "Scene.lua alone loads (minor 2), one event frame")
+  BiSTheme.Scene.mark = true
+  assert(loadfile("Scene.lua"))()
+  ok(BiSTheme.Scene.mark == true, "loading the same minor again is a no-op (guard)")
+
+  local host = Frame("Frame", {})
+  local sc = Sc.New(host, { pitch = 0.4, dist = 15 })
+  ok(sc and sc.f.kind == "ModelScene" and sc.f.shown, "a scene on its host")
+  Sc.Camera(sc)
+  ok(math.abs(sc.lens - Sc.WANT_FOV) < 0.02 and math.abs(sc.askFov - 2 * Sc.WANT_FOV) < 0.05, "the lens MEASURED: asked twice as wide to get what we want", sc.lens .. " asked " .. sc.askFov)
+  ok(sc.k == 2, "the frame's own units found (half ours here)", sc.k)
+  ok(sc.sign == -1, "the pitch's way asked: this client turns it the other way", sc.sign)
+  local px, py = Sc.Project(sc, 0, 0, 0)
+  ok(px and math.abs(px - 200) < 0.5 and math.abs(py - 150) < 0.5, "the target lands mid-frame", tostring(px) .. "," .. tostring(py))
+  local sx, sy = Sc.Project(sc, 4, -3, 0)
+  local gx, gy = Sc.Unproject(sc, sx, sy, 0)
+  ok(gx and math.abs(gx - 4) < 0.01 and math.abs(gy + 3) < 0.01, "a spot on the frame back to the ground under it", tostring(gx) .. "," .. tostring(gy))
+  ok(Sc.Unproject(sc, 200, 299.9 + 1000, 0) == nil, "above the horizon: no ground")
+
+  -- actors
+  Sc.Begin(sc)
+  local a = Sc.Take(sc, "boss")
+  local b = Sc.Take(sc, "add")
+  Sc.End(sc)
+  ok(a and b and a ~= b and made == 2 and a.alpha == 1, "an actor a key")
+  Sc.Begin(sc)
+  ok(Sc.Take(sc, "boss") == a, "the same key: the same actor, paint after paint")
+  Sc.End(sc)
+  ok(b.alpha == 0 and b.scOn == false, "not taken this paint: PARKED (alpha 0), never hidden")
+  Sc.Begin(sc) Sc.Take(sc, "boss") local c = Sc.Take(sc, "next") Sc.End(sc)
+  ok(c == b and made == 2 and c.alpha == 1, "a parked actor is taken again, none made")
+  Sc.Dress(a, { display = 11502 }) Sc.Dress(a, { display = 11502 })
+  ok(a.clears == 1 and a.disp == 11502, "dressed once for the same display")
+  ok(Sc.Fit(sc, a, 3) == nil, "not drawn yet: wait (nil)")
+  box[11502] = 6
+  ok(Sc.Fit(sc, a, 3) == 0.5, "drawn: its longest side 6 yards, 3 asked = half", Sc.Fit(sc, a, 3))
+  Sc.Place(sc, a, 1, 2, 0, 1.5, 0.5)
+  Sc.Place(sc, a, 1, 2, 0, 1.5, Sc.Fit(sc, a, 3))
+  ok(a.pos == 1 and a.scale == 0.5, "placed: written only on a change, and the fit kept (measured once, at scale 1)", a.pos)
+  Sc.Dress(c, { display = 999 })
+  local t0 = GetTime()
+  ok(Sc.Fit(sc, c, 2) == nil, "a display that never draws: wait ...")
+  local keepT = _G.GetTime
+  _G.GetTime = function() return t0 + Sc.FIT_WAIT + 1 end
+  ok(Sc.Fit(sc, c, 2) == 1, "... then scale 1 for good")
+  _G.GetTime = keepT
+  local small = Sc.New(host, { max = 1 })
+  Sc.Begin(small)
+  ok(Sc.Take(small, "one") and Sc.Take(small, "two") == nil, "no more than its max")
+
+  -- the guard
+  local stays = Sc.New(host, { max = 1, fight = true })
+  events.OnEvent(events, "PLAYER_REGEN_DISABLED")
+  ok(stays.f.shown, "a scene for a page that is used while fighting stays (Nav's one small thing)")
+  ok(not sc.f.shown and not small.f.shown, "a fight: every scene hidden (a model ignores its parent's alpha)")
+  events.OnEvent(events, "PLAYER_REGEN_ENABLED")
+  ok(sc.f.shown, "after it: back")
+  UIParent:SetAlpha(0)
+  ok(not sc.f.shown and not stays.f.shown, "the interface faded (a clean screenshot): hidden")
+  UIParent:SetAlpha(1)
+  ok(sc.f.shown, "and back with it")
+  sc.off = true Sc.Guard(sc)
+  ok(not sc.f.shown, "the host's own 'not now' keeps it hidden")
+  sc.off = nil Sc.Guard(sc)
+
+  _G.CreateFrame = function(kind, _, parent) local f = Frame("Frame", parent) return f end
+  ok(Sc.New(host) == nil, "a client with no ModelScene: nil, nothing breaks")
+
+  _G.CreateFrame, _G.UIParent, _G.hooksecurefunc, _G.InCombatLockdown = keep.cf, keep.ui, keep.hook, keep.icl
   BiSTheme = mainT
 end
 
