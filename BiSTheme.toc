@@ -13,6 +13,8 @@ Console.lua
 Motion.lua
 Scene.lua
 Pad.lua
+Letters.lua
+LettersFiles.lua
 DeckLook.lua
 Glass.lua
 DeckLayout.lua

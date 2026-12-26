@@ -49,3 +49,19 @@ a1a1576a8e19470b 59 phone Deck.lua
 f68c0341293c193c 4 glass Glass.lua
 == 5 2026-12-26
 f93b8795cd77dbef 6 minimap Minimap.lua
+== 6 2026-12-26
+f09e0d410f55ff45 0 letters BiSLetters-LICENSE.txt
+441fecf94ff7e6ca 0 letters BiSLettersA.ttf
+1ecd65be5d48b81c 0 letters BiSLettersC.ttf
+df86f32fd32fe68f 0 letters BiSLettersI.ttf
+50f57f5338cc6fa9 60 phone Deck.lua
+3199edf5d663d353 7 phone DeckAct.lua
+e6e1d6bbf4fa0ede 6 phone DeckGallery.lua
+41e9d4fdaf14fbd0 29 phone DeckLayout.lua
+2aef763875cd1890 3 phone DeckOff.lua
+e378b03c749ae325 14 phone DeckRing.lua
+c2bf9050ecc3fb2a 4 phone DeckShow.lua
+1967b7706fb6fa57 12 phone DeckWall.lua
+94f3955b738817f1 5 glass Glass.lua
+9ea988bdb15c6f90 1 glass Letters.lua
+bb5566712235025f 1 letters LettersFiles.lua
