@@ -4967,6 +4967,35 @@ do
   w:Max(true) ok(big == true and w.big.sign == "window" and not w.grip:IsShown(), "the whole screen: no corner to pull")
   w:Max(false) ok(big == false and w.big.sign == "max" and w.grip:IsShown(), "and back")
   run(w.x, "OnClick") ok(shut == 1, "the x is its addon's to answer")
+  -- a picture: cut to its box, never stretched, its corners round (minor 2)
+  local slot = CreateFrame("Frame", nil, UIParent) slot:SetSize(200, 100)
+  local p, cut = G.Picture(slot, "BORDER", 10), {}
+  for i, x in ipairs(p.parts) do x.SetTexCoord = function(_, ...) cut[i] = { ... } end end
+  p:Cover("Interface\\AddOns\\X\\a", 1.6)
+  local top, foot = cut[2][3], cut[3][4]
+  ok(math.abs(cut[1][1]) < 1e-9 and math.abs(cut[1][2] - 1) < 1e-9 and math.abs((foot - top) - 0.8) < 1e-9, "wider than the painting: its whole width, a band of its height", foot - top)
+  ok(math.abs(top + foot - 1) < 1e-9, "from the middle")
+  slot:SetSize(100, 100) p:Fit()
+  ok(math.abs(cut[1][2] - cut[1][1] - 1 / 1.6) < 1e-9 and cut[2][3] == 0 and math.abs(cut[3][4] - 1) < 1e-9, "narrower: all its height", cut[1][2] - cut[1][1])
+  ok(math.abs(cut[4][1] - cut[1][1]) < 1e-9 and math.abs(cut[7][2] - cut[1][2]) < 1e-9 and math.abs(cut[4][2] - cut[2][1]) < 1e-9, "the corners go on where the bands stop")
+  -- a window inside a window: the desktop of a laptop (minor 2)
+  local host, at, set, par = CreateFrame("Frame", nil, UIParent), nil, nil, nil
+  host:SetSize(1000, 700)
+  host.GetFrameStrata, host.GetLeft, host.GetTop = function() return "MEDIUM" end, function() return 300 end, function() return 900 end
+  local d = G.Window{ title = "D", w = 400, h = 300, min = { 200, 150 }, at = { "TOP", 5, -6 }, place = function(p) kept = p end }
+  d.SetParent, d.SetPoint = function(_, p) par = p end, function(_, ...) set = { ... } end
+  d.SetFrameStrata, d.SetScale = function(_, s) at = s end, function(self, k) self.k = k end
+  d:Into(host, { 640, -44 })
+  ok(par == host and at == "MEDIUM" and d.k == 1, "inside: its host's layer and size")
+  d:Place(nil) ok(set[1] == "TOPLEFT" and set[2] == host and set[4] == 600 and set[5] == -44, "never over the host's edge", tostring(set[4]) .. " " .. tostring(set[5]))
+  d:Place({ "TOPLEFT", "TOPLEFT", 10, -500, 1200, 200 }) ok(d:GetWidth() == 1000 and set[4] == 0 and set[5] == -500, "nor wider than it", d:GetWidth() .. " " .. set[4] .. " " .. set[5])
+  d:Place({ "TOPLEFT", "TOPLEFT", 10, -20, 400, 300 }) ok(set[4] == 10 and set[5] == -20, "where it was left")
+  run(d.head, "OnDragStart")
+  d.GetLeft, d.GetTop, d.GetPoint = function() return 350 end, function() return 700 end, function() return set[1], set[2], set[3], set[4], set[5] end
+  run(d.head, "OnDragStop") ok(set[2] == host and set[4] == 50 and set[5] == -200 and kept[3] == 50 and kept[4] == -200, "dropped: pinned to its host again, and kept", tostring(set[4]) .. " " .. tostring(set[5]))
+  run(d, "OnShow") ok(d.k == 1, "shown: still its host's size")
+  d:Into(nil) ok(par == UIParent and at == "HIGH" and d.k == G.Base(), "out on the screen again")
+  d:Place(nil) ok(set[1] == "TOP" and set[2] == UIParent and set[4] == 5, "at its place there")
 end
 
 print(string.format("== deck skin %s (%d checks)", fails == 0 and "ok" or ("FAILED " .. fails), n))
