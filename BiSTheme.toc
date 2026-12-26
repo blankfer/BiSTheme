@@ -13,8 +13,9 @@ Console.lua
 Motion.lua
 Scene.lua
 Pad.lua
-DeckLayout.lua
 DeckLook.lua
+Glass.lua
+DeckLayout.lua
 Deck.lua
 DeckScroll.lua
 DeckPins.lua
