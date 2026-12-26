@@ -5017,6 +5017,11 @@ do
   slot:SetSize(100, 100) p:Fit()
   ok(math.abs(cut[1][2] - cut[1][1] - 1 / 1.6) < 1e-9 and cut[2][3] == 0 and math.abs(cut[3][4] - 1) < 1e-9, "narrower: all its height", cut[1][2] - cut[1][1])
   ok(math.abs(cut[4][1] - cut[1][1]) < 1e-9 and math.abs(cut[7][2] - cut[1][2]) < 1e-9 and math.abs(cut[4][2] - cut[2][1]) < 1e-9, "the corners go on where the bands stop")
+  -- what is painted ends before its file does (the phone's headers are 800 of 1024 wide): nothing of the empty rest is shown (minor 4)
+  p:Cover("Interface\\AddOns\\X\\a", 1.6, 0.5, 0.5, { 0, 0.75, 0.1, 0.9 })
+  ok(math.abs(cut[2][3] - 0.1) < 1e-9 and math.abs(cut[3][4] - 0.9) < 1e-9 and cut[1][1] > 0 and cut[1][2] < 0.75 and math.abs(cut[1][2] - cut[1][1] - 0.75 / 1.6) < 1e-9, "only the painted part of a file", cut[1][1] .. " " .. cut[1][2])
+  slot:SetSize(400, 100) p:Fit()
+  ok(cut[1][1] == 0 and math.abs(cut[1][2] - 0.75) < 1e-9 and cut[2][3] > 0.1 and cut[3][4] < 0.9, "and wider than it: to the paint's own edge, no further", cut[1][2])
   -- a window inside a window: the desktop of a laptop (minor 2)
   local host, at, set, par = CreateFrame("Frame", nil, UIParent), nil, nil, nil
   host:SetSize(1000, 700)
