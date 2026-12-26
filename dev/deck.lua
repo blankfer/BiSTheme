@@ -5025,6 +5025,18 @@ do
   d.GetLeft, d.GetTop, d.GetPoint = function() return 350 end, function() return 700 end, function() return set[1], set[2], set[3], set[4], set[5] end
   run(d.head, "OnDragStop") ok(set[2] == host and set[4] == 50 and set[5] == -200 and kept[3] == 50 and kept[4] == -200, "dropped: pinned to its host again, and kept", tostring(set[4]) .. " " .. tostring(set[5]))
   run(d, "OnShow") ok(d.k == 1, "shown: still its host's size")
+  do                                                       -- who is in front: our own order, answered at once
+    host.GetFrameLevel = function() return 5 end
+    local a, b = G.Window({ title = "a", w = 100, h = 80 }), G.Window({ title = "b", w = 100, h = 80 })
+    for _, w in ipairs({ a, b }) do w.GetFrameLevel = function(s) return s.level or 0 end end
+    a:Into(host, { 0, 0 }) b:Into(host, { 0, 0 })
+    local st = host.stack
+    ok(#st == 3 and st[1] == d and st[3] == b and b.level == 5 + 3 * G.STEP and a.level == 5 + 2 * G.STEP, "a window that comes stands before the others", #st)
+    a:Front() ok(st[3] == a and st[2] == b and #st == 3 and a.level == 5 + 3 * G.STEP and b.level == 5 + 2 * G.STEP, "brought to the front: the last of the row, the others under it in their order")
+    a:Front() ok(#st == 3 and st[3] == a, "again: nothing changes")
+    a:Into(nil) ok(#st == 2 and st[2] == b, "out on the screen: no longer in the row")
+    b:Into(nil)
+  end
   d:Into(nil) ok(par == UIParent and at == "HIGH" and d.k == G.Base(), "out on the screen again")
   d:Place(nil) ok(set[1] == "TOP" and set[2] == UIParent and set[4] == 5, "at its place there")
 end
