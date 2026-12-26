@@ -2434,6 +2434,21 @@ do  -- A PAINTED PICTURE ON TOP (21 Dec 2026, the BiS Tools redo: look A = a pai
   ok(hw.shade.shown and hw.a.text == "Scholomance" and hw.c.text == "DUNGEON" and hw.b.text == "5 of 8", "its words on a dark band at its foot")
   local ap = hw.a.pts[1]
   ok(ap and ap[1] == "BOTTOMLEFT", "the name at the foot, not the top", ap and ap[1])
+  -- THE WORDS' BOX = THE ROOM THEIR SIZE WAS PICKED FOR (25 Dec 2026, the probe on Arn's phone: 31 settings pages, "cut: The book of creatures.")
+  do
+    local widths, keepW, big, right = dofile("dev/widths.lua"), D.W, h.big, h.right
+    _G.MEASURE = widths
+    local function R4(p) return type(p[4]) == "number" and p[4] or 0 end
+    for _, words in ipairs({ "The book of creatures.", "Marks healers and top killers.", "Rings when your guild needs you.", "A see-through map over the game." }) do
+      h.big, h.right, D.W = words, nil, 260 D.Paint()
+      local w = find("hero") local room = w.w - R4(w.a.pts[1]) + R4(w.a.pts[2])
+      ok(room == w.w - 20 and widths(words, w.a.size) <= room, "a caption with no number beside it: all of the width, whole: " .. words, widths(words, w.a.size) .. " in " .. room)
+    end
+    h.big, h.right = "Marks healers and top killers.", "5 of 8" D.Paint()
+    local w = find("hero") local room = w.w - R4(w.a.pts[1]) + R4(w.a.pts[2])
+    ok(widths(h.big, w.a.size) <= room and room + 10 + widths("5 of 8", 11) <= w.w - 10, "with a number: whole, and never over it", widths(h.big, w.a.size) .. " in " .. room)
+    _G.MEASURE, D.W, h.big, h.right = nil, keepW, big, right D.Paint() crop = nil
+  end
   local crop = pic.crop
   D.Paint() ok(pic.crop == crop, "painted again: the cut is not worked out again")
   h.focus = { x = 0 } D.Paint()
