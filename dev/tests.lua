@@ -243,7 +243,7 @@ do
   _G.GetCursorPosition = function() return 240, 240 end
 
   assert(loadfile("Minimap.lua"))()
-  ok(T.MINIMAP_MINOR == 5 and T.Minimap and T.MinimapItems, "Minimap.lua loads and exports")
+  ok(T.MINIMAP_MINOR == 6 and T.Minimap and T.MinimapItems, "Minimap.lua loads and exports")
 
   -- the rows: a note and a tick that are FUNCTIONS are asked when the menu opens, not when the
   -- addon loaded - the whole reason a menu can replace a command that printed the answer
@@ -298,6 +298,29 @@ do
   ok(pcall(b.scripts.OnEnter, b), "hovering the button does not throw")
   ok(pcall(b.scripts.OnLeave, b), "and neither does leaving it")
   ok(b.ring ~= nil and b.icon ~= nil, "it wears the ring and an icon")
+
+  -- WHAT IS CUT ROUND (26 Dec 2026, Arn's picture: a tablet, a headset and a laptop each on a purple disc): SetMask puts the mask's see-through in
+  -- place of the picture's own. Only the game's square icons get it.
+  do
+    local keep, masks = CreateFrame, 0
+    CreateFrame = function(...)
+      local f = keep(...)
+      local make = f.CreateTexture
+      if make then f.CreateTexture = function(...) local t = make(...) t.SetMask = function(s, m) masks = masks + 1 s.mask = m end
+        t.SetSize = function(s, w) s.wide = w end t.SetPoint = function(s, p) s.at = p end t.ClearAllPoints = function(s) s.at = nil end return t end end
+      return f
+    end
+    local function face(icon) return T.Minimap("Face", { label = "x", db = {}, icon = icon, menu = spec }).icon end
+    for _, own in ipairs({ "Interface\\AddOns\\BiSShell\\Media\\IconMini", "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1" }) do
+      local i = face(own)
+      ok(i.file == own and i.mask == nil and i.wide == T.MINIMAP.DRAWN and i.at == "CENTER", "a drawing with its own shape is left as it is, as large as the phone's: " .. own, i.mask)
+    end
+    for _, game in ipairs({ "Interface\\Icons\\INV_Misc_Coin_02", "interface/icons/inv_misc_coin_02", 134400, "134400" }) do
+      local i = face(game)
+      ok(i.mask and i.wide == T.MINIMAP.ICON and i.at == "TOPLEFT", "a square icon of the game is cut round: " .. tostring(game), i.mask)
+    end
+    CreateFrame = keep
+  end
 
   -- the menu
   local menu = b:OpenMenu()
