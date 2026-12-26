@@ -77,7 +77,7 @@ function UnitGUID() return "p" end
 date = function(f) return f == "%H" and "20" or f:find("%A", 1, true) and "Wednesday, December 23" or "16:16" end
 RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
 
-for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckFamily.lua", "DeckStatus.lua", "DeckRing.lua", "DeckLive.lua", "DeckTalk.lua", "DeckNotify.lua", "DeckWall.lua", "DeckShow.lua", "DeckPins.lua", "DeckWindows.lua", "DeckAPI.lua", "DeckStore.lua", "DeckStorePage.lua" }) do assert(loadfile(f))() end
+for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "DeckLook.lua", "Glass.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckFamily.lua", "DeckStatus.lua", "DeckRing.lua", "DeckLive.lua", "DeckTalk.lua", "DeckNotify.lua", "DeckWall.lua", "DeckShow.lua", "DeckPins.lua", "DeckWindows.lua", "DeckAPI.lua", "DeckStore.lua", "DeckStorePage.lua" }) do assert(loadfile(f))() end
 local T = BiSTheme
 local D = T.Deck
 local store = {}

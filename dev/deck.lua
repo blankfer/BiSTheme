@@ -101,6 +101,7 @@ BiSTheme = nil
 assert(loadfile("BiSTheme.lua"))()
 assert(loadfile("DeckLayout.lua"))()
 assert(loadfile("DeckLook.lua"))()
+assert(loadfile("Glass.lua"))()
 assert(loadfile("Deck.lua"))()
 assert(loadfile("DeckScroll.lua"))()
 local T = BiSTheme
@@ -3233,7 +3234,7 @@ end
 do
   local keep, want = BiSTheme, BiSTheme.hex
   BiSTheme = nil
-  for _, x in ipairs({ "Console.lua", "DeckLayout.lua", "DeckLook.lua", "Deck.lua" }) do assert(loadfile(x))() end
+  for _, x in ipairs({ "Console.lua", "DeckLayout.lua", "DeckLook.lua", "Glass.lua", "Deck.lua" }) do assert(loadfile(x))() end
   local h = BiSTheme.hex
   for _, k in ipairs({ "uncommon", "rare", "epic" }) do ok(h[k] and h[k] == want[k], "an embedded kit has the colour of " .. k, h[k]) end
   for _, th in ipairs(BiSTheme.Deck.THEMES) do if th.key == "light" then ok(th.hex.uncommon and th.hex.rare and th.hex.epic, "darker ones on the light theme") end end
@@ -4885,6 +4886,87 @@ do
     end
   end
   ok(seen["D.Fold"] == "Deck.lua", "the names are read")
+end
+
+print("== the phone's look for every other window (Glass.lua)")
+do
+  local G = T.Glass
+  local st, host, th = D.Store(), D.HOST, D.Store().theme
+  D.HOST = nil
+  local keepDate = _G.date
+  _G.date = function() return "12" end
+  ok(G.Look().key == "glass" and G.Look().day == true, "no phone: Glass, by the clock")
+  _G.date = function() return "23" end
+  ok(G.Look().day == false and G.Hex("ground") == "000000", "at night its dark half")
+  _G.date = keepDate
+  D.HOST = "BiSTools"
+  D.SetTheme("cards") D.SetLook("mode", "light")
+  ok(G.Look() == D.Theme() and G.Look().day, "the phone is here: what the phone wears")
+  ok(G.Look(true).key == "cards" and not G.Look(true).day, "night = its dark half")
+  local t, seen, heard = { SetVertexColor = function(self, r, g, b, a) self.c = { r, g, b, a } self.n = (self.n or 0) + 1 end }, nil, 0
+  local tn = { SetVertexColor = t.SetVertexColor }
+  G.OnLook(function() heard = heard + 1 end)
+  G.Repaint() heard = 0
+  G.Wear(t, "tint", "accent", 0.5) G.Wear(tn, "tint", "accent", 0.5, true)
+  G.Wear(t, "tint", "accent", 0.5)
+  ok(t.n == 1, "the same colour is not laid on twice", t.n)
+  D.SetLook("mode", "dark")
+  ok(t.n == 2 and heard == 1, "the look changed: it asks again, by itself", t.n .. " " .. heard)
+  local r, g, b = G.rgb("accent")
+  ok(t.c[1] == r and t.c[2] == g and t.c[3] == b and t.c[4] == 0.5, "and wears the new one")
+  ok(G.Repaint() == false and t.n == 2, "nothing changed: nothing is touched")
+  D.SetTheme("light")
+  ok(G.Look(true).key ~= "light" and T.DeckLook.Contrast(G.Hex("ink", true), G.Hex("ground", true)) > 7, "a look that only knows day: the dark one over a game")
+  for _, x in ipairs(T.DeckLook.THEMES) do
+    D.SetTheme(x.key)
+    for _, night in ipairs({ false, true }) do
+      for _, p in ipairs({ { "ink", "ground", 7 }, { "ink", "card", 7 }, { "dim", "card", 4.5 }, { "accent", "card", 4.4 }, { "onFill", "fill", 4.4 }, { "good", "card", 4.4 }, { "gold", "card", 4.4 }, { "red", "card", 4.4 } }) do
+        local c = T.DeckLook.Contrast(G.Hex(p[1], night), G.Hex(p[2], night))
+        if x.shape or p[1] ~= "onFill" then ok(c >= p[3], x.key .. (night and " night" or "") .. ": " .. p[1] .. " is read on " .. p[2], c) end
+      end
+    end
+  end
+  D.SetTheme(th or "dark") D.SetLook("mode", nil)
+  D.HOST = host
+  -- as big on everybody's screen
+  local ps, ue = _G.GetPhysicalScreenSize, UIParent.GetEffectiveScale
+  _G.GetPhysicalScreenSize = function() return 3440, 1440 end
+  for _, ui in ipairs({ 0.5333, 0.64, 1 }) do
+    UIParent.GetEffectiveScale = function() return ui end
+    ok(math.abs(G.Base() * ui * 1440 / 768 - 1.25) < 0.001, "1.25 dots a unit at UI scale " .. ui, G.Base())
+  end
+  _G.GetPhysicalScreenSize, UIParent.GetEffectiveScale = ps, ue
+  -- a round ground: straight on the side it stands against
+  local f = CreateFrame("Frame", nil, UIParent) f:SetSize(100, 40)
+  local o, set = G.Rounded(f, "BACKGROUND", 12), {}
+  for i, x in ipairs(o.c) do x.SetTexture = function(_, file) set[i] = file end end
+  local function square() local s = 0 for i = 1, 4 do if set[i] == G.WHITE then s = s + 1 end end return s end
+  o:Flat("BOTTOM") ok(square() == 2, "straight at the foot: two corners", square())
+  o:Flat("ALL") ok(square() == 4, "the middle of a stack: no round corner")
+  o:Flat(nil) ok(square() == 0 and o.flat == nil, "and round all over again")
+  o:SetColorTexture(1, 0, 0, 0.5) ok(o.r == 1 and o.a == 0.5, "it knows what it wears")
+  -- a key: its kind, its word, the light under the mouse
+  local went, b = 0
+  b = G.Key(f, { word = "GO", fn = function() went = went + 1 end })
+  local fr = { G.rgb("fill") }
+  b:Kind("fill") ok(b.ground.r == fr[1] and b.ground.b == fr[3], "the picked key is the filled one")
+  b:Kind("quiet") ok(not b.ground:IsShown(), "a quiet one has no ground")
+  b:Kind("card") ok(b.ground:IsShown(), "and has it back")
+  local function run(w, what, ...) local fn = w.scripts and w.scripts[what] or w.GetScript and w:GetScript(what) assert(fn, what) return fn(w, ...) end
+  ok(not b.wash:IsShown(), "dark until the mouse is on it") run(b, "OnEnter") ok(b.wash:IsShown(), "it lights up") run(b, "OnLeave") ok(not b.wash:IsShown(), "and goes dark")
+  run(b, "OnClick") ok(went == 1, "a press is one press")
+  -- a window: its place, the whole screen, the x
+  local kept, big, sized, shut = nil, nil, 0, 0
+  local w = G.Window{ title = "T", w = 400, h = 300, min = { 200, 150 }, place = function(p) kept = p end, max = function(on) big = on end, size = function() sized = sized + 1 end, close = function() shut = shut + 1 end }
+  ok(not w:IsShown(), "made shut")
+  w:Place({ "TOPLEFT", "TOPLEFT", 10, -20, 50, 60 })
+  ok(w:GetWidth() == 200 and w:GetHeight() == 150, "never smaller than its least", w:GetWidth() .. " x " .. w:GetHeight())
+  ok(sized == 1, "its addon lays it out for the size")
+  w.GetPoint = function() return "TOPLEFT", UIParent, "TOPLEFT", 10, -20 end
+  w:Keep() ok(kept and kept[1] == "TOPLEFT" and kept[3] == 10 and kept[4] == -20 and kept[5] == 200, "where it stands, handed over", kept and table.concat(kept, " "))
+  w:Max(true) ok(big == true and w.big.sign == "window" and not w.grip:IsShown(), "the whole screen: no corner to pull")
+  w:Max(false) ok(big == false and w.big.sign == "max" and w.grip:IsShown(), "and back")
+  run(w.x, "OnClick") ok(shut == 1, "the x is its addon's to answer")
 end
 
 print(string.format("== deck skin %s (%d checks)", fails == 0 and "ok" or ("FAILED " .. fails), n))
