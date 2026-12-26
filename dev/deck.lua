@@ -1164,6 +1164,37 @@ do
   -- dropped on the phone = back
   w = card("FARM") w.scripts.OnDragStart(w) over = true D.frame.IsMouseOver = function() return over end w.scripts.OnDragStop(w)
   ok(not D.IsOut(id) and not F.frame.shown and not D.asking and card("FARM"), "dropped on the phone: back in it, nothing asked") over = false
+  -- ANOTHER SCREEN TAKES IT (DeckScreen.lua, 25 Dec: "we could send apps from the phone to the laptop")
+  assert(loadfile("DeckScreen.lua"))()
+  do
+    local there, seen, up, mouse, drawn, went = {}, true, true, false, 0, nil
+    D.KindKeep(id, nil) D.Open(id) click(find("out")) ok(D.askFrame.h == 130 and not (D.askFrame.pieces[6] and D.askFrame.pieces[6].shown), "no other screen: three kinds, as ever", D.askFrame.h) D.AskEnd()
+    ok(D.Screen{} == nil and D.Screen{ key = "x" } == nil, "a screen without a name or a take is none")
+    local o = D.Screen{ key = "laptop", ask = "On the laptop", tip = "big", ready = function() return up end, take = function(i) there[i] = true end, has = function(i) return there[i] end,
+      shows = function(i) return seen and there[i] end, front = function(i) if seen then went = i return true end end, under = function() return mouse end }
+    click(find("out"))
+    local p = D.askFrame.pieces[6]
+    ok(D.askFrame.h == 168 and p.shown and p.a.text == "On the laptop" and p.w > 200 and #D.PadItems() == 5, "the laptop is there: one more line, the pad finds it", D.askFrame.h)
+    up = false D.AskEnd() click(find("out")) ok(D.askFrame.h == 130 and not p.shown, "not ready: not offered") D.AskEnd() up = true
+    click(find("out")) click(D.askFrame.pieces[6])
+    ok(there[id] and not D.IsOut(id) and D.page == "home" and D.KindKept(id) == "laptop" and not D.asking, "picked: it is there, the phone is free, remembered")
+    D.Open(id) ok(went == id and D.page == "home", "its word on the phone: brought forward there, not a second one") ok(D.Showing(id), "it is in front of your eyes")
+    seen = false D.Open(id) ok(D.page == id, "that screen is away: the phone has it, as ever")
+    there = {} click(find("out")) ok(there[id] and D.page == "home", "POP OUT again: straight there") there = {}
+    up = false ok(D.KindKept(id) == nil, "the screen is gone: asked again") up = true
+    D.Open(id) D.WinOut(id, nil, "hug") ok(D.HandOver(id, "laptop") and not D.IsOut(id) and there[id], "it was a window: shut, it is there now") there = {}
+    D.page = "home" D.Paint() w = card("FARM") w.scripts.OnDragStart(w) mouse = true w.scripts.OnDragStop(w) ok(there[id] and not D.IsOut(id) and not D.asking, "dragged off the phone onto it: it lands there") mouse, there = false, {}
+    GAME.fight = true fire("PLAYER_REGEN_DISABLED") ok(not D.HandOver(id, "laptop") and not there[id], "never in a fight") GAME.fight = false fire("PLAYER_REGEN_ENABLED")
+    D.Open(id) find("out").hush() ok(D.asking, "a right-click on POP OUT asks again") D.AskEnd()
+    -- a surface that draws itself
+    local other
+    local s = D.ScreenSurface(id, { draw = function(x) drawn = drawn + 1 ok(D.surf == x and D.page == id, "its own turn") end, open = function(i) other = i return true end })
+    local n0 = D.paints D.On(s, D.Dirty, true) D.On(s, D.Paint) ok(drawn == 1 and D.paints == n0, "asked to paint: it draws itself, nothing of the phone's", drawn)
+    D.On(s, D.Open, "BiSFarm:farm") ok(other == "BiSFarm:farm", "an app opened from there opens there")
+    D.defs[id].tab = 1 D.On(s, function() D.defs[id].tab = 2 end) ok(D.defs[id].tab == 1 and s.tab == 2, "its tab is its own")
+    o.take = function() error("broken") end D.Open(id) ok(not D.HandOver(id, "laptop") and D.page == id, "a screen that breaks: the app stays on the phone")
+    D.screens = {} D.KindKeep(id, nil) D.page = "home" D.Paint()
+  end
   -- a button let go that nobody told us about
   D.WinOut(id) F.frame.scripts.OnDragStart(F.frame) down = false D.winRoot.scripts.OnUpdate(D.winRoot, 0.1) ok(not F.frame.isMoving and D.winHeld == nil, "let go and never told: the drag ends") down = true D.WinClose(id)
   -- a card with no page: a bar, nobody is asked; and it stays when it has nothing to say
