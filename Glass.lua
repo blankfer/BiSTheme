@@ -63,6 +63,7 @@ G.ALIAS = { muted = "dim", bg = "ground", surface = "card" }
 function G.Hex(name, night)
   local hex, A = G.Look(night).hex, T.DeckLook.ALIAS
   name = G.ALIAS[name] or name
+  if name == "onFill" and not hex.onFill then name = "ground" end      -- (a look from before: its key is gold, and white on gold cannot be read)
   return hex[name] or hex[A[name]] or T.hex and (T.hex[name] or T.hex[A[name]]) or hex.ink or T.hex and T.hex.ink or "ffffff"
 end
 function G.rgb(name, night)

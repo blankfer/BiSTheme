@@ -4929,6 +4929,14 @@ do
   ok(G.Look().key == "glass" and G.Look().day == true, "no phone: Glass, by the clock")
   _G.date = function() return "23" end
   ok(G.Look().day == false and G.Hex("ground") == "000000", "at night its dark half")
+  for _, w in ipairs(T.DeckLook.THEMES or {}) do                -- (a look from before has no key colour of its own: gold, and what is written on it can be read)
+    if type(w) == "table" and w.hex and not w.hex.onFill then
+      local real = G.Look
+      G.Look = function() return w end
+      ok(T.DeckLook.Contrast(G.Hex("onFill"), G.Hex("fill")) >= 4.5, tostring(w.key) .. ": the words on its keys can be read")
+      G.Look = real
+    end
+  end
   _G.date = keepDate
   D.HOST = "BiSTools"
   D.SetTheme("cards") D.SetLook("mode", "light")
