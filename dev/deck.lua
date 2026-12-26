@@ -4060,7 +4060,7 @@ do
     ok(a.s * 5 * s.yard <= 462 * S.stand.high + 1 and a.s * 5 * s.yard > 100, "as high as half the phone, not more", a.s * 5 * s.yard)
     ok(s.low == 9 and s.stage.pts[#s.stage.pts][5] >= 9 - S.stand.d and s.shade.pts[#s.shade.pts][5] + s.low == S.stand.floor, "the ground came out lower: the whole stage is moved by that, the shadow stays under his feet", s.low)
     box = { -10, -20, 0, 10, 20, 2 } what.stand.display = 7 D.Paint() ok(a.disp == 7 and a.s * 40 * s.yard <= 260 * S.stand.wide * 1.3 and dressed == 2, "a wide one: inside the phone", a.s * 40 * s.yard)
-    box = { 4, 6, -1, 6, 10, 5 } what.stand.display = 8 D.Paint() ok(math.abs(a.x - (-(5 * math.cos(a.yaw) - 8 * math.sin(a.yaw)))) < 0.001 and a.z == 0, "one that stands beside its own middle: brought to the middle", a.x)
+    box = { 4, 6, -1, 6, 10, 5 } what.stand.display = 8 D.Paint() ok(a.x == 0 and a.y == 0 and a.z == 0, "one whose box is all to one side (a tail, a storm): his feet stay in the middle, he is never moved. Was: brought to the middle", a.x)
     box = nil what.stand = { display = 9, tall = 0.5 } D.Paint() ok(not s.fit, "(not drawn yet)") box = { -1, -1, 0, 1, 1, 5 } now = now + 0.1 D.LockTick(0.1) ok(s.fit and a.s * 5 * s.yard <= 462 * S.stand.high * 0.5 + 1, "drawn a moment later: still half as high as they asked", a.s * 5 * s.yard)
     what.stand.display = nil D.Paint() ok(s.stage.shown == false and s.sc.off == true and s.name.shown, "nobody knows how he looks: the painting and the words, never a hole")
     -- the poster
@@ -5092,9 +5092,9 @@ print("== the letters: every line written in one place, picked by the player, ne
 
   -- HIS OWN CHOICE
   ok(D.SetLook("letters", "narrow") and st.letters == "narrow" and L.face == L.Face("narrow") and fs.file == L.NARROW and win.file == L.NARROW, "Narrow is picked: everywhere, windows too", win.file)
-  L.Add({ key = "plex", file = B })
-  D.SetLook("letters", "plex")
-  ok(st.letters == "plex" and L.face == L.Face("narrow") and fs.file == L.NARROW, "one whose file never comes: the words stay readable in what was on")
+  L.Add({ key = "slim", file = B })
+  D.SetLook("letters", "slim")
+  ok(st.letters == "slim" and L.face == L.Face("narrow") and fs.file == L.NARROW, "one whose file never comes: the words stay readable in what was on")
   local tries = 0 for _ = 1, 200 do if run() == 0 then break end tries = tries + 1 end
   ok(tries <= L.MOST, "asked " .. L.MOST .. " times at most", tries)
   D.SetLook("letters", "nonsense") ok(L.Now() == L.Face("atkinson"), "a name nobody knows = the first one")
@@ -5121,6 +5121,24 @@ print("== the letters: every line written in one place, picked by the player, ne
   local r for _, x in ipairs(D.LookRows()) do if x.text == "Letters" then r = x end end
   ok(r and r.seg.values[r.seg.at] == "Atkinson" and #r.seg.values == #L.List() and r.seg.one[1] == "atkinson" and r.sub:find("slash"), "the row: which is on, what it is", r and r.sub)
   r.seg.pick(#r.seg.values) ok(st.letters == L.List()[#L.List()].key, "a press picks", st.letters)
+
+  -- THE FILES (the kit's part "letters"): handed in by whoever carries them, from its own folder; all of them are there, each a plain font of a size to ship
+  do
+    local got, add = {}, L.Add
+    L.Add = function(x) got[x.key] = x.file end
+    assert(loadfile("LettersFiles.lua"))("BiSTools")
+    local n = 0
+    for key, file in pairs(got) do
+      n = n + 1
+      local name = file:match("^Interface\\AddOns\\BiSTools\\Libs\\BiSKit\\(.+)$")
+      local h = name and io.open(name, "rb") local bytes = h and h:read("*a") or "" if h then h:close() end
+      ok(L.Face(key) and #bytes > 15000 and #bytes < 60000 and bytes:sub(1, 4) == "\0\1\0\0", "a font file that is there: " .. key, tostring(name) .. " " .. #bytes)
+    end
+    ok(n == 3, "three of them", n)
+    got, T.LETTERSFILES_MINOR = {}, nil assert(loadfile("LettersFiles.lua"))("BiSTheme") ok(got.atkinson == "Interface\\AddOns\\BiSTheme\\BiSLettersA.ttf", "the library by itself: beside it", got.atkinson)
+    got = {} assert(loadfile("LettersFiles.lua"))("BiSShell") ok(next(got) == nil, "a second addon with the same files: the first ones do")
+    L.Add = add
+  end
 
   -- as it was
   for _, f in ipairs(L.FACES) do if f.key ~= "narrow" then f.file = nil end end

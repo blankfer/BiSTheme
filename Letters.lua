@@ -35,7 +35,7 @@ L.KEEP = 10                                                -- up to this size a 
 --- wide = how wide a line runs against Arial Narrow at the same size (measured, 14 dots); k = how much of the size it is drawn in. Sorted as shown.
 L.FACES = L.FACES or {
   { key = "atkinson", name = "Atkinson", wide = 1.20, k = 0.92, about = "Made for reading small; the 0 has a slash" },
-  { key = "plex", name = "Plex", wide = 1.10, k = 0.96, about = "Narrow and even" },
+  { key = "slim", name = "Slim", wide = 1.10, k = 0.96, about = "Narrow and even" },
   { key = "inter", name = "Inter", wide = 1.28, k = 0.90, about = "Round and open" },
   { key = "mono", name = "Mono", wide = 1.54, k = 0.86, about = "Every letter as wide as the next: best on the laptop" },
   { key = "narrow", name = "Narrow", file = L.NARROW, wide = 1, k = 1, about = "As it was" },
@@ -151,6 +151,7 @@ end
 --- Ask the client for a font file, till it is there.
 function L.Need(f)
   if not f or has(f) then return true end
+  if not (UIParent and UIParent.CreateFontString) then return false end
   local a = L.asks[f.file]
   if not a then a = { n = 0 } L.asks[f.file] = a end
   if a.on or a.n >= L.MOST then return false end

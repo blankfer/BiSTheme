@@ -24,7 +24,7 @@ import sys
 import time
 
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NEED = {"phone": ("look", "motion", "pad", "scene", "glass")}
+NEED = {"letters": ("glass",), "phone": ("look", "motion", "pad", "scene", "glass")}
 # where the pieces lived before 25 Dec 2026: an addon moving over loses these
 OLD = [("Libs/BiSTheme", None), ("Libs/LibBiSComm-1.0", None), ("Libs/RezComm-1.0", None), ("Libs/LibBiSLedger-1.0", None), ("Libs/LibBiSPlay-1.0", None)]
 MINOR = (re.compile(r"_MINOR or 0\) >= (\d+)"), re.compile(r"^local MINOR = (\d+)", re.M), re.compile(r'^local MAJOR, MINOR = "[^"]+", (\d+)', re.M))
