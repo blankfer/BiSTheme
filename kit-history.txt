@@ -60,8 +60,8 @@ e6e1d6bbf4fa0ede 6 phone DeckGallery.lua
 41e9d4fdaf14fbd0 29 phone DeckLayout.lua
 2aef763875cd1890 3 phone DeckOff.lua
 e378b03c749ae325 14 phone DeckRing.lua
-c2bf9050ecc3fb2a 4 phone DeckShow.lua
+47cc6679ca78447b 4 phone DeckShow.lua
 1967b7706fb6fa57 12 phone DeckWall.lua
 94f3955b738817f1 5 glass Glass.lua
-652037bffb458444 1 glass Letters.lua
+8f8adbf408497ebb 1 glass Letters.lua
 bb5566712235025f 1 letters LettersFiles.lua

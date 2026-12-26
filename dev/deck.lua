@@ -4060,7 +4060,8 @@ do
     ok(a.s * 5 * s.yard <= 462 * S.stand.high + 1 and a.s * 5 * s.yard > 100, "as high as half the phone, not more", a.s * 5 * s.yard)
     ok(s.low == 9 and s.stage.pts[#s.stage.pts][5] >= 9 - S.stand.d and s.shade.pts[#s.shade.pts][5] + s.low == S.stand.floor, "the ground came out lower: the whole stage is moved by that, the shadow stays under his feet", s.low)
     box = { -10, -20, 0, 10, 20, 2 } what.stand.display = 7 D.Paint() ok(a.disp == 7 and a.s * 40 * s.yard <= 260 * S.stand.wide * 1.3 and dressed == 2, "a wide one: inside the phone", a.s * 40 * s.yard)
-    box = { 4, 6, -1, 6, 10, 5 } what.stand.display = 8 D.Paint() ok(a.x == 0 and a.y == 0 and a.z == 0, "one whose box is all to one side (a tail, a storm): his feet stay in the middle, he is never moved. Was: brought to the middle", a.x)
+    box = { 4, 6, -1, 6, 10, 5 } what.stand.display = 8 D.Paint() ok(a.x == 0 and math.abs(a.y + 8 * math.cos(S.stand.yaw) * a.s) < 0.001 and a.z == 0, "one who reaches farther to one side goes half of it the other way, never nearer or farther", a.y)
+    box = { -9, -4, 0, 3, 4, 5 } what.stand.display = 18 D.Paint() ok(a.x == 0 and a.y == 0, "a long tail behind him moves nobody", a.y)
     box = nil what.stand = { display = 9, tall = 0.5 } D.Paint() ok(not s.fit, "(not drawn yet)") box = { -1, -1, 0, 1, 1, 5 } now = now + 0.1 D.LockTick(0.1) ok(s.fit and a.s * 5 * s.yard <= 462 * S.stand.high * 0.5 + 1, "drawn a moment later: still half as high as they asked", a.s * 5 * s.yard)
     what.stand.display = nil D.Paint() ok(s.stage.shown == false and s.sc.off == true and s.name.shown, "nobody knows how he looks: the painting and the words, never a hole")
     -- the poster
@@ -5115,6 +5116,12 @@ print("== the letters: every line written in one place, picked by the player, ne
   L.Set(fs, 7) L.Fit(fs) ok(fs.size == 7, "smaller than that to begin with: not smaller still", fs.size)
   fs.wraps, fs.cut = true, true L.Set(fs, 13) L.Fit(fs) ok(fs.size == L.LEAST, "words on several lines: cut = smaller too", fs.size) fs.wraps, fs.cut = nil, nil
   fs.GetUnboundedStringWidth = function() return "SECRET" end L.Set(fs, 13) ok(L.Fit(fs) and fs.size == 12, "a width the client does not say: left alone", fs.size)
+  fs.GetUnboundedStringWidth = function(s) return #s.text * s.size * (s.file == L.NARROW and 0.35 or 0.5) end W = 30
+  L.Set(fs, 13) ok(L.Fit(fs) and fs.file == L.NARROW and fs.size == 8 and not L.lost["x"], "too wide at the smallest: this line in the narrow letters (Nebbinator in Mono, PLAY #30)", fs.size)
+  W = 60 ok(L.Fit(fs) and fs.file ~= L.NARROW and fs.size == 12, "room again: its own letters again", fs.file)
+  W = 30 L.Fit(fs) L.Set(fs, 13) ok(fs.file ~= L.NARROW and fs.size == 12, "written anew: its own letters", fs.file)
+  local no = node("FontString", UIParent) local real = no.SetFont no.SetFont = function(s, file, px) if file ~= L.NARROW then return false end return real(s, file, px) end
+  L.Set(no, 13) no:SetText("") ok(no.file == L.NARROW and no.size == 13 and L.fell > 0, "a font the client refuses: never a line without any", no.size)
   _G.MEASURE = nil
 
   -- THE LOOK PAGE: every font by its name, in its own letters
