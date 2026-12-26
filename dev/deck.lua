@@ -54,7 +54,11 @@ local function node(kind, parent, template)
   function M:GetUnboundedStringWidth() return MEASURE and MEASURE(self.text, self.size or 11) end     -- (MEASURE nil = the client does not say)
   function M:SetText(t) self.laid = self.wrap if t ~= nil and type(t) ~= "string" then error("SetText wants words, got " .. type(t), 2) end calls = calls + 1 self.text = t end
   function M:GetText() return self.text end
-  function M:SetFont(_, s) if type(s) ~= "number" then error("SetFont wants a size", 2) end self.size = s end
+  function M:SetFont(file, s)                             -- (a file the client has not read yet: refused, once it was asked for by words in sight it comes)
+    if type(s) ~= "number" then error("SetFont wants a size", 2) end
+    if FONTS and type(file) == "string" and FONTS[file] and FONTS[file] > 0 then if self:IsVisible() then FONTS[file] = FONTS[file] - 1 end return false end
+    self.size, self.file = s, file return true end
+  function M:GetFont() return self.file, self.size, "" end
   function M:SetTextColor(r) if type(r) ~= "number" then error("SetTextColor wants numbers", 2) end self.col = r end
   function M:CreateTexture(_, layer, _, sub) local x = node("Texture", self) x.layer, x.sub = layer, sub or 0 return x end
   function M:CreateFontString() return node("FontString", self) end
@@ -100,6 +104,7 @@ local function runAfters() local a = afters afters = {} for _, x in ipairs(a) do
 BiSTheme = nil
 assert(loadfile("BiSTheme.lua"))()
 assert(loadfile("DeckLayout.lua"))()
+assert(loadfile("Letters.lua"))()
 assert(loadfile("DeckLook.lua"))()
 assert(loadfile("Glass.lua"))()
 assert(loadfile("Deck.lua"))()
@@ -3265,7 +3270,7 @@ end
 do
   local keep, want = BiSTheme, BiSTheme.hex
   BiSTheme = nil
-  for _, x in ipairs({ "Console.lua", "DeckLayout.lua", "DeckLook.lua", "Glass.lua", "Deck.lua" }) do assert(loadfile(x))() end
+  for _, x in ipairs({ "Console.lua", "DeckLayout.lua", "Letters.lua", "DeckLook.lua", "Glass.lua", "Deck.lua" }) do assert(loadfile(x))() end
   local h = BiSTheme.hex
   for _, k in ipairs({ "uncommon", "rare", "epic" }) do ok(h[k] and h[k] == want[k], "an embedded kit has the colour of " .. k, h[k]) end
   for _, th in ipairs(BiSTheme.Deck.THEMES) do if th.key == "light" then ok(th.hex.uncommon and th.hex.rare and th.hex.epic, "darker ones on the light theme") end end
@@ -5054,5 +5059,73 @@ do
   d:Place(nil) ok(set[1] == "TOP" and set[2] == UIParent and set[4] == 5, "at its place there")
 end
 
+print("== the letters: every line written in one place, picked by the player, never cut while a smaller size would do (Letters.lua)")
+;(function()
+  local L, was, D = T.Letters, _G.C_Timer, T.Deck
+  local A, B = "Interface\\AddOns\\X\\A.ttf", "Interface\\AddOns\\X\\B.ttf"
+  local jobs = {}
+  _G.C_Timer = { After = function(s, fn) jobs[#jobs + 1] = fn end }
+  local function run() local j = jobs jobs = {} for _, fn in ipairs(j) do fn() end return #j end
+  local st, keepHost = D.Store(), D.HOST
+  D.HOST = "BiSTools"
+  L.ready = true
+  local host = CreateFrame("Frame")
+  local fs, win, own = host:CreateFontString(), nil, nil
+  ok(L.Now() == nil and L.face == nil and #L.List() == 1, "no font file is here: as it was, one in the list", #L.List())
+  L.Set(fs, 13) ok(fs.file == L.NARROW and fs.size == 13, "the phone's line as it was drawn", fs.size)
+  win = T.Glass.Text(host, 13, "ink") ok(win.file == L.GAME and win.size == 13, "a window's line in the game's own, as it was", win.file)
+  own = T.Glass.Text(host, 13, "ink", { font = "Interface\\mine.ttf" }) ok(own.file == "Interface\\mine.ttf", "a font of its own")
+
+  -- A FILE COMES IN LATE
+  _G.FONTS = { [A] = 2, [B] = 999 }
+  local told, n0 = 0, L.n
+  L.OnChange(function() told = told + 1 end)
+  L.Add({ key = "atkinson", file = A })
+  ok(L.Now() == L.Face("atkinson") and L.face == nil and fs.file == L.NARROW and told == 0, "his pick is the first one, but its file is not there: nothing is written in it", fs.file)
+  ok(run() == 1 and L.face == nil, "asked again, one timer") run()
+  ok(L.face == L.Face("atkinson") and fs.file == A and win.file == A and own.file == "Interface\\mine.ttf" and told == 1 and L.n > n0, "there: every line changes over at once, a line with its own font does not", tostring(fs.file))
+  ok(run() == 0, "and nobody asks any more")
+  ok(fs.size == 12 and win.size == 13, "wider letters are drawn a step smaller on the phone; a window has the room", fs.size .. " " .. win.size)
+  for size = 7, L.KEEP do L.Set(fs, size) ok(fs.size == size, "small words stay as large as they were: " .. size, fs.size) end
+  for _, f in ipairs(L.FACES) do local last = 0 for size = 6, 60 do local v = L.Size(f, size) ok(v <= size and v >= last and (size <= L.KEEP or v >= L.KEEP), "never larger, in order: " .. f.key, size) last = v end end
+  ok(T.DECK_L.WIDER == L.Wider() and L.Wider() > 1, "the pages guess with the new width", T.DECK_L.WIDER)
+
+  -- HIS OWN CHOICE
+  ok(D.SetLook("letters", "narrow") and st.letters == "narrow" and L.face == L.Face("narrow") and fs.file == L.NARROW and win.file == L.NARROW, "Narrow is picked: everywhere, windows too", win.file)
+  L.Add({ key = "plex", file = B })
+  D.SetLook("letters", "plex")
+  ok(st.letters == "plex" and L.face == L.Face("narrow") and fs.file == L.NARROW, "one whose file never comes: the words stay readable in what was on")
+  local tries = 0 for _ = 1, 200 do if run() == 0 then break end tries = tries + 1 end
+  ok(tries <= L.MOST, "asked " .. L.MOST .. " times at most", tries)
+  D.SetLook("letters", "nonsense") ok(L.Now() == L.Face("atkinson"), "a name nobody knows = the first one")
+  st.letters = nil L.Look() ok(L.face == L.Face("atkinson"), "no choice = the first one")
+
+  -- IT FITS, OR IT GETS SMALLER
+  local W = 60
+  _G.MEASURE = function(s, size) return #(s or "") * size * 0.5 end
+  fs.GetWidth = function() return W end
+  L.Set(fs, 13) fs.said = "0123456789" fs:SetText(fs.said)
+  ok(L.Fit(fs) and fs.size == 12, "it fits: left alone", fs.size)
+  W = 50 ok(L.Fit(fs) and fs.size == 10 and fs.less == 2, "less room: just as much smaller as it needs", fs.size)
+  local sets, set = 0, fs.SetFont fs.SetFont = function(...) sets = sets + 1 return set(...) end
+  L.Fit(fs) ok(sets == 0, "the same again: nothing is measured or written", sets)
+  W = 60 L.Fit(fs) ok(fs.size == 12, "room again: large again", fs.size)
+  W = 20 ok(L.Fit(fs) == false and fs.size == L.LEAST and L.lost[fs.said], "never under the least; what is lost is written down", fs.size)
+  fs.dots = true sets = 0 L.Fit(fs) ok(sets == 0, "somebody's own words may end in dots") fs.dots = nil
+  L.Set(fs, 7) L.Fit(fs) ok(fs.size == 7, "smaller than that to begin with: not smaller still", fs.size)
+  fs.wraps, fs.cut = true, true L.Set(fs, 13) L.Fit(fs) ok(fs.size == L.LEAST, "words on several lines: cut = smaller too", fs.size) fs.wraps, fs.cut = nil, nil
+  fs.GetUnboundedStringWidth = function() return "SECRET" end L.Set(fs, 13) ok(L.Fit(fs) and fs.size == 12, "a width the client does not say: left alone", fs.size)
+  _G.MEASURE = nil
+
+  -- THE LOOK PAGE: every font by its name, in its own letters
+  local r for _, x in ipairs(D.LookRows()) do if x.text == "Letters" then r = x end end
+  ok(r and r.seg.values[r.seg.at] == "Atkinson" and #r.seg.values == #L.List() and r.seg.one[1] == "atkinson" and r.sub:find("slash"), "the row: which is on, what it is", r and r.sub)
+  r.seg.pick(#r.seg.values) ok(st.letters == L.List()[#L.List()].key, "a press picks", st.letters)
+
+  -- as it was
+  for _, f in ipairs(L.FACES) do if f.key ~= "narrow" then f.file = nil end end
+  _G.C_Timer, _G.FONTS, st.letters = was, nil, nil
+  L.Look() D.HOST = keepHost ok(L.face == nil, "no files: as it was again")
+end)()
 print(string.format("== deck skin %s (%d checks)", fails == 0 and "ok" or ("FAILED " .. fails), n))
 os.exit(fails == 0 and 0 or 1)

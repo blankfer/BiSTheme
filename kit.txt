@@ -20,6 +20,7 @@ scene   Scene.lua
 look    Options.lua
 minimap Minimap.lua
 look    Settings.lua
+glass   Letters.lua
 glass   DeckLook.lua
 glass   Glass.lua
 phone   DeckLayout.lua
