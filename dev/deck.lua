@@ -52,7 +52,7 @@ local function node(kind, parent, template)
   function M:SetWordWrap(v) self.wrap = v end
   function M:IsTruncated() return self.cut or false end
   function M:GetUnboundedStringWidth() return MEASURE and MEASURE(self.text, self.size or 11) end     -- (MEASURE nil = the client does not say)
-  function M:SetText(t) self.laid = self.wrap if t ~= nil and type(t) ~= "string" then error("SetText wants words, got " .. type(t), 2) end calls = calls + 1 self.text = t end
+  function M:SetText(t) if self.kind == "FontString" and not self.size and not self.template then error("FontString:SetText(): Font not set", 2) end self.laid = self.wrap if t ~= nil and type(t) ~= "string" then error("SetText wants words, got " .. type(t), 2) end calls = calls + 1 self.text = t end
   function M:GetText() return self.text end
   function M:SetFont(file, s)                             -- (a file the client has not read yet: refused, once it was asked for by words in sight it comes)
     if type(s) ~= "number" then error("SetFont wants a size", 2) end
@@ -61,7 +61,7 @@ local function node(kind, parent, template)
   function M:GetFont() return self.file, self.size, "" end
   function M:SetTextColor(r) if type(r) ~= "number" then error("SetTextColor wants numbers", 2) end self.col = r end
   function M:CreateTexture(_, layer, _, sub) local x = node("Texture", self) x.layer, x.sub = layer, sub or 0 return x end
-  function M:CreateFontString() return node("FontString", self) end
+  function M:CreateFontString(_, _, template) local x = node("FontString", self) x.template = template return x end
   function M:CreateLine() return node("Line", self) end
   function M:SetTexture(t) if type(t) == "string" and t:find("Interface", 1, true) and not t:find("^Interface[\\/]") then error("no such texture: " .. t, 2) end self.tex = t end
   function M:SetThickness(v) if type(v) ~= "number" or v <= 0 then error("SetThickness", 2) end self.thick = v end
