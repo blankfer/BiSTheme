@@ -1164,6 +1164,37 @@ do
   -- dropped on the phone = back
   w = card("FARM") w.scripts.OnDragStart(w) over = true D.frame.IsMouseOver = function() return over end w.scripts.OnDragStop(w)
   ok(not D.IsOut(id) and not F.frame.shown and not D.asking and card("FARM"), "dropped on the phone: back in it, nothing asked") over = false
+  -- ANOTHER SCREEN TAKES IT (DeckScreen.lua, 25 Dec: "we could send apps from the phone to the laptop")
+  assert(loadfile("DeckScreen.lua"))()
+  do
+    local there, seen, up, mouse, drawn, went = {}, true, true, false, 0, nil
+    D.KindKeep(id, nil) D.Open(id) click(find("out")) ok(D.askFrame.h == 130 and not (D.askFrame.pieces[6] and D.askFrame.pieces[6].shown), "no other screen: three kinds, as ever", D.askFrame.h) D.AskEnd()
+    ok(D.Screen{} == nil and D.Screen{ key = "x" } == nil, "a screen without a name or a take is none")
+    local o = D.Screen{ key = "laptop", ask = "On the laptop", tip = "big", ready = function() return up end, take = function(i) there[i] = true end, has = function(i) return there[i] end,
+      shows = function(i) return seen and there[i] end, front = function(i) if seen then went = i return true end end, under = function() return mouse end }
+    click(find("out"))
+    local p = D.askFrame.pieces[6]
+    ok(D.askFrame.h == 168 and p.shown and p.a.text == "On the laptop" and p.w > 200 and #D.PadItems() == 5, "the laptop is there: one more line, the pad finds it", D.askFrame.h)
+    up = false D.AskEnd() click(find("out")) ok(D.askFrame.h == 130 and not p.shown, "not ready: not offered") D.AskEnd() up = true
+    click(find("out")) click(D.askFrame.pieces[6])
+    ok(there[id] and not D.IsOut(id) and D.page == "home" and D.KindKept(id) == "laptop" and not D.asking, "picked: it is there, the phone is free, remembered")
+    D.Open(id) ok(went == id and D.page == "home", "its word on the phone: brought forward there, not a second one") ok(D.Showing(id), "it is in front of your eyes")
+    seen = false D.Open(id) ok(D.page == id, "that screen is away: the phone has it, as ever")
+    there = {} click(find("out")) ok(there[id] and D.page == "home", "POP OUT again: straight there") there = {}
+    up = false ok(D.KindKept(id) == nil, "the screen is gone: asked again") up = true
+    D.Open(id) D.WinOut(id, nil, "hug") ok(D.HandOver(id, "laptop") and not D.IsOut(id) and there[id], "it was a window: shut, it is there now") there = {}
+    D.page = "home" D.Paint() w = card("FARM") w.scripts.OnDragStart(w) mouse = true w.scripts.OnDragStop(w) ok(there[id] and not D.IsOut(id) and not D.asking, "dragged off the phone onto it: it lands there") mouse, there = false, {}
+    GAME.fight = true fire("PLAYER_REGEN_DISABLED") ok(not D.HandOver(id, "laptop") and not there[id], "never in a fight") GAME.fight = false fire("PLAYER_REGEN_ENABLED")
+    D.Open(id) find("out").hush() ok(D.asking, "a right-click on POP OUT asks again") D.AskEnd()
+    -- a surface that draws itself
+    local other
+    local s = D.ScreenSurface(id, { draw = function(x) drawn = drawn + 1 ok(D.surf == x and D.page == id, "its own turn") end, open = function(i) other = i return true end })
+    local n0 = D.paints D.On(s, D.Dirty, true) D.On(s, D.Paint) ok(drawn == 1 and D.paints == n0, "asked to paint: it draws itself, nothing of the phone's", drawn)
+    D.On(s, D.Open, "BiSFarm:farm") ok(other == "BiSFarm:farm", "an app opened from there opens there")
+    D.defs[id].tab = 1 D.On(s, function() D.defs[id].tab = 2 end) ok(D.defs[id].tab == 1 and s.tab == 2, "its tab is its own")
+    o.take = function() error("broken") end D.Open(id) ok(not D.HandOver(id, "laptop") and D.page == id, "a screen that breaks: the app stays on the phone")
+    D.screens = {} D.KindKeep(id, nil) D.page = "home" D.Paint()
+  end
   -- a button let go that nobody told us about
   D.WinOut(id) F.frame.scripts.OnDragStart(F.frame) down = false D.winRoot.scripts.OnUpdate(D.winRoot, 0.1) ok(not F.frame.isMoving and D.winHeld == nil, "let go and never told: the drag ends") down = true D.WinClose(id)
   -- a card with no page: a bar, nobody is asked; and it stays when it has nothing to say
@@ -4898,6 +4929,14 @@ do
   ok(G.Look().key == "glass" and G.Look().day == true, "no phone: Glass, by the clock")
   _G.date = function() return "23" end
   ok(G.Look().day == false and G.Hex("ground") == "000000", "at night its dark half")
+  for _, w in ipairs(T.DeckLook.THEMES or {}) do                -- (a look from before has no key colour of its own: gold, and what is written on it can be read)
+    if type(w) == "table" and w.hex and not w.hex.onFill then
+      local real = G.Look
+      G.Look = function() return w end
+      ok(T.DeckLook.Contrast(G.Hex("onFill"), G.Hex("fill")) >= 4.5, tostring(w.key) .. ": the words on its keys can be read")
+      G.Look = real
+    end
+  end
   _G.date = keepDate
   D.HOST = "BiSTools"
   D.SetTheme("cards") D.SetLook("mode", "light")
@@ -4978,6 +5017,11 @@ do
   slot:SetSize(100, 100) p:Fit()
   ok(math.abs(cut[1][2] - cut[1][1] - 1 / 1.6) < 1e-9 and cut[2][3] == 0 and math.abs(cut[3][4] - 1) < 1e-9, "narrower: all its height", cut[1][2] - cut[1][1])
   ok(math.abs(cut[4][1] - cut[1][1]) < 1e-9 and math.abs(cut[7][2] - cut[1][2]) < 1e-9 and math.abs(cut[4][2] - cut[2][1]) < 1e-9, "the corners go on where the bands stop")
+  -- what is painted ends before its file does (the phone's headers are 800 of 1024 wide): nothing of the empty rest is shown (minor 4)
+  p:Cover("Interface\\AddOns\\X\\a", 1.6, 0.5, 0.5, { 0, 0.75, 0.1, 0.9 })
+  ok(math.abs(cut[2][3] - 0.1) < 1e-9 and math.abs(cut[3][4] - 0.9) < 1e-9 and cut[1][1] > 0 and cut[1][2] < 0.75 and math.abs(cut[1][2] - cut[1][1] - 0.75 / 1.6) < 1e-9, "only the painted part of a file", cut[1][1] .. " " .. cut[1][2])
+  slot:SetSize(400, 100) p:Fit()
+  ok(cut[1][1] == 0 and math.abs(cut[1][2] - 0.75) < 1e-9 and cut[2][3] > 0.1 and cut[3][4] < 0.9, "and wider than it: to the paint's own edge, no further", cut[1][2])
   -- a window inside a window: the desktop of a laptop (minor 2)
   local host, at, set, par = CreateFrame("Frame", nil, UIParent), nil, nil, nil
   host:SetSize(1000, 700)
@@ -4994,6 +5038,18 @@ do
   d.GetLeft, d.GetTop, d.GetPoint = function() return 350 end, function() return 700 end, function() return set[1], set[2], set[3], set[4], set[5] end
   run(d.head, "OnDragStop") ok(set[2] == host and set[4] == 50 and set[5] == -200 and kept[3] == 50 and kept[4] == -200, "dropped: pinned to its host again, and kept", tostring(set[4]) .. " " .. tostring(set[5]))
   run(d, "OnShow") ok(d.k == 1, "shown: still its host's size")
+  do                                                       -- who is in front: our own order, answered at once
+    host.GetFrameLevel = function() return 5 end
+    local a, b = G.Window({ title = "a", w = 100, h = 80 }), G.Window({ title = "b", w = 100, h = 80 })
+    for _, w in ipairs({ a, b }) do w.GetFrameLevel = function(s) return s.level or 0 end end
+    a:Into(host, { 0, 0 }) b:Into(host, { 0, 0 })
+    local st = host.stack
+    ok(#st == 3 and st[1] == d and st[3] == b and b.level == 5 + 3 * G.STEP and a.level == 5 + 2 * G.STEP, "a window that comes stands before the others", #st)
+    a:Front() ok(st[3] == a and st[2] == b and #st == 3 and a.level == 5 + 3 * G.STEP and b.level == 5 + 2 * G.STEP, "brought to the front: the last of the row, the others under it in their order")
+    a:Front() ok(#st == 3 and st[3] == a, "again: nothing changes")
+    a:Into(nil) ok(#st == 2 and st[2] == b, "out on the screen: no longer in the row")
+    b:Into(nil)
+  end
   d:Into(nil) ok(par == UIParent and at == "HIGH" and d.k == G.Base(), "out on the screen again")
   d:Place(nil) ok(set[1] == "TOP" and set[2] == UIParent and set[4] == 5, "at its place there")
 end

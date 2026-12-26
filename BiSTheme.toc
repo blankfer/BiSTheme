@@ -20,6 +20,7 @@ Deck.lua
 DeckScroll.lua
 DeckPins.lua
 DeckWindows.lua
+DeckScreen.lua
 DeckOverlay.lua
 DeckAct.lua
 DeckNav.lua

@@ -27,6 +27,7 @@ phone   Deck.lua
 phone   DeckScroll.lua
 phone   DeckPins.lua
 phone   DeckWindows.lua
+phone   DeckScreen.lua
 phone   DeckOverlay.lua
 phone   DeckAct.lua
 phone   DeckNav.lua
