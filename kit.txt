@@ -11,6 +11,7 @@
 #
 # look    the prompt, the options window, the page in the game's options     phone   BiS>OS's phone (wants look motion pad scene glass)
 # glass   the phone's look for any window: colours, round corners, keys, a window (Glass.lua)
+# letters the font files the player can pick from (wants glass)
 # talk    addons talking to each other, rides, summons                       rez     who is rezzing whom (it starts itself at login)
 # ledger  BiS Guild's loot ledger                                            play    two people playing one game
 look    Console.lua
@@ -20,6 +21,12 @@ scene   Scene.lua
 look    Options.lua
 minimap Minimap.lua
 look    Settings.lua
+glass   Letters.lua
+letters LettersFiles.lua
+letters BiSLettersA.ttf
+letters BiSLettersC.ttf
+letters BiSLettersI.ttf
+letters BiSLetters-LICENSE.txt
 glass   DeckLook.lua
 glass   Glass.lua
 phone   DeckLayout.lua

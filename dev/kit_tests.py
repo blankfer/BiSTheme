@@ -127,8 +127,34 @@ try:
     refuses("is not a line of the book", "a merge left half done in the book", kit.book, "== 1 2026-01-01\n<<<<<<< HEAD\n")
     refuses("comes after kit 1", "a kit left out", kit.book, "== 1 2026-01-01\n== 3 2026-01-01\n")
 
-    # the home and bisdev's old copies
+    # A FONT GOES ALONG (26 Dec 2026): beside the code, byte for byte, no line in the TOC, no MINOR
     os.remove(home + "/Brandnew.lua")
+    git(addon, "add", "-A"), git(addon, "commit", "-qm", "kit 3")
+    face, carried = b"\x00\x01\r\n\xff\x80glyphs\r\n", addon + "/Libs/BiSKit/Face.ttf"
+    put(home + "/kit.txt", LIST + "look Face.ttf\nlook Face.txt\n")
+    put(home + "/Face.txt", "whose it is\n")
+    with open(home + "/Face.ttf", "wb") as f:
+        f.write(face)
+    before = kit.mine(home)
+    ok("kit 4" in kit.put(addon, None, home, before) and open(carried, "rb").read() == face, "the font is carried byte for byte, also where it looks like the end of a line")
+    ok("Face" not in toc() and "newest" in kit.check(addon, home=home), "and has no line in the TOC")
+    ok(" 0 look Face.ttf" in open(home + "/kit-history.txt").read(), "it stands in the book")
+    with open(carried, "wb") as f:
+        f.write(face.replace(b"\r\n", b"\n"))
+    refuses("Face.ttf is not the one", "a font spoiled on the way", kit.check, addon, home=home)
+    os.remove(carried)
+    refuses("Face.ttf", "a font left out", kit.check, addon, home=home)
+    kit.put(addon, None, home, before)
+    git(addon, "add", "-A"), git(addon, "commit", "-qm", "kit 4")
+    with open(home + "/Face.ttf", "wb") as f:
+        f.write(b"other")
+    ok("kit 5" in kit.put(addon, None, home, kit.mine(home)) and open(carried, "rb").read() == b"other", "another font: a new kit by itself")
+    put(home + "/kit.txt", LIST + "look Face.exe\n")
+    refuses("want '<part>", "not just any file", kit.parts, home)
+    put(home + "/kit.txt", LIST)
+    kit.stamp(home, kit.mine(home))
+
+    # the home and bisdev's old copies
     ok("6 files" in kit.check_home(home, top + "/_bisdev"), "the home is whole without bisdev beside it")
     put(top + "/_bisdev/LibBiSComm-1.0/LibBiSComm-1.0.lua", "drifted")
     refuses("the home is here", "bisdev's old copy went its own way", kit.check_home, home, top + "/_bisdev")

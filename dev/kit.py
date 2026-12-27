@@ -24,10 +24,14 @@ import sys
 import time
 
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NEED = {"phone": ("look", "motion", "pad", "scene", "glass")}
+NEED = {"letters": ("glass",), "phone": ("look", "motion", "pad", "scene", "glass")}
 # where the pieces lived before 25 Dec 2026: an addon moving over loses these
 OLD = [("Libs/BiSTheme", None), ("Libs/LibBiSComm-1.0", None), ("Libs/RezComm-1.0", None), ("Libs/LibBiSLedger-1.0", None), ("Libs/LibBiSPlay-1.0", None)]
 MINOR = (re.compile(r"_MINOR or 0\) >= (\d+)"), re.compile(r"^local MINOR = (\d+)", re.M), re.compile(r'^local MAJOR, MINOR = "[^"]+", (\d+)', re.M))
+
+
+RAW = (".ttf", ".tga", ".blp", ".ogg")                     # carried beside the code: no line in the TOC, no MINOR (written as 0), a change shows by itself
+KINDS = RAW + (".lua", ".txt")
 
 
 class Bad(Exception):
@@ -35,8 +39,10 @@ class Bad(Exception):
 
 
 def read(path):
+    """a text the same on every disk; a font or a picture as it is"""
     with open(path, "rb") as f:
-        return f.read().replace(b"\r\n", b"\n")
+        data = f.read()
+    return data if path.lower().endswith(RAW) else data.replace(b"\r\n", b"\n")
 
 
 def sha(data):
@@ -44,6 +50,8 @@ def sha(data):
 
 
 def minor(name, data):
+    if not name.endswith(".lua"):
+        return 0
     text = data.decode("utf-8")
     for r in MINOR:
         m = r.search(text)
@@ -59,7 +67,7 @@ def parts(home=HOME):
         if not line or line.startswith("#"):
             continue
         w = line.split()
-        if len(w) != 2 or not w[1].endswith(".lua"):
+        if len(w) != 2 or not w[1].endswith(KINDS):
             raise Bad("kit.txt line %d: want '<part> <File.lua>', got '%s'" % (n, line))
         if w[1] in [f for _, f in out]:
             raise Bad("kit.txt: %s stands there twice" % w[1])
@@ -155,7 +163,7 @@ def stamp(home=HOME, main=None):
         o = was.get(f)
         if o == x:
             continue
-        if o and o[0] != x[0] and x[1] <= o[1]:
+        if o and o[0] != x[0] and x[1] <= o[1] and f.endswith(".lua"):
             raise Bad("%s changed and its MINOR is still %d (kit %d had %d): bump it, or players keep the old one" % (f, x[1], len(versions), o[1]))
         change[f] = x
     for f in was:
@@ -224,13 +232,14 @@ def check(addon, newest=False, home=HOME):
     unknown = set(want) - {x[2] for x in kit.values()}
     if unknown:
         raise Bad("kit %d has no part '%s'" % (n, "', '".join(sorted(unknown))))
-    if set(files) != should or len(files) != len(should):
-        raise Bad("the TOC's block is not kit %d's %s: %s" % (n, " ".join(want), ", ".join(sorted(set(files) ^ should)) or "a file twice"))
+    lines_ = {f for f in should if f.endswith(".lua")}
+    if set(files) != lines_ or len(files) != len(lines_):
+        raise Bad("the TOC's block is not kit %d's %s: %s" % (n, " ".join(want), ", ".join(sorted(set(files) ^ lines_)) or "a file twice"))
     folder = os.path.join(addon, "Libs", "BiSKit")
     there = set(os.listdir(folder)) if os.path.isdir(folder) else set()
     if there != should:
         raise Bad("Libs/BiSKit is not kit %d's: %s" % (n, ", ".join(sorted(there ^ should))))
-    for f in files:
+    for f in sorted(should):
         if sha(read(os.path.join(folder, f))) != kit[f][0]:
             raise Bad("Libs/BiSKit/%s is not the one of kit %d: edit it in BiSTheme, then kit.py put" % (f, n))
     outside = [l for i, l in enumerate(lines) if not first <= i <= last and loads(l).lower().startswith("libs/biskit/")]
@@ -296,7 +305,7 @@ def put(addon, want=None, home=HOME, main=None):
             raise Bad("the TOC loads none of the old library lines: write '# BiSKit 0: look - ' and '%s' where the kit belongs" % END)
         spot, rest = old[0], [l for i, l in enumerate(lines) if i not in old]
     new = ["# BiSKit %d: %s - written by BiSTheme/dev/kit.py put, never by hand" % (n, " ".join(want))]
-    new += ["Libs\\BiSKit\\" + f for f in files] + [END]
+    new += ["Libs\\BiSKit\\" + f for f in files if f.endswith(".lua")] + [END]
     os.makedirs(folder, exist_ok=True)
     for f in files:
         with open(os.path.join(folder, f), "wb") as out:
