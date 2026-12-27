@@ -44,8 +44,8 @@ Read ../_bisdev/CLAUDE.md first.
   (short lines piling up, newest on top, older ones slide down and dim, each fades after `hold`; the same line again
   only restarts its clock; `rows[1].fs` = the newest). Every write only on a change. In `sync.ps1`'s list.
   THE RETICLE (minor 2, 26 Dec 2026, Arn over Nav's mark on a herb: "if those animations work in game save them because we can use
-  them in other palces"): `Mo.Reticle(parent, { ring, gap, len, thick })` - `:Ink`, `:Go` (a ring opens into an X, then breathes), `:Snap`,
-  `:Burst`, `:Close`, `:At(now)` (true while anything moves); the pieces alone (`Mo.Swell`, `Toward`, `Arm`, `ArmPiece`, `Bend`, `Quads`,
+  them in other palces"): `Mo.Reticle(parent, { ring, gap, len, thick })` - `:Ink`, `:Go` (a ring opens into the four corners of a square, then breathes), `:Snap`,
+  `:Burst`, `:Close`, `:At(now)` (true while anything moves); the pieces alone (`Mo.Swell`, `Toward`, `Corner`, `Bend`, `Quads`,
   `Put`) for a window with a ring of its own, as Nav's on the ground. The whole one is untested live; the pieces are Nav's, seen working.
 - `Scene.lua` (SCENE_MINOR 1, 21 Dec 2026; the BiS Tools redo): ONE ModelScene per screen, `T.Scene`. The camera math is
   BiS Shell's (`Survivor3D.lua` `G.Scene3D.K`: `Sc.Lens` MEASURES the lens and corrects the ask - Forever gave half of a

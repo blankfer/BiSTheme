@@ -1131,7 +1131,7 @@ do
   BiSTheme = nil
   assert(loadfile("Motion.lua"))()
   local Mo = BiSTheme.Motion
-  ok(BiSTheme.MOTION_MINOR == 2 and Mo and Mo.Roller and Mo.Pulse and Mo.Stack and Mo.Reticle, "Motion.lua alone loads (minor 2)")
+  ok(BiSTheme.MOTION_MINOR == 3 and Mo and Mo.Roller and Mo.Pulse and Mo.Stack and Mo.Reticle, "Motion.lua alone loads (minor 3)")
   BiSTheme.Motion.mark = true
   assert(loadfile("Motion.lua"))()
   ok(BiSTheme.Motion.mark == true, "loading the same minor again is a no-op (guard)")
@@ -1261,15 +1261,29 @@ do
   re:Go(10)
   local lo, hi = near()
   ok(re.f.shown and count(re.ink) == 24 and math.abs(lo - 38) < 0.01 and math.abs(hi - 42) < 0.01 and re.rim[1].a == 0, "it begins as the ring", lo .. " " .. hi)
+  -- the four corners by themselves: whole, without a gap or a fold, the outer edge a square, nothing over anything
+  for _, each in ipairs({ 2, 4, 6 }) do
+    local area, square, turned = 0, true, true
+    for i = 1, 4 * each do
+      local q = { Mo.Corner(i, each, 30, 12, 4, 0) }
+      local s = 0                                            -- (round it: start left, end left, end right, start right)
+      for _, e in ipairs({ { 1, 5 }, { 5, 7 }, { 7, 3 }, { 3, 1 } }) do s = s + q[e[1]] * q[e[2] + 1] - q[e[2]] * q[e[1] + 1] end
+      area = area - s / 2                                    -- (clockwise all of them: a folded one takes away)
+      for v = 1, 7, 2 do local far = math.max(math.abs(q[v]), math.abs(q[v + 1])) if far > 32 + 1e-9 or far < 28 - 1e-9 then square = false end end
+      local k, mx, my = math.floor((i - 1) / each), q[1] + q[7], q[2] + q[8]
+      if (mx > 0) ~= (k < 2) or (my > 0) ~= (k == 0 or k == 3) then turned = false end
+    end
+    ok(math.abs(area - 4 * (14 * 4 + 10 * 4)) < 1e-6 and square and turned, "four corners of " .. each .. " pieces: all of each, once, each in its own quarter", area)
+  end
   local least, t = 1e9, 10
   while t < 10 + Mo.FLY - 0.001 do t = t + 0.02 ok(re:At(t), "on its way") least = math.min(least, (near())) end
-  ok(re.e == 1 and count(re.ink) == 4 and count(re.rim) == 4 and least > 15, "it is the X: four arms, and never anything in the middle", least)
+  ok(re.e == 1 and count(re.ink) == 8 and count(re.rim) == 8 and least > 25, "it is the square: four corners, and never anything in the middle", least)
   local out, inn = 0, 1e9
   for i = 1, 200 do ok(re:At(t + i * 0.02), "it breathes") local l = near() out, inn = math.max(out, l), math.min(inn, l) end
   t = t + 4
-  ok(out - inn > 5 and inn > 23 and count(re.glow) >= 0, "out and in", inn .. " " .. out)
+  ok(out - inn > 4 and inn > 30 and count(re.glow) >= 0, "out and in", inn .. " " .. out)
   re:Snap(true) for i = 1, 30 do re:At(t + i * 0.02) end t = t + 0.6
-  ok(re:At(t) == false and near() < inn - 8 and count(re.glow) == 8, "snapped: closer, lit, and it says that it stands still", (near()))
+  ok(re:At(t) == false and near() < inn - 5 and count(re.glow) == 16, "snapped: closer, lit, and it says that it stands still", (near()))
   local held = puts for i = 1, 20 do re:At(t + i * 0.02) end t = t + 0.4 ok(puts == held, "held still: nothing is drawn again")
   re:Snap(false) re:At(t + 0.05) ok(re:At(t + 0.3) and puts > held, "let go: it breathes again") t = t + 0.3
   re:Close(t) for i = 1, 8 do re:At(t + i * 0.02) end ok(re.f.shown and count(re.ink) == 24, "not this one: back into the ring") local e = re.e
