@@ -606,7 +606,7 @@ local function veil(over, o)
   v:SetScript("OnClick", function() G.SlideAway() end)
   local t = CreateFrame("Frame", nil, v)
   v.track = t
-  t.ground = G.Rounded(t, "BACKGROUND", SL.h / 2)
+  t.ground = G.Rounded(t, "BACKGROUND", SL.h / 2 - 1)      -- (never quite half: its three bands do not lie on each other)
   t.ground:SetColorTexture(1, 1, 1, 0.16)                    -- art
   v.word = G.Text(t, 15, "ink", { how = "CENTER", night = true })
   v.word:SetPoint("CENTER", t, "CENTER", SL.h / 2 - 6, 0)
@@ -628,6 +628,7 @@ local function veil(over, o)
   end
   v.stay = G.Sign(v, "x", function() G.SlideAway() end, nil, true)
   v.stay:SetSize(44, 44)
+  v.stay.ground:Corner(21) v.stay.wash:Corner(21)
   v.stay:SetPoint("TOP", t, "BOTTOM", 0, -74)
   v.no = G.Text(v, 12, "ink", { how = "CENTER", night = true, text = "Cancel" })
   v.no:SetPoint("TOP", v.stay, "BOTTOM", 0, -6)
