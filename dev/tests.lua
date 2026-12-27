@@ -1131,7 +1131,7 @@ do
   BiSTheme = nil
   assert(loadfile("Motion.lua"))()
   local Mo = BiSTheme.Motion
-  ok(BiSTheme.MOTION_MINOR == 1 and Mo and Mo.Roller and Mo.Pulse and Mo.Stack, "Motion.lua alone loads (minor 1)")
+  ok(BiSTheme.MOTION_MINOR == 2 and Mo and Mo.Roller and Mo.Pulse and Mo.Stack and Mo.Reticle, "Motion.lua alone loads (minor 2)")
   BiSTheme.Motion.mark = true
   assert(loadfile("Motion.lua"))()
   ok(BiSTheme.Motion.mark == true, "loading the same minor again is a no-op (guard)")
@@ -1219,6 +1219,67 @@ do
   local calls = 0
   for i = 1, 20 do st:At(11.3 + i * 0.01) end
   ok(r1.sets == before, "a still line is never written again")
+
+  -- the reticle: a ring opens into an X, breathes, snaps, flies apart (26 Dec)
+  local keepCF, puts, bad = rawget(_G, "CreateFrame"), 0, 0
+  local function piece()
+    local t = { at = {}, shown = true }
+    function t:SetVertexOffset(i, x, y) if not (i >= 1 and i <= 4 and x == x and y == y) then bad = bad + 1 end puts = puts + 1 self.at[i] = { x, y } end
+    function t:SetShown(v) self.shown = v and true or false end
+    function t:Hide() self.shown = false end
+    function t:SetAlpha(a) self.a = a end
+    function t:SetVertexColor(r, g, b) self.col = { r, g, b } end
+    function t:SetBlendMode(m) self.blend = m end
+    function t:SetTexture() end
+    function t:SetSize() end
+    function t:SetPoint() end
+    return t
+  end
+  _G.CreateFrame = function()
+    local f = { shown = true }
+    function f:CreateTexture() return piece() end
+    function f:SetSize() end
+    function f:SetPoint(...) self.pt = { ... } end
+    function f:EnableMouse(v) self.mouse = v end
+    function f:Show() self.shown = true end
+    function f:Hide() self.shown = false end
+    return f
+  end
+  local host = {}
+  local re = Mo.Reticle(host, { ring = 40, line = 4 })
+  local function count(l) local n = 0 for _, t in ipairs(l) do if t.shown then n = n + 1 end end return n end
+  local function near()                                      -- how close anything drawn comes to the middle, and how far out it goes
+    local lo, hi = 1e9, 0
+    for _, t in ipairs(re.ink) do if t.shown then
+      local add = { { 0, 1 }, { 0, 0 }, { 1, 1 }, { 1, 0 } }
+      for i = 1, 4 do local x, y = t.at[i][1] + add[i][1], t.at[i][2] + add[i][2] local d = math.sqrt(x * x + y * y) lo, hi = math.min(lo, d), math.max(hi, d) end
+    end end
+    return lo, hi
+  end
+  ok(not re.f.shown and re.f.pt[2] == host and re.f.mouse == false and re:At(1) == false and puts == 0, "made: away, in the middle of its frame, no clicks, nothing drawn")
+  re:Ink(0.5, 0.6, 0.7) ok(re.ink[1].col[2] == 0.6 and re.glow[8].col[3] == 0.7 and re.rim[1].col[1] == 0.02 and re.glow[1].blend == "ADD", "its colour; the rim stays dark")
+  re:Go(10)
+  local lo, hi = near()
+  ok(re.f.shown and count(re.ink) == 24 and math.abs(lo - 38) < 0.01 and math.abs(hi - 42) < 0.01 and re.rim[1].a == 0, "it begins as the ring", lo .. " " .. hi)
+  local least, t = 1e9, 10
+  while t < 10 + Mo.FLY - 0.001 do t = t + 0.02 ok(re:At(t), "on its way") least = math.min(least, (near())) end
+  ok(re.e == 1 and count(re.ink) == 4 and count(re.rim) == 4 and least > 15, "it is the X: four arms, and never anything in the middle", least)
+  local out, inn = 0, 1e9
+  for i = 1, 200 do ok(re:At(t + i * 0.02), "it breathes") local l = near() out, inn = math.max(out, l), math.min(inn, l) end
+  t = t + 4
+  ok(out - inn > 5 and inn > 23 and count(re.glow) >= 0, "out and in", inn .. " " .. out)
+  re:Snap(true) for i = 1, 30 do re:At(t + i * 0.02) end t = t + 0.6
+  ok(re:At(t) == false and near() < inn - 8 and count(re.glow) == 8, "snapped: closer, lit, and it says that it stands still", (near()))
+  local held = puts for i = 1, 20 do re:At(t + i * 0.02) end t = t + 0.4 ok(puts == held, "held still: nothing is drawn again")
+  re:Snap(false) re:At(t + 0.05) ok(re:At(t + 0.3) and puts > held, "let go: it breathes again") t = t + 0.3
+  re:Close(t) for i = 1, 8 do re:At(t + i * 0.02) end ok(re.f.shown and count(re.ink) == 24, "not this one: back into the ring") local e = re.e
+  re:Go(t + 0.16) ok(re.e == e, "turned round in the air: from where it was", re.e) for i = 1, 40 do re:At(t + 0.16 + i * 0.02) end t = t + 1 ok(re.e == 1, "and up again")
+  re:Burst(t) re:At(t + 0.2) local a1 = re.ink[1].a ok(a1 < 1 and near() > 40, "done: they fly off and fade", a1)
+  re:Burst(t + 0.2) ok(re:At(t + 0.21) and re.q > 0.4, "twice said: once done") ok(re:At(t + 1) == false and not re.f.shown and re:At(t + 2) == false, "gone, and it asks for nothing more")
+  re:Go(t + 3) ok(re.e == 0 and re.q ~= nil and re.f.shown and re.ink[1].a == 1, "the next one begins as the ring again") re:Close(t + 3) re:At(t + 4) ok(not re.f.shown, "and closed: away")
+  re:Close(t + 5) re:Burst(t + 5) ok(not re.f.shown and re:At(t + 5) == false and bad == 0, "nothing up: nothing to close")
+  ok(Mo.Toward(0, 1, 0.3) == 0.3 and Mo.Toward(0.9, 1, 0.3) == 1 and Mo.Toward(1, 0, 0.3) == 0.7 and Mo.Toward(0.1, 0, 0.3) == 0 and Mo.Swell(0) == 0 and math.abs(Mo.Swell(Mo.BREATH / 2) - 1) < 1e-9, "a step never goes past; a breath is out half way")
+  _G.CreateFrame = keepCF
   BiSTheme = mainT
 end
 
