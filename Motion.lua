@@ -30,17 +30,18 @@
 
   THE RETICLE'S MOVES (26 Dec 2026, Arn over Nav's mark on a herb, seen working that day: "if those animations work in game save
   them because we can use them in other palces") - a ring that opens into an X, breathes, snaps shut on what you can have, flies apart:
-      local re = Mo.Reticle(frame, { ring = 40 })    -- around the frame's middle; gap, len, thick, ring in its pixels
+      local re = Mo.Reticle(frame, { ring = 40 })    -- around the frame's middle; gap, tall, lip, thick, ring in its pixels
       re:Ink(r, g, b)
-      re:Go(now)                 -- the ring opens into the four corners of a square (Mo.FLY), then they breathe
+      re:Go(now)                 -- the ring opens into two tall brackets, [  ] (Mo.FLY), then they breathe
       re:Snap(true)              -- closer, still and lit: "this one, now" (false = it breathes again)
       re:Burst(now)              -- done: they fly off and fade
       re:Close(now)              -- not this one: back into the ring, and away
       re:At(now)                 -- every frame: true while anything moves
     Its pieces by themselves, for a window that has a ring of its own (Nav's lies on the ground): Mo.Swell (a breath), Mo.Toward,
-    Mo.Corner, Mo.Bend (a ring's piece on its way to being a corner's), Mo.Quads + Mo.Put (a picture stretched to any four corners).
+    Mo.Bracket, Mo.Bend (a ring's piece on its way to being a bracket's), Mo.Quads + Mo.Put (a picture stretched to any four corners).
     Nothing in the middle, at any moment: what it marks stays seen. (It was an X until 26 Dec 2026; Arn: "i dont want the herb or node to be
-    blocked by the reticle, can we do a square".)
+    blocked by the reticle, can we do a square or []" and: "a taller rectangle with not top or
+    bottom closing so the hight wont matter as much".)
 
   SELF-GUARDED like the other kit files: newest MOTION_MINOR wins. Canon here; _bisdev/sync.ps1 copies it out.
 ]]
@@ -233,31 +234,26 @@ function Mo.Swell(t, secs) return (1 - cos(2 * pi * t / (secs or Mo.BREATH))) / 
 --- A step of `by` from v to `to`, never past it.
 function Mo.Toward(v, to, by) return v < to and min(to, v + by) or max(to, v - by) end
 
---- Piece i of the four corners of a square, as a ring runs from the top (upper right, lower right, lower left, upper left); `each` pieces make one
---- corner (even: half of them a leg). `gap` = from the middle to a side, `len` = how long a leg, `rim` = that much bigger all round.
---- Its start (left, right of the way it runs), then its end: left is always the outer side, as on a ring.
-function Mo.Corner(i, each, gap, len, thick, rim)
-  local k, j = floor((i - 1) / each), (i - 1) % each
-  local half, h = each / 2, thick / 2 + rim
-  local x1, y1, x2, y2, x3, y3, x4, y4                      -- (worked out for the upper right one, then turned)
-  if j < half then                                          -- the leg along the top: up to the corner's outer edge
-    local a, b = gap - len + len * j / half, gap - len + len * (j + 1) / half
-    if j == 0 then a = a - rim end
-    if j == half - 1 then b = gap + h end
-    x1, y1, x2, y2, x3, y3, x4, y4 = a, gap + h, a, gap - h, b, gap + h, b, gap - h
-  else                                                      -- the leg down the side: from under the other one
-    local a, b = gap - len * (j - half) / half, gap - len * (j - half + 1) / half
-    if j == half then a = gap - h end
-    if j == each - 1 then b = b - rim end
+--- Piece i of two brackets, [  ], as a ring runs from the top: first the right one from its upper lip down, then the left one from its lower lip up.
+--- `each` pieces make one (3 or more: a lip, the side, a lip). `gap` = from the middle to a side, `tall` = from the middle to the lips, `lip` = how far
+--- a lip reaches in, `rim` = that much bigger all round. Its start (left, right of the way it runs), then its end: left is the outer side, as on a ring.
+function Mo.Bracket(i, each, gap, tall, lip, thick, rim)
+  local j, h, n = (i - 1) % each, thick / 2 + rim, each - 2
+  local x1, y1, x2, y2, x3, y3, x4, y4                      -- (worked out for the right one, then turned)
+  if j == 0 then x1, y1, x2, y2, x3, y3, x4, y4 = gap - lip - rim, tall + h, gap - lip - rim, tall - h, gap + h, tall + h, gap + h, tall - h
+  elseif j == each - 1 then x1, y1, x2, y2, x3, y3, x4, y4 = gap + h, -tall - h, gap + h, -tall + h, gap - lip - rim, -tall - h, gap - lip - rim, -tall + h
+  else
+    local top = tall - h
+    local a, b = top - 2 * top * (j - 1) / n, top - 2 * top * j / n
     x1, y1, x2, y2, x3, y3, x4, y4 = gap + h, a, gap - h, a, gap + h, b, gap - h, b
   end
-  for _ = 1, k do x1, y1, x2, y2, x3, y3, x4, y4 = y1, -x1, y2, -x2, y3, -x3, y4, -x4 end
+  if i > each then return -x1, -y1, -x2, -y2, -x3, -y3, -x4, -y4 end
   return x1, y1, x2, y2, x3, y3, x4, y4
 end
---- Piece i on its way: 0 = where the ring has it, 1 = in its corner. `cut` = the ring's cuts, each { outer x, y, inner x, y }; cx, cy = its middle.
-function Mo.Bend(i, e, each, cut, cx, cy, gap, len, thick, rim)
+--- Piece i on its way: 0 = where the ring has it, 1 = in its bracket. `cut` = the ring's cuts, each { outer x, y, inner x, y }; cx, cy = its middle.
+function Mo.Bend(i, e, each, cut, cx, cy, gap, tall, lip, thick, rim)
   local a, b = cut[i == 1 and #cut or i - 1], cut[i]
-  local x1, y1, x2, y2, x3, y3, x4, y4 = Mo.Corner(i, each, gap, len, thick, rim)
+  local x1, y1, x2, y2, x3, y3, x4, y4 = Mo.Bracket(i, each, gap, tall, lip, thick, rim)
   local u = 1 - e
   return (a[1] - cx) * u + x1 * e, (a[2] - cy) * u + y1 * e, (a[3] - cx) * u + x2 * e, (a[4] - cy) * u + y2 * e,
     (b[1] - cx) * u + x3 * e, (b[2] - cy) * u + y3 * e, (b[3] - cx) * u + x4 * e, (b[4] - cy) * u + y4 * e
@@ -276,7 +272,7 @@ function Mo.Quads(f, n, layer, add)
   end
   return l
 end
---- One of them stretched to four corners (1 = upper left, 2 = lower left, 3 = upper right, 4 = lower right), as Mo.Corner hands them out.
+--- One of them stretched to four corners (1 = upper left, 2 = lower left, 3 = upper right, 4 = lower right), as Mo.Bracket hands them out.
 function Mo.Put(t, x1, y1, x2, y2, x3, y3, x4, y4)
   t:SetVertexOffset(1, x3, y3 - 1)
   t:SetVertexOffset(2, x1, y1)
@@ -289,7 +285,7 @@ end
 --------------------------------------------------------------------
 local Reticle = {}
 Reticle.__index = Reticle
-local EACH, ALL, LEGS = 6, 24, 8                            -- pieces a corner has while it bends, all of them; legs once it stands
+local EACH, ALL, LEGS = 12, 24, 6                           -- pieces a bracket has while it bends, both together; and once they stand
 local function some(l, n) for i = 1, #l do l[i]:SetShown(i <= n) end end
 
 function Mo.Reticle(parent, o)
@@ -298,14 +294,14 @@ function Mo.Reticle(parent, o)
   f:SetSize(2, 2)
   f:SetPoint("CENTER", parent, "CENTER", o.x or 0, o.y or 0)
   f:EnableMouse(false)
-  local re = setmetatable({ f = f, gap = o.gap or 32, len = o.len or 13, thick = o.thick or 5, amp = o.amp or 5, tight = o.tight or 6, edge = o.edge or 1.5,
+  local re = setmetatable({ f = f, gap = o.gap or 32, tall = o.tall or 44, lip = o.lip or 11, thick = o.thick or 5, amp = o.amp or 6, tight = o.tight or 7, edge = o.edge or 1.5,
     burst = o.burst or 1.4, cut = {}, way = nil, e = 0, q = 0, breathe = 0, snap = 0, clock = 0 }, Reticle)
   re.glow, re.rim, re.ink = Mo.Quads(f, 2 * LEGS, "BACKGROUND", true), Mo.Quads(f, ALL, "BORDER"), Mo.Quads(f, ALL, "ARTWORK")
   for _, t in ipairs(re.rim) do t:SetVertexColor(0.02, 0.01, 0.04) end      -- art (seen on grass, snow and at night)
   local r, w = o.ring or 40, (o.line or 4) / 2
   for i = 1, ALL do
     local a = 2 * pi * i / ALL
-    re.cut[i] = { sin(a) * (r + w), cos(a) * (r + w), sin(a) * (r - w), cos(a) * (r - w) }      -- (from the top, as a clock runs: a quarter is one corner)
+    re.cut[i] = { sin(a) * (r + w), cos(a) * (r + w), sin(a) * (r - w), cos(a) * (r - w) }      -- (from the top, as a clock runs: a half is one bracket)
   end
   f:Hide()
   return re
@@ -349,7 +345,7 @@ function Reticle:At(now)
 end
 function Reticle:Draw()
   local e, off = Mo.Out(self.e), self.way == "burst" and Mo.Out(self.q) or 0
-  local gap = self.gap + self.amp * Mo.Swell(self.clock) * self.breathe - self.tight * Mo.Out(self.snap) + (self.gap + self.len) * self.burst * off
+  local gap = self.gap + self.amp * Mo.Swell(self.clock) * self.breathe - self.tight * Mo.Out(self.snap) + (self.gap + self.lip) * self.burst * off
   local a = 1 - (self.way == "burst" and self.q or 0)
   local lit = max(Mo.Swell(self.clock) * self.breathe, self.snap) * a
   local sig = self.sig
@@ -360,11 +356,11 @@ function Reticle:Draw()
   if self.n ~= n then self.n = n some(self.ink, n) some(self.rim, n) end
   for i = 1, n do
     if bent then
-      Mo.Put(self.ink[i], Mo.Bend(i, e, EACH, self.cut, 0, 0, gap, self.len, self.thick, 0))
-      Mo.Put(self.rim[i], Mo.Bend(i, e, EACH, self.cut, 0, 0, gap, self.len, self.thick, self.edge))
+      Mo.Put(self.ink[i], Mo.Bend(i, e, EACH, self.cut, 0, 0, gap, self.tall, self.lip, self.thick, 0))
+      Mo.Put(self.rim[i], Mo.Bend(i, e, EACH, self.cut, 0, 0, gap, self.tall, self.lip, self.thick, self.edge))
     else
-      Mo.Put(self.ink[i], Mo.Corner(i, 2, gap, self.len, self.thick, 0))
-      Mo.Put(self.rim[i], Mo.Corner(i, 2, gap, self.len, self.thick, self.edge))
+      Mo.Put(self.ink[i], Mo.Bracket(i, 3, gap, self.tall, self.lip, self.thick, 0))
+      Mo.Put(self.rim[i], Mo.Bracket(i, 3, gap, self.tall, self.lip, self.thick, self.edge))
     end
     self.ink[i]:SetAlpha(a)
     self.rim[i]:SetAlpha(a * 0.85 * e)
@@ -373,7 +369,7 @@ function Reticle:Draw()
   if self.lit ~= on then self.lit = on some(self.glow, on and 2 * LEGS or 0) end
   for i = 1, on and 2 * LEGS or 0 do                         -- (two wide ones on top of each other: soft enough)
     local far = i > LEGS and 8 or 3
-    Mo.Put(self.glow[i], Mo.Corner((i - 1) % LEGS + 1, 2, gap, self.len, self.thick, far))
+    Mo.Put(self.glow[i], Mo.Bracket((i - 1) % LEGS + 1, 3, gap, self.tall, self.lip, self.thick, far))
     self.glow[i]:SetAlpha(lit * (far == 3 and 0.22 or 0.12))
   end
 end
