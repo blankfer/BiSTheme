@@ -5057,6 +5057,32 @@ do
     b:Into(nil)
   end
   d:Into(nil) ok(par == UIParent and at == "HIGH" and d.k == G.Base(), "out on the screen again")
+  do -- the UI scale comes after the window (Arn, 26 Dec: "how come they are differnet size?")
+    local ps, ue, at0, fits, after = _G.GetPhysicalScreenSize, UIParent.GetEffectiveScale, _G.C_Timer, 0, {}
+    _G.GetPhysicalScreenSize = function() return 3440, 1440 end
+    local function ui(n) UIParent.GetEffectiveScale = function() return n end end
+    ui(0.64)
+    local w = G.Window({ title = "late", w = 100, h = 80 })
+    local k, prot = w.GetScale and w:GetScale() or nil, false
+    w.SetScale = function(_, s) k = s end w.GetScale = function() return k end w.SetScale(w, G.Base())
+    w.IsShown = function() return true end w.IsProtected = function() return prot end
+    local fit = w.Fit w.Fit = function(s) fits = fits + 1 return fit(s) end
+    local small = k
+    ok(G.ScaleLook() == 0 and fits == 0, "nothing changed: nothing done")
+    ui(768 / 1440)
+    ok(G.ScaleLook() >= 1 and k == G.Base() and k > small * 1.19 and fits == 1, "the scale came late: as big as on every other screen", k)
+    local lock = _G.InCombatLockdown
+    ui(1) prot = true _G.InCombatLockdown = function() return true end
+    G.ScaleLook() ok(k ~= G.Base(), "a window with secure things in it, in a fight: later") _G.InCombatLockdown = lock G.ScaleLook() ok(k == G.Base(), "after it")
+    w.host = {} ui(0.64) local was = k G.ScaleLook() ok(k == was, "a window in a window: its host's size") w.host = nil
+    w.IsShown = function() return false end G.ScaleLook() ok(k == was, "put away: when it is shown")
+    _G.C_Timer = { After = function(s, fn) after[#after + 1] = { s, fn } end }
+    G.lookAt = nil G.ScaleSoon() G.ScaleSoon() ok(#after == 1, "asked twice: one look") after[1][2]() G.ScaleSoon() ok(#after == 2, "and again the next time")
+    G.scaleEv:GetScript("OnEvent")(G.scaleEv, "PLAYER_ENTERING_WORLD") ok(#after == 3 and after[3][1] == 3, "a loading screen: once more some seconds later", #after)
+    G.lookAt, _G.C_Timer = nil, at0
+    G.scaled[w] = nil
+    _G.GetPhysicalScreenSize, UIParent.GetEffectiveScale = ps, ue
+  end
   d:Place(nil) ok(set[1] == "TOP" and set[2] == UIParent and set[4] == 5, "at its place there")
 end
 
