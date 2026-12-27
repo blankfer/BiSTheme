@@ -37,12 +37,16 @@ Read ../_bisdev/CLAUDE.md first.
   who holds never changes in a fight (`T.PAD.COMBAT_SAFE` false until probed) - it waits for PLAYER_REGEN_ENABLED,
   registered once at load. Never the sticks (Forever keeps walking; no SetPropagateGamePadInput), never a timer, no
   OnUpdate. Load order: after Console.lua, before Options.lua. Not yet in `sync.ps1`'s list - add it there to ship it.
-- `Motion.lua` (MOTION_MINOR 1, 17 Dec 2026; Arn's motion ten + the UI/UX tip videos): small motions built ONCE for
+- `Motion.lua` (MOTION_MINOR 2, 17 Dec 2026; Arn's motion ten + the UI/UX tip videos): small motions built ONCE for
   every BiS window, `T.Motion`. Host-driven: no frame, no OnUpdate - the window's own loop hands it the time (a game's
   clock, so a pause pauses them). `Mo.Roller(set)` (`:To(v, now)` rolls over `Mo.ROLL` 0.4 s, the first value and
   `:Snap` go straight there, `:At(now)`), `Mo.Pulse()` (`:Go(now)`, `:At(now)` = a scale, 1 when still), `Mo.Stack(o)`
   (short lines piling up, newest on top, older ones slide down and dim, each fades after `hold`; the same line again
   only restarts its clock; `rows[1].fs` = the newest). Every write only on a change. In `sync.ps1`'s list.
+  THE RETICLE (minor 2, 26 Dec 2026, Arn over Nav's mark on a herb: "if those animations work in game save them because we can use
+  them in other palces"): `Mo.Reticle(parent, { ring, gap, len, thick })` - `:Ink`, `:Go` (a ring opens into an X, then breathes), `:Snap`,
+  `:Burst`, `:Close`, `:At(now)` (true while anything moves); the pieces alone (`Mo.Swell`, `Toward`, `Arm`, `ArmPiece`, `Bend`, `Quads`,
+  `Put`) for a window with a ring of its own, as Nav's on the ground. The whole one is untested live; the pieces are Nav's, seen working.
 - `Scene.lua` (SCENE_MINOR 1, 21 Dec 2026; the BiS Tools redo): ONE ModelScene per screen, `T.Scene`. The camera math is
   BiS Shell's (`Survivor3D.lua` `G.Scene3D.K`: `Sc.Lens` MEASURES the lens and corrects the ask - Forever gave half of a
   SetCameraFieldOfView; `Sc.Aim` asks the pitch's way once; `Sc.Project` / `Sc.Unproject`), copied here as canon - Shell
