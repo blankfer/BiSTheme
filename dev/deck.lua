@@ -4627,7 +4627,71 @@ do
     _G.StaticPopup_Visible = keepV D.PowerOn(true) D.Show()
   end
   if Cost and Cost.Count then D.Show() D.PowerOff() pass(2) local nc = Cost.Count(function() for _ = 1, 60 do if k.scripts.OnUpdate then k.scripts.OnUpdate(k, 1 / 60) end end end) ok(nc <= 700, "BUDGET: a second of the ring", nc) D.PowerOn(true) end
+  -- THE SIDE KEY HELD: SLIDE TO POWER OFF (26 Dec 2026, Arn: "if i hold the side button itll bring the slide to shut down, which just is the /camp or /logout command")
+  do
+    local G, key, keepT, waits, keepC = T.Glass, D.frame.key, _G.C_Timer, {}, D.OverlayClear
+    _G.C_Timer = { After = function(s, fn) waits[#waits + 1] = { s, fn } end }
+    local folds, keepF, wiped = 0, D.Fold, nil D.Fold = function() folds = folds + 1 end D.OverlayClear = function(o) wiped = o return keepC and keepC(o) end
+    local function down(b) waits = {} key.scripts.OnMouseDown(key, b or "LeftButton") end
+    local function up() key.scripts.OnMouseUp(key, "LeftButton") key.scripts.OnClick(key, "LeftButton") end
+    D.Show() D.page = "BiSOff:a" D.Paint()
+    down() ok(#waits == 1 and waits[1][1] == D.KEYHOLD and not G.slide, "pressed: nothing yet") up() waits[1][2]() ok(folds == 1 and not G.slide, "let go at once: folded, as ever", folds)
+    down("RightButton") ok(#waits == 0, "only the left button")
+    down() waits[1][2]() local v = G.slide ok(v and v.shown and D.slideOn and wiped == D.mainSurf, "held: the slide, and its secure buttons away") up() ok(folds == 1 and G.slide == v, "letting go then does not fold it")
+    local c = G.slideCatch
+    ok(v.level > D.frame.level + 14 and v.bg.radius == D.frame.bg.radius and v.word.text == G.SLIDE.word and v.at == 0, "over the phone, as round as it", v.level)
+    ok(c.secure and c.shown and c.strata == "DIALOG" and c.attr.useOnKeyDown == false and c.attr.type1 == nil, "the game's own button lies on the screen and does nothing")
+    -- where the track is: 100 .. 100 + w, the hand on the knob
+    local t = v.track t.GetLeft = function() return 100 end t.GetBottom = function() return 50 end
+    local function pass(s) while s > 1e-6 and G.slide do local d = math.min(s, 0.05) s = s - d v.scripts.OnUpdate(v, d) end end
+    pass(0.05) ok(v.l == 100 and c.pts[1][4] == 100 and c.pts[1][5] == 50 and c.w == t.w, "laid over the track", c.pts[1][4])
+    local out                                               -- (what the client's button would do at this click)
+    local function let() c.scripts.OnMouseUp(c, "LeftButton") c.scripts.PreClick(c, "LeftButton", false) out = c.attr.type1 and c.attr.type1 .. " " .. c.attr.macrotext1 c.scripts.PostClick(c, "LeftButton", false) return out end
+    cx, cy = 100 + G.SLIDE.pad + 10, 60 c.scripts.OnMouseDown(c, "LeftButton") cx = cx + v.way * 0.5 pass(0.05) ok(math.abs(v.at - 0.5) < 0.01 and v.word.text == G.SLIDE.word, "it goes with the hand", v.at)
+    ok(let() == nil and G.slide == v, "let go half way: nobody is logged out") pass(0.3) ok(v.at == 0 and c.attr.type1 == nil, "and it slides back", v.at)
+    cx = 100 + v.way * 0.7 c.scripts.OnMouseDown(c, "LeftButton") cx = cx + 400 pass(0.1) ok(v.at == 0 and let() == nil, "pressed beside the knob: nothing moves")
+    cx = 100 + G.SLIDE.pad + 10 c.scripts.OnMouseDown(c, "LeftButton") cx = cx + 900 pass(0.05) ok(v.at == 1 and v.word.text == G.SLIDE.go and v.word.alpha == 1, "at the end: let go", v.word.text)
+    ok(let() == "macro /logout" and not G.slide and not v.shown and not c.shown and c.attr.type1 == nil and not D.slideOn, "let go there: the game's /logout, once, and it is away", out)
+    _G.SLASH_LOGOUT1 = "/abmelden" ok(D.PowerAsk() and G.slide == v and v.at == 0, "again: from the start, the same one") pass(0.05) cx = 110 c.scripts.OnMouseDown(c, "LeftButton") cx = 900 pass(0.05) ok(let() == "macro /abmelden", "in the client's own words", out) _G.SLASH_LOGOUT1 = nil
+    c.scripts.PreClick(c, "LeftButton", false) ok(c.attr.type1 == nil, "a press when there is no slide: nothing") c.scripts.PostClick(c, "LeftButton", false)
+    -- away without logging out
+    D.PowerAsk() v.scripts.OnClick(v) ok(not G.slide and not c.shown and not D.slideOn, "a press beside it") D.PowerAsk() v.stay.scripts.OnClick(v.stay) ok(not G.slide, "Cancel")
+    D.PowerAsk() pass(G.SLIDE.idle + 1) ok(not G.slide, "nobody touches it: gone by itself") D.PowerAsk() v.scripts.OnEvent(v, "PLAYER_REGEN_DISABLED") ok(not G.slide and not c.shown, "a fight begins")
+    D.PowerAsk() v.scripts.OnHide(v) ok(not G.slide and not c.shown, "the phone goes away under it")
+    D.fight = true ok(D.PowerAsk() == false, "not in a fight") down() ok(#waits == 0, "and the key does not begin") D.fight = nil GAME.fight = true ok(D.PowerAsk() == false and not D.slideOn, "nor while the client says fight") GAME.fight = false
+    D.PowerOff() ok(D.PowerAsk() == false, "it is switching off already") D.PowerOn(true)
+    if Cost and Cost.Count then D.PowerAsk() local nc = Cost.Count(function() for _ = 1, 60 do v.scripts.OnUpdate(v, 1 / 60) end end) ok(nc <= 1500, "BUDGET: a second of the slide", nc) G.SlideAway() end
+    _G.C_Timer, D.Fold, D.OverlayClear, cx, cy = keepT, keepF, keepC, 0, 0
+  end
   D.defs["BiSOff:a"] = nil D.page = "home" D.Show() D.Paint()
+end
+
+-- THE SEARCH LINE'S BRAIN (26 Dec 2026, Arn: "it powers up the search bar" - "powered by pws")
+do
+  D.setFrom, D.setList, D.trail, D.page, D.fight, D.appFind, D.brain = {}, nil, {}, "home", nil, nil, nil
+  local asked, said = {}, {}
+  local function app(key, name) D.Register{ owner = "BiSBr", key = key, name = name, icon = "X", about = "a word about nothing", page = { rows = function() return { { text = "x" } } end } } end
+  app("gold", "Goldmine") app("maps", "Zzmap")
+  D.Register{ owner = "BiSBr", key = "ask", name = "Ask it", icon = "?", hidden = true, page = { last = function() return "talk" end, rows = function() return said end,
+    find = function() return { low = true, hint = "ask", get = function() return "" end, set = function() end, enter = function() end } end } }
+  D.Paint() local e = D.frame.find
+  local function typed(w) D.page = "home" D.Paint() e.text = w e.scripts.OnTextChanged(e, true) D.Paint() end
+  ok(e.hint.text == "search your apps" and not e.by.shown, "nobody: as it was") typed("mats for x") ok(count("app") == 0, "and what is no app is nothing") e.scripts.OnEnterPressed(e) ok(D.page == "home", "Enter: nothing")
+  e.text = "" e.scripts.OnTextChanged(e, true)
+  ok(select(2, D.Brain({})) == "id and ask" and D.Brain{ id = "BiSBr:none", ask = print } and D.BrainNow() == nil, "one without a page is none")
+  ok(D.Brain{ id = "BiSBr:ask", hint = "search or ask", by = "powered by X", ask = function(w) asked[#asked + 1] = w said = { { bubble = "blue", text = w } } end }, "handed in") D.Paint()
+  ok(e.hint.text == "search or ask" and e.hint.shown and e.by.text == "powered by X" and e.by.shown, "the line says so", e.by.text)
+  local hid = true for i = 1, count("app") do if (find("app", i).tip or ""):find("Ask it", 1, true) then hid = false end end ok(hid, "it is no icon of its own")
+  typed("m") ok(not e.by.shown and not e.hint.shown, "typed: the words have the line")
+  typed("goldm") ok(count("app") == 2 and (find("app").tip or ""):find("Goldmine", 1, true) and (find("app", 2).tip or ""):find("Ask it", 1, true), "the app first, asking last", count("app"))
+  e.scripts.OnEnterPressed(e) ok(D.page == "BiSBr:gold" and #asked == 0, "Enter on an app's name opens it", D.page)
+  typed("mats for x") ok(count("app") == 1, "no app is called that: only asking") e.scripts.OnEnterPressed(e) ok(D.page == "BiSBr:ask" and asked[1] == "mats for x" and D.appFind == nil and find("row").bubble == "blue", "Enter asks, and there is its page", tostring(asked[1]))
+  typed("about nothing") e.scripts.OnEnterPressed(e) ok(D.page == "BiSBr:ask" and asked[2] == "about nothing", "words that only stand in what an app says of itself: asked")
+  typed("goldm") click(find("app", 2)) ok(D.page == "BiSBr:ask" and asked[3] == "goldm", "or the last line pressed", tostring(asked[3]))
+  D.page = "home" D.Paint() e.scripts.OnEnterPressed(e) ok(D.page == "BiSBr:ask" and #asked == 3, "nothing typed: nothing asked, its page as you left it") D.page = "home" D.Open("BiSBr:ask") ok(#asked == 3 and D.page == "BiSBr:ask", "opened by its name: as you left it")
+  D.fight = true ok(D.AskBrain("x") == false and #asked == 3, "not in a fight") D.fight = nil
+  D.brain.ask = function() error("theirs") end ok(D.AskBrain("y") and D.page == "BiSBr:ask", "an error in theirs: the phone stands")
+  D.brain = nil for _, k in ipairs({ "gold", "maps", "ask" }) do D.defs["BiSBr:" .. k] = nil end D.page, D.trail = "home", {} D.Show() D.Paint()
 end
 
 -- A PULLED-OUT WINDOW: AS WIDE AS THE PHONE, AS HIGH AS WHAT IS IN IT (24 Dec 2026, Arn: "these are both defaut size and differnt sizes", "the pop out window has a lot of empty space")
