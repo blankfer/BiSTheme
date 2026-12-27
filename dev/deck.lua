@@ -4851,6 +4851,22 @@ do
   D.Show() D.Open("BiSBack:a") D.Paint()
   ok(count("row") == 2 and count("back") == 1 and find("row", 1).bubble == "green", "the row that says back is not drawn: the title's own < is it", count("row"))
   local b = find("row", 1) ok(b.h > T.DECK_L.ROW + 5 * T.DECK_L.LINE2 and b.most >= 7 and b.a.text == long, "250 letters: one bubble, as high as its words", b.h .. " " .. tostring(b.most))
+  do                                                       -- (27 Dec: a bubble of two lines had room for three)
+    local before, words, row = MEASURE, "gl big pumper i want to see you in the top 10 in the world", T.DECK_L
+    local real = long
+    MEASURE = function(t, px) return #(t or "") * px * 0.42 end
+    long = words D.Paint() b = find("row", 1)
+    local room = math.floor(b.w * D.BUBBLE) - 20
+    local want, line = 1, "" for x in words:gmatch("%S+") do local more = line == "" and x or line .. " " .. x if #more * 13 * 0.42 <= room then line = more else want, line = want + 1, x end end
+    ok(want >= 2 and b.h == find("row", 2).h + (want - 1) * row.LINE2, "a bubble is as high as its words are, not as their letters might be", b.h .. " for " .. want)
+    ok(b.a.text == words and (D.frame.ruler.text or "") == "" and D.frame.ruler ~= b.a, "measured beside it, nothing left there")
+    local asked = 0 MEASURE = function(t, px) asked = asked + 1 return #(t or "") * px * 0.42 end
+    D.BubbleLines(words, b.w) ok(asked == 0, "measured once", asked)
+    ok(D.BubbleLines(("x"):rep(200), 200) == math.ceil(200 * 13 * 0.42 / 140), "one word longer than a line is broken anywhere", D.BubbleLines(("x"):rep(200), 200)) ok(D.BubbleLines("ok", 200) == 1 and D.BubbleLines("ok", 10) == nil, "short: one; no room: no answer")
+    for i = 1, 320 do D.BubbleLines("line " .. i, 200) end ok(D.BubbleLines(words, 200) >= 2, "the book of them starts again, it does not grow for ever")
+    MEASURE = function() return 0 end ok(D.BubbleLines("not there yet", 200) == nil, "a client that says nothing (its letters come late): guessed, not kept")
+    MEASURE, long = before, real D.Paint() ok(D.BubbleLines("still nothing", 200) == nil and find("row", 1).h == b.h, "and guessed as before")
+  end
   click(find("back")) ok(went == 1 and D.page == "BiSBack:a" and find("row", 1).a.text == "The list", "< goes to the list first") click(find("back")) ok(D.page == "home" and went == 1, "then home")
   inn = true D.WinOut("BiSBack:a") local s = D.winSurfs["BiSBack:a"]
   local function wf(k) for _, w in ipairs(s.frame.pieces) do if w.shown and w.kind == k then return w end end end
