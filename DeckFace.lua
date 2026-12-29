@@ -14,7 +14,7 @@
 local T = rawget(_G, "BiSTheme")
 local D = T and T.Deck
 if not D then return end
-local MINOR = 5                        -- 3 (24 Dec): small, in a round frame; 2 (23 Dec): a head slides with its row
+local MINOR = 6                        -- 3 (24 Dec): small, in a round frame; 2 (23 Dec): a head slides with its row
 if (T.DECKFACE_MINOR or 0) >= MINOR then return end
 T.DECKFACE_MINOR = MINOR
 
