@@ -1332,7 +1332,7 @@ do
     D.WinOut(b, nil, "bar") D.Wins()[b].pos = { "CENTER", "CENTER", 7, 8 } D.Beside(b, g) D.WinKind(b, "hug") ok(D.Wins()[b].pos[3] == 7, "made bigger while it stands there: your own place is still yours", D.Wins()[b].pos[3]) D.Beside(b) D.WinClose(b) D.KindKeep(b, nil)
     D.Beside(b, g) D.beside[b] = nil D.WinPaint(b) ok(not D.IsOut(b), "a /reload in the middle: no bar is left over")
     D.WinOut(b, nil, "bar") D.Wins()[b].pos = { "CENTER", "CENTER", 7, 8 } D.Beside(b, g) ok(select(2, at()) == 100 and D.Wins()[b].pos[3] == 7, "one that is out already goes there") D.Beside(b) ok(D.IsOut(b) and select(2, at()) == 7, "and back to its own place", select(2, at()))
-    D.WinClose(b) GAME.fight = true fire("PLAYER_REGEN_DISABLED") ok(D.Beside(b, g) ~= false, "in a fight too") D.Beside(b) GAME.fight = false fire("PLAYER_REGEN_ENABLED")
+    D.WinClose(b) GAME.fight = true fire("PLAYER_REGEN_DISABLED") ok(D.Beside(b, g) == false and not D.IsOut(b), "what comes by itself waits for the end of a fight") GAME.fight = false fire("PLAYER_REGEN_ENABLED")
     F.frame.GetEffectiveScale = scale
   end
   _G.LibBiSComm = lib

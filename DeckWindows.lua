@@ -472,7 +472,7 @@ function D.Beside(id, frame)
   end
   if b then b.frame = frame return true end
   local out = D.IsOut(id)
-  if D.Store().off or not D.WinCan(id) or out and D.KindOf(id) ~= "bar" then return false end
+  if D.fight or D.Store().off or not D.WinCan(id) or out and D.KindOf(id) ~= "bar" then return false end      -- (a fight: what comes by itself waits)
   local page = D.surf == D.mainSurf and D.page or D.mainSurf.page
   D.beside[id] = { frame = frame, page = page == id }
   if not out then
