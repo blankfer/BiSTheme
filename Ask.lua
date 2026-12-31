@@ -131,13 +131,14 @@ local function values(x, words)
   local found
   for _, k in pairs(Q.kinds[kind] or {}) do
     if k.find then
-      found = found or {}
-      for _, v in ipairs(call(k.find, words) or {}) do if type(plain(v[1])) == "string" then found[#found + 1] = v end end
+      if not found then found = {} for i, v in ipairs(out) do found[i] = v found[v[1]:lower()] = true end end
+      for _, v in ipairs(call(k.find, words) or {}) do
+        local name = plain(v[1])
+        if type(name) == "string" and name ~= "" and not found[name:lower()] then found[name:lower()] = true found[#found + 1] = v end
+      end
     end
   end
-  if not found then return out end
-  for _, v in ipairs(out) do found[#found + 1] = v end
-  return found
+  return found or out
 end
 --- Where these letters begin a word of the name: 1 = the name itself, more = a later word, nil = nowhere (never inside a word).
 local function begins(low, words)
@@ -271,6 +272,7 @@ function Q.Read(line)
   end
   if not best or rest == "" then return nil, nil, best end
   for _, v in ipairs(values(best, rest)) do if v[1]:lower() == rest then return best, v[1] end end
+  if best.e.any then return best, rest end                   -- (anything may stand there: Nav looks for it itself)
   return nil, nil, best
 end
 --- Your Enter on a whole line. nil = not one of these (or its owner answers itself).

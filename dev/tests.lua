@@ -1512,6 +1512,9 @@ do
   Q.Kind("place", { owner = "A", find = function(s) return s == "ever" and { { "Everlook", sub = "Winterspring" } } or {} end })
   entries[#entries + 1] = { key = "go", name = "Go to", takes = "place", care = "free", run = run("go") } Q.Old()
   ok(all("go to ever") == "Go to Everlook" and Q.Fill("go to ever")[1].sub == "Winterspring", "places are asked with the words", all("go to ever"))
+  Q.Kind("place", { owner = "B", values = function() return { { "Everlook", sub = "a town" } } end })
+  local two = Q.Fill("go to ever") ok(#two == 1 and two[1].sub == "a town", "one place from two who know it: once", #two)
+  ok(Q.Do("go to nowhere land") == nil, "a place nobody knows") entries[#entries].any = true ok(Q.Do("go to nowhere land").text == "go done" and did[#did] == "go nowhere land", "unless anything may stand there", did[#did])
   -- 505 entries, 500 people: cheap enough for every letter
   local big, folk = {}, {}
   for i = 1, 505 do big[i] = { key = "k" .. i, name = "Setting number " .. i, takes = i % 2 == 0 and "onoff" or nil } end
