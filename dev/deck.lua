@@ -59,7 +59,7 @@ local function node(kind, parent, template)
     if FONTS and type(file) == "string" and FONTS[file] and FONTS[file] > 0 then if self:IsVisible() then FONTS[file] = FONTS[file] - 1 end return false end
     self.size, self.file = s, file return true end
   function M:GetFont() return self.file, self.size, "" end
-  function M:SetTextColor(r) if type(r) ~= "number" then error("SetTextColor wants numbers", 2) end self.col = r end
+  function M:SetTextColor(r, _, _, a) if type(r) ~= "number" then error("SetTextColor wants numbers", 2) end self.col = r if a then self.alpha = a end end      -- (the live client: the colour's alpha IS the letters' alpha)
   function M:CreateTexture(_, layer, _, sub) local x = node("Texture", self) x.layer, x.sub = layer, sub or 0 return x end
   function M:CreateFontString(_, _, template) local x = node("FontString", self) x.template = template return x end
   function M:CreateLine() return node("Line", self) end
@@ -5331,7 +5331,7 @@ end)()
   typed("gri")
   ok(count("app") == 1 and count("row") >= 2 and row("Griefer alerts"), "the apps as icons, then the rest in a list", count("app") .. "/" .. count("row"))
   ok(topOf(row("Griefer alerts")) > topOf(find("app")) and row("Griefer alerts").c.text == "Rivals, now on", "under them, with what it is now", row("Griefer alerts") and row("Griefer alerts").c.text)
-  ok(e.ghost.shown and e.ghost.text == "pbook", "the grey letters finish the app that begins so", e.ghost.text)
+  ok(e.ghost.shown and e.ghost.text == "pbook", "the grey letters finish the app that begins so", e.ghost.text) ok(e.wide.alpha == 0, "the word that only measures is never seen", e.wide.alpha)
   e.scripts.OnTabPressed(e) D.Paint() ok(line() == "Gripbook" and D.page == "home", "Tab writes it, no more", line())
   typed("griefer") ok(e.ghost.text == " alerts ", "and any other thing", e.ghost.text) e.scripts.OnTabPressed(e) D.Paint()
   ok(line() == "Griefer alerts " and alerts and row("off"), "then what can stand behind it", line())
