@@ -5305,5 +5305,79 @@ print("== the letters: every line written in one place, picked by the player, ne
   _G.C_Timer, _G.FONTS, st.letters = was, nil, nil
   L.Look() D.HOST = keepHost ok(L.face == nil, "no files: as it was again")
 end)()
+;(function()
+-- WHAT YOU MAY MEAN, UNDER THE SEARCH LINE (DeckFind.lua, 30 Dec 2026)
+  local keep, keepG = { D.setFrom, D.brain, D.frame.find }, {}
+  for _, k in ipairs({ "GetNumGuildMembers", "GetGuildRosterInfo", "C_PartyInfo" }) do keepG[k] = rawget(_G, k) end
+  assert(loadfile("Ask.lua"))() assert(loadfile("DeckFind.lua"))()
+  local Q, st = T.Ask, D.Store()
+  st.find, st.used = nil, nil
+  D.setList, D.trail, D.page, D.fight, D.appFind, D.brain = nil, {}, "home", nil, nil, nil
+  local alerts, mode, asked, invited = true, 1, {}, {}
+  D.setFrom = { BiSFd = function() return { { key = "riv", name = "Rivals", about = "Who you fight.", on = function() return true end, set = function() end, rows = function() return {
+    { text = "Griefer alerts", sw = alerts, act = { fn = function() alerts = not alerts end } },
+    { text = "Marks", seg = { values = { "Skull", "Cross" }, at = mode, pick = function(i) mode = i end } },
+    { text = "Farthest", less = { fn = print }, more = { fn = print } }, { text = "Wipe it all", act = { fn = function() error("never from a line") end } } } end } } end }
+  _G.GetNumGuildMembers = function() return 2 end
+  _G.GetGuildRosterInfo = function(i) return i == 1 and "Grisela Holt" or "Kestra Dawn", nil, nil, nil, nil, nil, nil, nil, true end
+  _G.C_PartyInfo = { InviteUnit = function(n) invited[#invited + 1] = n end }
+  D.Register{ owner = "BiSFd", key = "grip", name = "Gripbook", icon = "G", page = { tabs = function() return { "ONE", "TWO 3" } end, rows = function() return {} end } }
+  D.Show() D.Paint()
+  local e = D.frame.find
+  local function typed(w) D.page = "home" D.Paint() e.text = w e.scripts.OnTextChanged(e, true) D.Paint() end
+  local function line() return e:GetText() end
+  local function topOf(w) return -w.pts[#w.pts][5] end
+  local function row(s) for i = 1, count("row") do if find("row", i).a.text == s then return find("row", i) end end end
+  typed("gri")
+  ok(count("app") == 1 and count("row") >= 2 and row("Griefer alerts"), "the apps as icons, then the rest in a list", count("app") .. "/" .. count("row"))
+  ok(topOf(row("Griefer alerts")) > topOf(find("app")) and row("Griefer alerts").c.text == "Rivals, now on", "under them, with what it is now", row("Griefer alerts") and row("Griefer alerts").c.text)
+  ok(e.ghost.shown and e.ghost.text == "pbook", "the grey letters finish the app that begins so", e.ghost.text)
+  e.scripts.OnTabPressed(e) D.Paint() ok(line() == "Gripbook" and D.page == "home", "Tab writes it, no more", line())
+  typed("griefer") ok(e.ghost.text == " alerts ", "and any other thing", e.ghost.text) e.scripts.OnTabPressed(e) D.Paint()
+  ok(line() == "Griefer alerts " and alerts and row("off"), "then what can stand behind it", line())
+  e.scripts.OnArrowPressed(e, "DOWN") D.Paint() ok(row("on").lit and not row("off").lit, "the arrows") e.scripts.OnArrowPressed(e, "DOWN") D.Paint() ok(row("off").lit and not row("on").lit and e.ghost.text == "off", "one further", e.ghost.text)
+  e.scripts.OnEnterPressed(e) D.Paint() ok(line() == "Griefer alerts off" and alerts == true and D.page == "home", "Enter on an offer only writes it") ok(not e.ghost.shown, "nothing left to finish")
+  e.scripts.OnEnterPressed(e) D.Paint() ok(alerts == false and row("Griefer alerts: off."), "Enter on the whole line does it", tostring(alerts))
+  click(row("Griefer alerts: off.")) D.Paint() ok(alerts == true and line() == "" and D.appFind == nil, "UNDO")
+  typed("marks cross") e.scripts.OnEnterPressed(e) ok(mode == 2, "a choice by its name")
+  typed("wipe") ok(not row("Wipe it all"), "a row that only does something is not offered") typed("farthest") e.scripts.OnEnterPressed(e) ok(D.page == "set:BiSFd:riv", "a number: its page", D.page)
+  typed("rivals sett") click(row("Rivals settings")) D.Paint() ok(line() == "Rivals settings" and D.page == "home", "a click only writes it") e.scripts.OnEnterPressed(e) ok(D.page == "set:BiSFd:riv" and D.appFind == nil, "its settings page")
+  typed("gripbook tw") e.scripts.OnTabPressed(e) e.scripts.OnEnterPressed(e) ok(D.page == "BiSFd:grip" and D.defs["BiSFd:grip"].tab == 2, "a page inside an app", D.page)
+  typed("invite gri") ok(row("Grisela Holt") and #invited == 0, "a name") e.scripts.OnTabPressed(e) D.Paint() ok(line() == "Invite Grisela Holt" and #invited == 0, "written", line()) e.scripts.OnEnterPressed(e) D.Paint() ok(invited[1] == "Grisela Holt" and row("Asked Grisela Holt into your group."), "and asked, by your Enter")
+  typed("invite nobody") e.scripts.OnEnterPressed(e) ok(#invited == 1, "nobody called that: nobody asked")
+  typed("zzz") ok(row("Nothing is called that."), "it says when there is nothing")
+  -- with somebody to ask behind it
+  D.Register{ owner = "BiSFd", key = "ask", name = "Ask it", icon = "?", hidden = true, page = { rows = function() return {} end } }
+  D.Brain{ id = "BiSFd:ask", hint = "search or ask", by = "powered by X", ask = function(w) asked[#asked + 1] = w end }
+  typed("griefer") click(row('Ask "griefer"')) ok(asked[1] == "griefer", "the last line asks", tostring(asked[1]))
+  typed("griefer a lot") e.scripts.OnEnterPressed(e) ok(asked[2] == "griefer a lot" and alerts == true, "a line nobody here knows whole: asked, never guessed") D.brain = nil
+  -- his picks as switches
+  st.find = { look = "list" } typed("gri") ok(count("app") == 0 and row("Gripbook") and row("Griefer alerts"), "one list") click(row("Gripbook")) ok(D.page == "BiSFd:grip", "an app there opens")
+  st.find = { look = "keys" } typed("gri") ok(count("key") >= 2 and not row("Griefer alerts") and count("app") >= 1, "small keys", count("key")) for i = 1, count("key") do if find("key", i).a.text == "Griefer alerts" then click(find("key", i)) break end end ok(line() == "Griefer alerts ", "press one", line())
+  st.find = { look = "apps" } typed("gri") ok(count("row") == 0 and count("app") == 1, "apps only") typed("griefer alerts off") e.scripts.OnEnterPressed(e) ok(alerts == true, "and it does nothing else")
+  st.find = { ghost = false } typed("griefer") ok(not e.ghost.shown, "no grey letters") e.scripts.OnTabPressed(e) ok(line() == "Griefer alerts ", "Tab still writes") st.find = nil
+  local rows = D.FindRows() rows[1].seg.pick(2) ok(D.FindHow().look == "list", "a pick is kept") rows[1].seg.pick(1) ok(D.FindHow().look == nil, "the first one = nothing to keep") rows[2].act.fn() ok(D.FindHow().ghost == false, "grey letters off") D.FindRows()[2].act.fn() ok(D.FindHow().ghost == nil, "and on") rows[3].seg.pick(2) ok(D.FindHow().first == "near", "who is closest") rows[3].seg.pick(1)
+  local has for _, x in ipairs(D.SettingsList()) do if x.id == "set:find" then has = true end end ok(has, "its page in the settings")
+  -- it learns; it keeps nothing; a fight
+  typed("griefer") e.scripts.OnTabPressed(e) ok(next(st.used.did) ~= nil, "what you took is counted") rows[4].act.fn() ok(next(st.used.did) == nil, "until you say forget")
+  typed("griefer") ok(D.findMemo ~= nil, "typed: asked once") typed("") ok(D.findMemo == nil and Q.index == nil, "an empty line: nothing kept")
+  typed("griefer") D.fight = true D.FindRest() D.Paint() ok(count("row") == 0 and not e.ghost.shown, "no offers in a fight") e.scripts.OnTabPressed(e) D.fight = nil
+  -- every size: nothing over the foot, nothing over another
+  for _, s in ipairs({ { 220, 300 }, { 220, 360 }, { 260, 462 }, { 325, 577 }, { 600, 420 } }) do
+    for _, v in ipairs({ { kind = "home", find = true, apps = 4, rows = 6 }, { kind = "home", find = true, apps = 0, rows = 8 }, { kind = "home", find = true, apps = 9, chips = 6, cards = 2 } }) do
+      for _, sw in ipairs({ {}, { words = false } }) do
+        local n_ = 0 for a, x in ipairs((T.DeckLayout(v, s[1], s[2], sw))) do
+          if x.kind == "row" then n_ = n_ + 1 end
+          if x.y + x.h > s[2] + 0.5 or x.x + x.w > s[1] + 0.5 then ok(false, "off the page: " .. x.kind, s[1] .. "x" .. s[2]) end
+          for b, y in ipairs((T.DeckLayout(v, s[1], s[2], sw))) do if a < b and (x.kind == "row" or x.kind == "key") and not y.under and y.x < x.x + x.w - 0.5 and y.x + y.w > x.x + 0.5 and y.y < x.y + x.h - 0.5 and y.y + y.h > x.y + 0.5 then ok(false, x.kind .. " over " .. y.kind, s[1] .. "x" .. s[2]) end end
+        end
+        if v.rows and s[2] >= 462 then ok(n_ >= 5, "room for five", n_ .. " at " .. s[1] .. "x" .. s[2]) end
+      end
+    end
+  end
+  for _, k in ipairs({ "grip", "ask" }) do D.defs["BiSFd:" .. k] = nil end
+  for _, k in ipairs({ "GetNumGuildMembers", "GetGuildRosterInfo", "C_PartyInfo" }) do _G[k] = keepG[k] end
+  D.setFrom, D.brain, D.setList, D.sorted, D.appFind, D.page, st.find, st.used = keep[1], keep[2], nil, nil, nil, "home", nil, nil
+end)()
 print(string.format("== deck skin %s (%d checks)", fails == 0 and "ok" or ("FAILED " .. fails), n))
 os.exit(fails == 0 and 0 or 1)
