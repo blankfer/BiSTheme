@@ -1543,6 +1543,14 @@ do
   ok(top("who runs out first") ~= "BiSBox:hot", "a question for a person is no switch", top("who runs out first"))
   do local r = Q.Row({ by = "BiSTel", e = { key = "off", name = "Turn off", takes = "toolon", care = "press", run = function(n) return n:lower() end } }, "turn off a tool") ok(r.act == nil, "a thing that wants a name has no key without one") r = Q.Row({ by = "BiSTel", e = { key = "go", name = "Go to", takes = "place", any = true, care = "free", run = function() end } }, "go") ok(r.act ~= nil, "unless anything may stand there") end ok(top("turn off the warning when a boss does something") == "BiSBox:boss", "other words round it")
   for _, l in ipairs({ "what is the meaning of life", "how do i", "the", "why did we wipe", "sell my old boots", "" }) do ok(Q.Answer(l) == nil, "nothing sure enough: nothing is said: " .. l) end
+  do -- "log out" (the probe, 31 Dec 2026): two words that are one term; "log" alone is something else
+    local all = Q.Index
+    local with = { { by = "BiSTel", e = { key = "wflog", name = "Windfury log", go = function() end } } }
+    for _, x in ipairs(all()) do with[#with + 1] = x end
+    local book = Q.book Q.Index = function() return with end Q.book = nil
+    ok(Q.MEANS.logout ~= nil and #Q.Seek("log out") == 0 and #Q.Seek("how do i log out") == 0, "log out: no log", top("log out")) ok(top("windfury log") == "BiSTel:wflog", "the log by its name is still found", top("windfury log"))
+    Q.Index = all Q.book = book
+  end
   ok(Q.Answer("is the boss warnings thing dead") == nil, "a fact is no switch") ok(top("the wallpaper is too big") == nil, "bigger alone is not what they named", top("the wallpaper is too big")) ok(top("the frames are too busy") == nil, "busy is no size", top("the frames are too busy")) ok(Q.Answer("rivals") ~= nil, "a page may answer")
   -- "this" = what the mouse is on
   local function frame(name, parent) return { GetName = function() return name end, GetParent = function() return parent end, IsForbidden = function() return false end } end
