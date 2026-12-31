@@ -237,7 +237,7 @@ Q.Means{
   vip = "somebody you keep at the top; important; first", mvp = "the best player of the match; best player", bg = "a battleground; battlegrounds", xp = "experience: what you need for the next level; experience; level", afk = "away from the keyboard; away", ah = "the auction house; auction",
   lfg = "looking for a group; group", lfm = "looking for more people; group; jobs", wts = "somebody wants to sell; sell", wtb = "somebody wants to buy; buy", npc = "somebody the game plays, not a person", alt = "your other character", ui = "the windows and buttons of the game; windows", fm = "the radio; music; radio",
   innervate = "a druid gives you mana; mana", totem = "what a shaman puts on the ground", trinket = "a small thing you wear that you can use", macro = "one button that does what you wrote", griefer = "a player who spoils it for others", rival = "an enemy player you want to meet again", crosshair = "the mark round a target; mark; aim",
-  keybind = "the key that does it; key; click", clique = "an addon that lets you heal by clicking", rank = "how strong a spell you use", tank = "who the boss hits", mats = "what goes into it; materials", pet = "an animal that fights with you",
+  keybind = "what a key or a click does; your clicks; bind", clique = "an addon that lets you heal by clicking", rank = "how strong a spell you use", tank = "who the boss hits", mats = "what goes into it; materials", pet = "an animal that fights with you",
 }
 --- What a term means, when that is what is asked: "what is a proc", "what does hot mean".
 function Q.Meant(line)

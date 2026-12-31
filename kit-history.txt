@@ -67,7 +67,7 @@ bd25abbe9c8d92b0 6 glass Glass.lua
 bb5566712235025f 1 letters LettersFiles.lua
 7fcc14deba9b7a1d 3 motion Motion.lua
 == 7 2026-12-30
-c3e74943f144bd8c 3 look Ask.lua
+a659c9c8fd9c4474 3 look Ask.lua
 558189086127e8fa 64 phone Deck.lua
 feaf0bc155f31dfb 6 phone DeckFace.lua
 1c704ed7b040e5f4 2 phone DeckFind.lua
