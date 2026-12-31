@@ -71,7 +71,7 @@ function D.FindOwn()
     if type(tabs) == "table" and #tabs > 1 then
       for i, t in ipairs(tabs) do
         local word = trim(tostring(t):gsub("%s*%d+$", "")):lower()
-        if word ~= "" then
+        if word ~= "" and word ~= "settings" and word ~= tostring(d.name or d.key):lower() then      -- (those two have their own word already)
           put{ key = "tab:" .. d.id .. ":" .. i, name = (d.name or d.key) .. " " .. word, about = "a page of " .. (d.name or d.key), care = "free", run = function()
             if not D.Open(d.id) then return nil end
             d.tab = i
@@ -88,13 +88,13 @@ function D.FindOwn()
     end }
     for _, r in ipairs(rowsOf(e)) do
       local text = type(r) == "table" and not r.head and type(r.text) == "string" and r.text or nil
-      if text and r.sw ~= nil and r.act and not D.IsSecure(r.act) then
+      if text and r.sw ~= nil and r.ask ~= false and r.act and not D.IsSecure(r.act) then
         put{ key = "sw:" .. id .. ":" .. text, name = text, of = of, about = of .. ", now " .. (r.sw and "on" or "off"), takes = "onoff", care = "press", run = function(v)
           local to = v == "on"
           if not press(rowNow(id, text), to) then return nil end
           return { text = text .. ": " .. v .. ".", back = function() press(rowNow(id, text), not to) end }
         end }
-      elseif text and type(r.seg) == "table" and type(r.seg.values) == "table" and type(r.seg.pick) == "function" then
+      elseif text and r.ask ~= false and type(r.seg) == "table" and type(r.seg.values) == "table" and type(r.seg.pick) == "function" then
         local now = r.seg.at and r.seg.values[r.seg.at]
         put{ key = "seg:" .. id .. ":" .. text, name = text, of = of, about = of .. (now and ", now " .. tostring(now) or ""), takes = "choice", values = r.seg.values, care = "press", run = function(v)
           local x = rowNow(id, text)
@@ -107,7 +107,7 @@ function D.FindOwn()
             end
           end
         end }
-      elseif text and (r.less or r.more) then                -- (a number: its page, where - and + stand)
+      elseif text and (r.less or r.more or r.ask == false) then      -- (a number, or `ask = false`: what throws something away or takes this line with it. Its page, where you press it)
         put{ key = "num:" .. id .. ":" .. text, name = text, of = of, about = "a setting of " .. of, care = "free", run = function()
           D.appFind = nil D.page, D.setApp = id, nil D.Dirty(true)
           return { text = "", gone = true }

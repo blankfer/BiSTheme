@@ -70,7 +70,7 @@ bb5566712235025f 1 letters LettersFiles.lua
 068a3f2c24fb1493 1 look Ask.lua
 bce8d702fccdfc55 64 phone Deck.lua
 feaf0bc155f31dfb 6 phone DeckFace.lua
-4236c1c19bbe2d8a 1 phone DeckFind.lua
+fda30f437595d0d2 1 phone DeckFind.lua
 d64f890d6b354bed 31 phone DeckLayout.lua
 b1b0cbed1858319b 6 phone DeckLive.lua
 1e2ea3d4c6eb45e0 4 phone DeckOff.lua

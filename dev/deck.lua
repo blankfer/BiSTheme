@@ -5317,11 +5317,11 @@ end)()
   D.setFrom = { BiSFd = function() return { { key = "riv", name = "Rivals", about = "Who you fight.", on = function() return true end, set = function() end, rows = function() return {
     { text = "Griefer alerts", sw = alerts, act = { fn = function() alerts = not alerts end } },
     { text = "Marks", seg = { values = { "Skull", "Cross" }, at = mode, pick = function(i) mode = i end } },
-    { text = "Farthest", less = { fn = print }, more = { fn = print } }, { text = "Wipe it all", act = { fn = function() error("never from a line") end } } } end } } end }
+    { text = "Keep for", ask = false, seg = { values = { "Short", "Long" }, at = 1, pick = function() error("only on its page") end } }, { text = "Farthest", less = { fn = print }, more = { fn = print } }, { text = "Wipe it all", act = { fn = function() error("never from a line") end } } } end } } end }
   _G.GetNumGuildMembers = function() return 2 end
   _G.GetGuildRosterInfo = function(i) return i == 1 and "Grisela Holt" or "Kestra Dawn", nil, nil, nil, nil, nil, nil, nil, true end
   _G.C_PartyInfo = { InviteUnit = function(n) invited[#invited + 1] = n end }
-  D.Register{ owner = "BiSFd", key = "grip", name = "Gripbook", icon = "G", page = { tabs = function() return { "ONE", "TWO 3" } end, rows = function() return {} end } }
+  D.Register{ owner = "BiSFd", key = "grip", name = "Gripbook", icon = "G", page = { tabs = function() return { "ONE", "TWO 3", "GRIPBOOK", "SETTINGS" } end, rows = function() return {} end } }
   D.Show() D.Paint()
   local e = D.frame.find
   local function typed(w) D.page = "home" D.Paint() e.text = w e.scripts.OnTextChanged(e, true) D.Paint() end
@@ -5340,9 +5340,9 @@ end)()
   e.scripts.OnEnterPressed(e) D.Paint() ok(alerts == false and row("Griefer alerts: off."), "Enter on the whole line does it", tostring(alerts))
   click(row("Griefer alerts: off.")) D.Paint() ok(alerts == true and line() == "" and D.appFind == nil, "UNDO")
   typed("marks cross") e.scripts.OnEnterPressed(e) ok(mode == 2, "a choice by its name")
-  typed("wipe") ok(not row("Wipe it all"), "a row that only does something is not offered") typed("farthest") e.scripts.OnEnterPressed(e) ok(D.page == "set:BiSFd:riv", "a number: its page", D.page)
+  typed("wipe") ok(not row("Wipe it all"), "a row that only does something is not offered") typed("keep for") e.scripts.OnEnterPressed(e) ok(D.page == "set:BiSFd:riv", "a row that keeps itself off the line: its page", D.page) typed("farthest") e.scripts.OnEnterPressed(e) ok(D.page == "set:BiSFd:riv", "a number: its page", D.page)
   typed("rivals sett") click(row("Rivals settings")) D.Paint() ok(line() == "Rivals settings" and D.page == "home", "a click only writes it") e.scripts.OnEnterPressed(e) ok(D.page == "set:BiSFd:riv" and D.appFind == nil, "its settings page")
-  typed("gripbook tw") e.scripts.OnTabPressed(e) e.scripts.OnEnterPressed(e) ok(D.page == "BiSFd:grip" and D.defs["BiSFd:grip"].tab == 2, "a page inside an app", D.page)
+  typed("gripbook ") ok(not row("Gripbook gripbook") and not row("Gripbook settings"), "no page twice") typed("gripbook tw") e.scripts.OnTabPressed(e) e.scripts.OnEnterPressed(e) ok(D.page == "BiSFd:grip" and D.defs["BiSFd:grip"].tab == 2, "a page inside an app", D.page)
   typed("invite gri") ok(row("Grisela Holt") and #invited == 0, "a name") e.scripts.OnTabPressed(e) D.Paint() ok(line() == "Invite Grisela Holt" and #invited == 0, "written", line()) e.scripts.OnEnterPressed(e) D.Paint() ok(invited[1] == "Grisela Holt" and row("Asked Grisela Holt into your group."), "and asked, by your Enter")
   typed("invite nobody") e.scripts.OnEnterPressed(e) ok(#invited == 1, "nobody called that: nobody asked")
   typed("zzz") ok(row("Nothing is called that."), "it says when there is nothing")
