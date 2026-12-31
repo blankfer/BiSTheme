@@ -1523,6 +1523,16 @@ do
   Q.Index() local t0 = os.clock() for _ = 1, 50 do Q.Fill("invite per") Q.Fill("set") end
   ok((os.clock() - t0) / 100 < 0.02, "a letter costs little", (os.clock() - t0) / 100)
   Q.Rest() ok(Q.index == nil and Q.lists == nil, "nobody types: nothing is kept")
+  -- one answer for every addon
+  Q.holds = {} local one, two, heard = {}, {}, {}
+  ok(Q.Hold("A") == nil and Q.Said("keep") == nil, "nobody lends a table: nothing was said")
+  Q.Hold("A", function() return one end, function(w, on) heard[#heard + 1] = w .. tostring(on) end) Q.Hold("early", function() return nil end)
+  ok(Q.Said("keep") == nil and next(one) == nil, "never asked, and a look writes nothing")
+  Q.Say("keep", true) ok(Q.Said("keep") == true and one.said.keep.on == true and heard[1] == "keeptrue" and Q.Said("pull") == nil, "yes, and only to that")
+  Q.Hold("B", function() return two end) ok(Q.Said("keep") == true and two.said.keep.on == true, "an addon that comes later has the answer too")
+  Q.Hold("A", function() return nil end) Q.Say("keep", false) ok(two.said.keep.on == false and one.said.keep.on == true, "answered while the other was away")
+  Q.Hold("A", function() return one end) ok(Q.Said("keep") == false and one.said.keep.on == false, "the newest answer counts, in both")
+  Q.Say("keep", true) ok(Q.Said("keep") == true and one.said.keep.at > 0, "twice in one second: the last one counts") Q.holds = {}
   for k, v in pairs(keep) do _G[k] = v end
   for _, k in ipairs({ "GetNumGuildMembers", "GetGuildRosterInfo", "C_FriendList", "issecretvalue", "InCombatLockdown", "UnitIsPlayer", "GetNumGroupMembers", "IsInRaid", "UnitIsConnected", "GetUnitName", "UnitName", "time" }) do _G[k] = keep[k] end
   BiSTheme.Ask = had
