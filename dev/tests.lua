@@ -1544,6 +1544,10 @@ do
   foci = { frame(nil, frame("BiSTelPhone")) } ok(Q.Here() == "BiSTel" and top("how can i make this bigger") == "BiSTel:size", "how can i make this bigger, the mouse on the phone")
   foci = { frame(nil, frame("BiSBoxGrid")) } ok(top("how can i make this bigger") == "BiSBox:size" and top("this is too small") == "BiSBox:size", "the mouse on the boxes") foci = {} ok(#Q.Seek("how can i make this bigger") == 2, "on nothing: both") foci = nil
   ok(top("make the phone bigger") == "BiSTel:size" and #Q.Seek("make the phone bigger") == 1, "said which: only that one")
+  -- plain words, or explained (Arn: "we describe what each term means so the finder can find")
+  ok(top("show my hots") == "BiSBox:hot", "the term finds the plain words", top("show my hots")) Q.Sign{ owner = "BiSTerm", order = 30, list = function() return { { key = "vip", name = "Pin a VIP", takes = "onoff", sw = function() return true end, run = function() end }, { key = "zz", name = "ZZX mode", go = function() end } } end }
+  ok(top("somebody important first") == "BiSTerm:vip", "plain words find the term", top("somebody important first")) ok(Q.Unexplained()[1] == "ZZX (ZZX mode)" and #Q.Unexplained() == 1, "a short word nobody explained is told", table.concat(Q.Unexplained(), "/")) Q.Means{ zzx = "a mode for tests" } ok(#Q.Unexplained() == 0, "until it is")
+  ok(Q.Answer("what is a proc").rows[1].sub:find("stronger", 1, true) and Q.Answer("what does vip mean").rows[1].text == "VIP" and Q.Answer("what is a potato") == nil, "what a term means") Q.by.BiSTerm = nil Q.Old()
   -- the rows, and their keys
   local a = Q.Answer("how do i show riptide on the frames") local r = a.rows[1]
   ok(r.text == "Heals over time" and r.sub == "The boxes, Buffs" and r.right == "on" and r.act.word == "TURN OFF" and r.side.word == "SHOW", "the setting, where it stands, what it is, its key", r.sub)

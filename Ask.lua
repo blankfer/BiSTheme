@@ -224,6 +224,38 @@ local function flatOf(v)
   if type(v) == "table" then local t = {} for i, x in ipairs(v) do t[i] = tostring(plain(type(x) == "table" and (x[2] or x[1]) or x) or "") end return table.concat(t, " ") end
   return type(plain(v)) == "string" and v or ""
 end
+--[[ PLAIN WORDS, OR EXPLAINED (Arn, 30 Dec 2026: "lets use plain words as much as possible and if not we in the plumbing we describe what each term means so the finder can find"): what the terms of this game mean, said once for every addon.
+  "hot" typed finds "Heals over time", "heal over time" typed finds what only says "HoT", and "what is a proc" is answered with it. Several ways to say it: ";" between them, the first is the one that is shown. It explains the TERM, never a question.
+  An addon's own terms: Ask.Means{ word = "what it means" }. A capital short word in a name without a meaning = Ask.Unexplained() (every addon's suite asks it). ]]
+Q.MEANS = {}
+function Q.Means(t) for w, m in pairs(t) do Q.MEANS[Q.Stem(w:lower())] = { word = w, say = m:match("^[^;]+"), all = m } end Q.Old() end
+Q.Means{
+  hot = "a heal over time; renew riptide rejuvenation", dot = "damage over time; bleed; poison", buff = "a good spell on somebody", debuff = "a bad spell on somebody", proc = "a spell that is free or stronger for a moment; spell ready; lights up", crit = "a hit or a heal twice as big; critical",
+  dispel = "take a bad spell off somebody; cure; cleanse; remove debuff", cleanse = "take a bad spell off somebody; cure; dispel; remove debuff", cure = "take a bad spell off somebody; dispel; cleanse", kick = "stop a spell while it is cast; interrupt", interrupt = "stop a spell while it is cast; kick",
+  cc = "you cannot act: stunned, feared, asleep; stunned; silenced", mc = "mind control: a friend the enemy steers; mind controlled", los = "line of sight: something stands between you; out of sight; sight", oom = "out of mana; mana", overheal = "healing that was too much; too much healing",
+  rez = "bring somebody back to life; revive; resurrect", res = "bring somebody back to life; revive; resurrect", dps = "damage a second, or who deals it; damage", aoe = "hits everybody in a place; area", gcd = "the short wait after every spell; cooldown", cd = "the wait until you can use it again; cooldown",
+  vip = "somebody you keep at the top; important; first", mvp = "the best player of the match; best player", bg = "a battleground; battlegrounds", xp = "experience: what you need for the next level; experience; level", afk = "away from the keyboard; away", ah = "the auction house; auction",
+  lfg = "looking for a group; group", lfm = "looking for more people; group; jobs", wts = "somebody wants to sell; sell", wtb = "somebody wants to buy; buy", npc = "somebody the game plays, not a person", alt = "your other character", ui = "the windows and buttons of the game; windows", fm = "the radio; music; radio",
+  innervate = "a druid gives you mana; mana", totem = "what a shaman puts on the ground", trinket = "a small thing you wear that you can use", macro = "one button that does what you wrote", griefer = "a player who spoils it for others", rival = "an enemy player you want to meet again", crosshair = "the mark round a target; mark; aim",
+  keybind = "the key that does it; key; click", clique = "an addon that lets you heal by clicking", rank = "how strong a spell you use", tank = "who the boss hits", mats = "what goes into it; materials", pet = "an animal that fights with you",
+}
+--- What a term means, when that is what is asked: "what is a proc", "what does hot mean".
+function Q.Meant(line)
+  local what, term = false, nil
+  for _, w in ipairs(wordsOf(line)) do
+    if w == "what" or w == "whats" or w == "mean" or w == "means" then what = true
+    elseif not Q.SMALL[w] then if term then return nil end term = Q.MEANS[Q.Stem(w)] if not term then return nil end end
+  end
+  return what and term or nil
+end
+--- The names that carry a short word in capitals nobody explained.
+function Q.Unexplained()
+  local out, had = {}, {}
+  for _, x in ipairs(Q.Index()) do
+    for w in tostring(x.e.name or ""):gmatch("%f[%w]%u%u%u?%u?%f[%W]") do if not had[w] and w ~= "ON" and w ~= "OFF" and w ~= "OK" and not Q.MEANS[Q.Stem(w:lower())] then had[w] = true out[#out + 1] = w .. " (" .. x.e.name .. ")" end end
+  end
+  return out
+end
 --- Every thing with its words; made at the first sentence, thrown away with the register.
 function Q.Book()
   local index = Q.Index()
@@ -236,6 +268,9 @@ function Q.Book()
       local v = x.e[f]
       if f ~= "values" or x.e.takes == "choice" then for _, w in ipairs(wordsOf(f == "name" and x.e.name or v ~= nil and flatOf(v) or "")) do local s = Q.Stem(w) if (d.w[s] or 0) < k then d.w[s] = k end end end
     end
+    local more = {}
+    for s, k in pairs(d.w) do local m = Q.MEANS[s] if m then for _, w in ipairs(wordsOf(m.all)) do local v = Q.Stem(w) if not Q.SMALL[w] and (more[v] or 0) < k * 0.6 then more[v] = k * 0.6 end end end end
+    for s, k in pairs(more) do if (d.w[s] or 0) < k then d.w[s] = k end end
     for _, w in ipairs(wordsOf(x.of)) do local s = Q.Stem(w) if (d.w[s] or 0) < Q.FIELD.page then d.w[s] = Q.FIELD.page end end
     for _, w in ipairs(wordsOf(x.e.name)) do if not Q.SMALL[w] then d.name[Q.Stem(w)] = true end end
     for s in pairs(d.w) do ix.df[s] = (ix.df[s] or 0) + 1 if x.e.amount then ix.grow[s] = true end end
@@ -271,6 +306,11 @@ local function terms(ix, line)
       local df = ix.df[s] or 0
       if #s >= 4 then for _, o in ipairs(ix.all) do if o ~= s and (o:sub(1, #s) == s or s:sub(1, #o) == o) then t.as[o] = 0.7 df = df + ix.df[o] end end end
       if df == 0 and #s >= 4 and not ix.called[s] then for _, o in ipairs(ix.all) do if Q.Near1(s, o) then t.as[o] = 0.75 df = df + ix.df[o] end end end
+      local m = Q.MEANS[s]
+      if m then                                                -- (a term: each way to say it is as good as the word)
+        t.ways = {}
+        for one in m.all:gmatch("[^;]+") do local way, least = {}, nil for _, v in ipairs(wordsOf(one)) do if not Q.SMALL[v] then local vs = Q.Stem(v) way[#way + 1] = vs local n = ix.df[vs] or 0 if not least or n < least then least = n end end end if way[1] and #way <= 3 and least > 0 then t.ways[#t.ways + 1] = way df = math.max(df, least) end end
+      end
       t.idf = math.log(1 + ix.n / math.max(df, 1))
       if ix.called[s] then info.owner, info.said = ix.called[s], w t.idf = t.idf * 0.3 t.owner = true
       elseif df == 0 then info.missed[#info.missed + 1] = w if info.wants then t.idf = t.idf * 0.6 end end
@@ -296,6 +336,7 @@ function Q.Seek(line, max)
       if t.owner and d.x.by == info.owner then best = 1 end
       if t.amount and d.x.e.amount then best = 0.6 end      -- (any number can get bigger: which one, the other words say)
       for s, k in pairs(t.as) do local v = (d.w[s] or 0) * k if v > best then best = v end end
+      for _, way in ipairs(t.ways or {}) do local v = 1 for _, s in ipairs(way) do v = math.min(v, d.w[s] or 0) end if v * 0.85 > best then best = v * 0.85 end end
       got = got + best * t.idf
       if not t.amount and not t.owner then nouns = nouns + 1 if best > 0 then hit = hit + 1 end end
     end
@@ -363,6 +404,8 @@ function Q.Row(x, line)
 end
 function Q.Answer(line, sure, max)
   if Q.Fight() then return nil end
+  local term = Q.Meant(line)
+  if term then return { s = 1, text = "In this game:", rows = { { text = term.word:upper(), sub = term.say } } }, { missed = {}, wants = true } end
   local found, info = Q.Seek(line, max)
   if not found[1] or found[1].s < (sure or Q.SURE) then      -- (which addon it is about is known, the thing is not: its settings, and it says so)
     local by = not sure and info.owner and Q.by[info.owner]
