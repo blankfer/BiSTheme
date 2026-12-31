@@ -364,6 +364,7 @@ local function pressed(row, fn) return function()
   if Q.Fight() then row.sub = "Not in a fight." return end
   local got = call(fn)
   if row.now then row.right = call(row.now) end
+  if row.isOn then row.sw = call(row.isOn) and true or false end
   Q.Old()
   if type(got) == "table" and got.text and got.text ~= "" then row.sub = got.text end
   return got
@@ -387,11 +388,11 @@ function Q.Row(x, line)
   local go = e.go and { word = "SHOW", fn = pressed(row, e.go) } or nil
   if e.sw and e.run then
     local function word() return call(e.sw) and "TURN OFF" or "TURN ON" end
-    row.act = { word = word() }
+    row.act, row.isOn, row.sw = { word = word() }, e.sw, call(e.sw) and true or false      -- (drawn as the switch it is)
     row.act.fn = pressed(row, function() local got = call(e.run, call(e.sw) and "off" or "on") row.act.word = word() return got end)
     row.side = go
   elseif e.by then
-    row.act, row.side = { word = "+", fn = pressed(row, function() return e.by(1) end) }, { word = "-", fn = pressed(row, function() return e.by(-1) end) }
+    row.more, row.less = { word = "+", fn = pressed(row, function() return e.by(1) end) }, { word = "-", fn = pressed(row, function() return e.by(-1) end) }
   elseif e.takes == "choice" and e.run and named(e, line) then
     local v = named(e, line)
     row.act, row.side = { word = v:upper(), fn = pressed(row, function() return e.run(v) end) }, go
@@ -415,7 +416,7 @@ function Q.Answer(line, sure, max)
   local rows = {}
   for _, f in ipairs(found) do
     local row = Q.Row(f.x, line)
-    if row.act or f.x.e.how then rows[#rows + 1] = row end     -- (what has no key of its own is no answer here)
+    if row.act or row.more or f.x.e.how then rows[#rows + 1] = row end     -- (what has no key of its own is no answer here)
   end
   if #rows == 0 then return nil, info end
   return { rows = rows, s = found[1].s, text = #rows == 1 and "Here it is." or "One of these:" }, info

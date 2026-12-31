@@ -187,7 +187,8 @@ local function answered(rows, words)
   local a = meant(words)
   for _, r in ipairs(a and a.rows or {}) do
     local function key(k) return k and { word = k.word, peek = true, fn = function() local got = k.fn() if type(got) == "table" and got.gone then D.appFind = nil end D.Dirty(true) end } or nil end
-    rows[#rows + 1] = { text = r.text, sub = r.sub, right = r.right, tip = r.tip, flush = true, verb = r.act and r.act.word or nil, act = key(r.act), side = key(r.side) }
+    -- (a number has - and +, a switch is the switch, anything else ONE key that says what it does: with two, only SHOW was seen)
+    rows[#rows + 1] = { text = r.text, sub = r.sub, right = r.right, tip = r.tip, flush = true, sw = r.sw, less = key(r.less), more = key(r.more), verb = r.act and r.sw == nil and r.act.word or nil, act = key(r.act) }
   end
   return a ~= nil
 end
