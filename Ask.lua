@@ -31,7 +31,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 2
+local MINOR = 3
 if (T.ASK_MINOR or 0) >= MINOR then return end
 T.ASK_MINOR = MINOR
 T.Ask = T.Ask or { by = {}, kinds = {} }
@@ -85,7 +85,7 @@ function Q.Index()
       local twin = names[name:lower()]                       -- (two know the same thing by the same key: the first of them)
       for _, x in ipairs(twin or {}) do if x.e.key == e.key then name = "" end end
       if name ~= "" and e.care ~= "never" then
-        local x = { e = e, name = name, low = name:lower(), id = o .. ":" .. e.key, order = #out + 1, of = type(e.of) == "string" and e.of or nil }
+        local x = { e = e, name = name, low = name:lower(), id = o .. ":" .. e.key, by = o, quiet = e.quiet or nil, order = #out + 1, of = type(e.of) == "string" and e.of or nil }
         out[#out + 1] = x
         names[x.low] = names[x.low] or {}
         table.insert(names[x.low], x)
@@ -186,6 +186,210 @@ function Q.Took(x, value, n)
 end
 function Q.Forget() local b = book() b.did, b.who = {}, {} end
 
+------------------------------------------------------------------------------------------------ a sentence: which one is meant --
+--[[ Arn, 30 Dec 2026: "how do i show riptide on the frames, how can i make this bigger, how do i mark a rival. engine not individaul saved questions".
+  NO SENTENCE IS KNOWN HERE. A thing is found by the words it already carries: its name, `also`, where it stands (`of`, `page`), what it says it does (`about`, `tip`), its choices
+  (`values`), and what stands in it right now (`things` = fn -> names, "Riptide"). `words` = more words for it, only searched, never
+  offered as a name; `quiet` = found by a sentence, not offered letter by letter. A word that many have says little, a word that one has says nearly all. One letter wrong is
+  forgiven when nobody has the word as it was typed. Not found = nil, and whoever asked says so.
+    Ask.Seek(line, max) -> { { x = entry, s = how sure 0 .. 1.3 }, ... }, info = { missed = words nobody has, off / on = what was asked for, amount, owner, this }
+  An entry may have: `go` = fn, opens the place where it stands; `now` = fn -> what it is set to, in words; `amount = true` = a number that goes up and down; `sw` = fn -> true / false.
+  An owner may have `title` ("the healing frames"), `called` = words people call the whole of it (they pick WHICH addon, never which setting), `root` = how its frames' names begin, `go` = opens its settings. ]]
+local function set(s) local t = {} for w in s:gmatch("%S+") do t[w] = true end return t end
+-- the small words of English: they name nothing
+Q.SMALL = set("a an the to of on in at for from by with and or but is are am was were be been do does did done how what where which who when why can could would should will i me my mine you your we us our they them their it its this that these those there here so too very just please want need like make makes made get gets got let lets set change turn put way have has had im id ive no if then than as up out into over any all some more still keep always never while going go see use about also one thing things app apps setting settings option options button buttons open close opens help pls plz really showing gone wrong bad ugly")
+Q.OFF, Q.ON = set("off stop disable hide remove without dont mute"), set("show enable start")
+Q.THIS = set("this it that these")
+-- does it ask to change something, or how that is done ... or for a fact? (A fact is no switch: only a page may answer it, and only a sure one.)
+Q.WANTS = set("how change set make show hide turn enable disable stop start remove mute setting settings option options add put reset pick choose")
+Q.FACT = set("who whose what when which why is are am was were did does do has have")
+Q.COUNT = set("many much long often far")
+Q.FIELD = { name = 1, also = 0.85, words = 0.85, things = 0.9, page = 0.6, about = 0.55, tip = 0.55, values = 0.5 }
+Q.SURE = 0.5
+function Q.Stem(w)
+  if #w > 4 and w:sub(-3) == "ies" then w = w:sub(1, -4) .. "y"
+  else
+    for _, e in ipairs({ "ings", "ing", "est", "ers", "er", "ed", "es", "ly", "s" }) do
+      if #w - #e >= 3 and w:sub(-#e) == e and not (e == "s" and w:sub(-2) == "ss") then w = w:sub(1, -#e - 1) break end
+    end
+  end
+  if #w > 3 and w:find("([bdfgmnprt])%1$") then w = w:sub(1, -2) end
+  if #w > 3 and w:sub(-1) == "e" then w = w:sub(1, -2) end
+  if #w > 3 and w:sub(-1) == "y" then w = w:sub(1, -2) .. "i" end
+  return w
+end
+local function wordsOf(s) local out = {} for w in tostring(s or ""):lower():gsub("['`]", ""):gsub("\226\128\153", ""):gmatch("[%w\128-\255]+") do out[#out + 1] = w end return out end
+local function flatOf(v)
+  v = call(v)
+  if type(v) == "table" then local t = {} for i, x in ipairs(v) do t[i] = tostring(plain(type(x) == "table" and (x[2] or x[1]) or x) or "") end return table.concat(t, " ") end
+  return type(plain(v)) == "string" and v or ""
+end
+--- Every thing with its words; made at the first sentence, thrown away with the register.
+function Q.Book()
+  local index = Q.Index()
+  if index.book then return index.book end
+  local ix = { list = {}, df = {}, all = {}, n = 0, called = {}, grow = {} }
+  for o, by in pairs(Q.by) do for _, w in ipairs(wordsOf(by.called)) do ix.called[Q.Stem(w)] = o end end
+  for _, x in ipairs(index) do
+    local d = { x = x, w = {}, name = {} }
+    for f, k in pairs(Q.FIELD) do
+      local v = x.e[f]
+      if f ~= "values" or x.e.takes == "choice" then for _, w in ipairs(wordsOf(f == "name" and x.e.name or v ~= nil and flatOf(v) or "")) do local s = Q.Stem(w) if (d.w[s] or 0) < k then d.w[s] = k end end end
+    end
+    for _, w in ipairs(wordsOf(x.of)) do local s = Q.Stem(w) if (d.w[s] or 0) < Q.FIELD.page then d.w[s] = Q.FIELD.page end end
+    for _, w in ipairs(wordsOf(x.e.name)) do if not Q.SMALL[w] then d.name[Q.Stem(w)] = true end end
+    for s in pairs(d.w) do ix.df[s] = (ix.df[s] or 0) + 1 if x.e.amount then ix.grow[s] = true end end
+    ix.n = ix.n + 1
+    ix.list[ix.n] = d
+  end
+  for s in pairs(ix.df) do if #s >= 4 then ix.all[#ix.all + 1] = s end end
+  index.book = ix
+  return ix
+end
+--- One letter wrong, missing, too many, or two swapped.
+function Q.Near1(a, b)
+  local la, lb = #a, #b
+  if math.abs(la - lb) > 1 or a:sub(1, 1) ~= b:sub(1, 1) then return false end
+  local i = 1
+  while i <= la and a:sub(i, i) == b:sub(i, i) do i = i + 1 end
+  if la > lb then return a:sub(i + 1) == b:sub(i) end
+  if la < lb then return a:sub(i) == b:sub(i + 1) end
+  return a:sub(i + 1) == b:sub(i + 1) or a:sub(i, i) == b:sub(i + 1, i + 1) and a:sub(i + 1, i + 1) == b:sub(i, i) and a:sub(i + 2) == b:sub(i + 2)
+end
+local function terms(ix, line)
+  local out, had, info, before = {}, {}, { missed = {} }, nil
+  local said = wordsOf(line)
+  for i, w in ipairs(said) do if Q.WANTS[w] and not (w == "how" and Q.COUNT[said[i + 1] or ""]) then info.wants = true end end
+  for _, w in ipairs(said) do
+    local s = Q.Stem(w)
+    if Q.OFF[w] then info.off = true elseif Q.ON[w] or w == "on" and before == "turn" then info.on = true end
+    if Q.THIS[w] then info.this = true end
+    if not (Q.SMALL[w] or Q.OFF[w] or Q.ON[w]) and not had[s] then
+      had[s] = true
+      local t = { w = w, as = { [s] = 1 } }
+      if before == "too" or before == "more" or before == "less" or #w > 4 and w:sub(-2) == "er" and #s <= #w - 2 then t.amount = ix.grow[s] end      -- (bigger, too small, wider: a word some number has; "too busy" is none)
+      local df = ix.df[s] or 0
+      if #s >= 4 then for _, o in ipairs(ix.all) do if o ~= s and (o:sub(1, #s) == s or s:sub(1, #o) == o) then t.as[o] = 0.7 df = df + ix.df[o] end end end
+      if df == 0 and #s >= 4 and not ix.called[s] then for _, o in ipairs(ix.all) do if Q.Near1(s, o) then t.as[o] = 0.75 df = df + ix.df[o] end end end
+      t.idf = math.log(1 + ix.n / math.max(df, 1))
+      if ix.called[s] then info.owner, info.said = ix.called[s], w t.idf = t.idf * 0.3 t.owner = true
+      elseif df == 0 then info.missed[#info.missed + 1] = w if info.wants then t.idf = t.idf * 0.6 end end
+      if t.amount and df > 0 then info.amount = true end
+      out[#out + 1] = t
+    end
+    before = w
+  end
+  info.wants = info.wants or info.amount or info.off or info.on
+  info.fact = not info.wants and (Q.FACT[said[1] or ""] or said[1] == "how") and true or nil
+  return out, info
+end
+function Q.Seek(line, max)
+  local ix = Q.Book()
+  local list, info = terms(ix, line)
+  local sum, out, things = 0, {}, 0
+  for _, t in ipairs(list) do sum = sum + t.idf if not t.owner then things = things + 1 end end
+  if things == 0 then return out, info end
+  for i, d in ipairs(ix.list) do
+    local got, name, all, nouns, hit = 0, 0, 0, 0, 0
+    for _, t in ipairs(list) do
+      local best = 0
+      if t.owner and d.x.by == info.owner then best = 1 end
+      if t.amount and d.x.e.amount then best = 0.6 end      -- (any number can get bigger: which one, the other words say)
+      for s, k in pairs(t.as) do local v = (d.w[s] or 0) * k if v > best then best = v end end
+      got = got + best * t.idf
+      if not t.amount and not t.owner then nouns = nouns + 1 if best > 0 then hit = hit + 1 end end
+    end
+    local plainOne = not (d.x.e.sw or d.x.e.takes or d.x.e.amount)
+    if got > 0 and (nouns == 0 or hit > 0) and (not info.fact or plainOne) then
+      for s in pairs(d.name) do all = all + 1 for _, t in ipairs(list) do if t.as[s] then name = name + 1 break end end end
+      local s = got / sum + (all > 0 and 0.15 * name / all or 0)
+      if info.owner and d.x.by ~= info.owner then s = 0 end       -- (they said which: never another one's)
+      if info.amount then s = s + (d.x.e.amount and 0.25 or -0.1) elseif (info.off or info.on) and (d.x.e.sw or d.x.e.takes == "onoff") then s = s + 0.08 end
+      if s >= (info.fact and 0.75 or Q.SURE) then out[#out + 1] = { x = d.x, s = s, i = i } end
+    end
+  end
+  if info.this and not info.owner then                      -- ("this" = what the mouse is on)
+    local here = Q.Here()
+    info.here = here
+    if here then for _, o in ipairs(out) do if o.x.by == here then o.s = o.s + 0.3 end end end
+  end
+  table.sort(out, function(a, b) if a.s ~= b.s then return a.s > b.s end return a.i < b.i end)
+  for i = #out, 1, -1 do if i > (max or 4) or out[i].s < out[1].s - 0.3 then out[i] = nil end end
+  return out, info
+end
+--- That found, as rows every one of our windows can draw: the thing, where it stands, what it is set to, and its key. nil = nothing sure enough.
+local function title(o) local by = Q.by[o] return by and by.title or nil end
+local function pressed(row, fn) return function()
+  if Q.Fight() then row.sub = "Not in a fight." return end
+  local got = call(fn)
+  if row.now then row.right = call(row.now) end
+  Q.Old()
+  if type(got) == "table" and got.text and got.text ~= "" then row.sub = got.text end
+  return got
+end end
+--- The choice that stands in the sentence ("the theme to light").
+local function named(e, line)
+  local low, best = " " .. table.concat(wordsOf(line), " ") .. " ", nil
+  for _, v in ipairs(call(e.values) or {}) do
+    local w = table.concat(wordsOf(v), " ")
+    if w ~= "" and not Q.SMALL[w] and low:find(" " .. w .. " ", 1, true) and (not best or #w > #best[2]) then best = { tostring(v), w } end
+  end
+  return best and best[1]
+end
+function Q.Row(x, line)
+  local e = x.e
+  local at = { title(x.by), type(e.where) == "string" and e.where or nil }
+  local where = at[1] and at[2] and at[1] .. ", " .. at[2] or at[1] or at[2]
+  local tip = type(e.tip) == "table" and e.tip[1] or e.tip
+  local row = { text = e.name, sub = where and where:gsub("^%l", string.upper) or nil, tip = type(tip) == "string" and tip ~= "" and tip or nil, now = e.now }
+  row.right = e.now and call(e.now) or nil
+  local go = e.go and { word = "SHOW", fn = pressed(row, e.go) } or nil
+  if e.sw and e.run then
+    local function word() return call(e.sw) and "TURN OFF" or "TURN ON" end
+    row.act = { word = word() }
+    row.act.fn = pressed(row, function() local got = call(e.run, call(e.sw) and "off" or "on") row.act.word = word() return got end)
+    row.side = go
+  elseif e.by then
+    row.act, row.side = { word = "+", fn = pressed(row, function() return e.by(1) end) }, { word = "-", fn = pressed(row, function() return e.by(-1) end) }
+  elseif e.takes == "choice" and e.run and named(e, line) then
+    local v = named(e, line)
+    row.act, row.side = { word = v:upper(), fn = pressed(row, function() return e.run(v) end) }, go
+  elseif e.takes == "player" and e.run then
+    local who = plain(ask(G("UnitIsPlayer"), "target")) == true and plain(ask(G("GetUnitName") or G("UnitName"), "target", false)) or nil
+    if type(who) == "string" and who ~= "" then row.sub, row.act, row.side = "Your target: " .. who, { word = e.verb or "DO IT", fn = pressed(row, function() return e.run(who) end) }, go
+    else row.sub, row.act = e.how or "Target them first, then ask again.", go end
+  else row.act = go or e.run and CARE[e.care or ""] and { word = "OPEN", fn = pressed(row, e.run) } or nil end
+  return row
+end
+function Q.Answer(line, sure, max)
+  if Q.Fight() then return nil end
+  local found, info = Q.Seek(line, max)
+  if not found[1] or found[1].s < (sure or Q.SURE) then      -- (which addon it is about is known, the thing is not: its settings, and it says so)
+    local by = not sure and info.owner and Q.by[info.owner]
+    if by and by.go then return { s = 0, text = "I don't find that one. All of them stand here:", rows = { { text = (by.title or info.owner):gsub("^%l", string.upper), sub = "Its settings", act = { word = "SHOW", fn = function() return call(by.go) end } } } }, info end
+    return nil, info
+  end
+  local rows = {}
+  for _, f in ipairs(found) do
+    local row = Q.Row(f.x, line)
+    if row.act or f.x.e.how then rows[#rows + 1] = row end     -- (what has no key of its own is no answer here)
+  end
+  if #rows == 0 then return nil, info end
+  return { rows = rows, s = found[1].s, text = #rows == 1 and "Here it is." or "One of these:" }, info
+end
+--- Whose window the mouse is on: its owner's name, and the frame. (Asked only when somebody says "this".)
+function Q.Here()
+  local foci = ask(G("GetMouseFoci"))
+  local f = type(foci) == "table" and foci[1] or ask(G("GetMouseFocus"))
+  local first = f
+  for _ = 1, 25 do
+    if type(f) ~= "table" or ask(f.IsForbidden, f) == true then return nil end
+    local n = plain(ask(f.GetName, f))
+    if type(n) == "string" then for o, by in pairs(Q.by) do if by.root and n:sub(1, #by.root) == by.root then return o, first end end end
+    f = ask(f.GetParent, f)
+  end
+end
+
 ------------------------------------------------------------------------------------------------------------ one answer for all --
 Q.holds = Q.holds or {}
 local function saidIn(o)
@@ -275,9 +479,9 @@ function Q.Fill(typed, max)
   -- (b) what is called so
   local words, list = trim(low), {}
   for _, x in ipairs(index) do
-    local at = begins(x.low, words)
+    local at = not x.quiet and begins(x.low, words) or nil
     local by
-    if not at then for _, a in ipairs(x.e.also or {}) do if a:lower():sub(1, #words) == words then at, by = 2, a break end end end
+    if not at and not x.quiet then for _, a in ipairs(x.e.also or {}) do if a:lower():sub(1, #words) == words then at, by = 2, a break end end end
     if at and not (x.low == words and (not x.e.takes or head == x)) then list[#list + 1] = { x = x, at = at, by = by, s = score(b.did, x.id) } end
   end
   table.sort(list, function(p, q)
@@ -314,7 +518,8 @@ function Q.Read(line)
   if low == "" then return nil end
   local best, rest
   for _, x in ipairs(Q.Index()) do
-    if low == x.low then
+    if x.quiet then                                         -- (an app: its own window opens it)
+    elseif low == x.low then
       if not x.e.takes then return x end
       best, rest = best or x, rest or ""
     elseif x.e.takes and low:sub(1, #x.low + 1) == x.low .. " " and (not best or rest == "" or #x.low > #best.low) then best, rest = x, low:sub(#x.low + 2) end

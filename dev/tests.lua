@@ -1523,8 +1523,38 @@ do
   Q.Index() local t0 = os.clock() for _ = 1, 50 do Q.Fill("invite per") Q.Fill("set") end
   ok((os.clock() - t0) / 100 < 0.02, "a letter costs little", (os.clock() - t0) / 100)
   Q.Rest() ok(Q.index == nil and Q.lists == nil, "nobody types: nothing is kept")
+  -- A SENTENCE FINDS THE THING IT MEANS, by the words the thing carries (Arn: "engine not individaul saved questions")
+  Q.by, Q.holds = {}, {} local size, on, went, marked, foci = 1, true, nil, nil, nil
+  _G.GetMouseFoci = function() return foci end
+  Q.Sign{ owner = "BiSBox", order = 10, title = "the boxes", called = "frames box healing", root = "BiSBox", go = function() went = "all" return { text = "", gone = true } end, list = function() return {
+    { key = "hot", name = "Heals over time", where = "Buffs", tip = "Which one of yours runs out first.", things = function() return { "Riptide", "Renew" } end, takes = "onoff", care = "press", sw = function() return on end, now = function() return on and "on" or "off" end, run = function(v) on = v == "on" return { text = "Heals over time: " .. v .. "." } end, go = function() went = "hot" return { text = "", gone = true } end },
+    { key = "size", name = "Size", tip = "Everything together.", words = "bigger smaller scale", amount = true, now = function() return size .. "" end, by = function(n) size = size + n end },
+    { key = "colour", name = "Health colour", takes = "choice", values = { "Class", "Calm" }, care = "press", run = function(v) went = v end, go = function() went = "colour" end },
+    { key = "boss", name = "Boss warnings", tip = "Lights up whoever is next.", takes = "onoff", sw = function() return true end, run = function() end } } end }
+  Q.Sign{ owner = "BiSTel", order = 20, title = "the phone", called = "phone", root = "BiSTel", list = function() return {
+    { key = "size", name = "Phone size", words = "bigger smaller", amount = true, now = function() return "100%" end, by = function() end }, { key = "app", name = "Rivals", quiet = true, go = function() went = "rivals" end },
+    { key = "rival", name = "Mark a rival", quiet = true, takes = "player", care = "press", verb = "MARK", words = "enemy", how = "Target them first.", run = function(who) marked = who end, go = function() went = "rivals" end } } end }
+  local function top(line) local r = Q.Seek(line)[1] return r and r.x.by .. ":" .. r.x.e.key end
+  ok(top("how do i show riptide on the frames") == "BiSBox:hot", "how do i show riptide on the frames", top("how do i show riptide on the frames")) ok(top("how do i mark a rival") == "BiSTel:rival", "how do i mark a rival", top("how do i mark a rival"))
+  ok(top("whats the colour of helth") == "BiSBox:colour", "one letter wrong", top("whats the colour of helth")) ok(top("turn off the warning when a boss does something") == "BiSBox:boss", "other words round it")
+  for _, l in ipairs({ "what is the meaning of life", "how do i", "the", "why did we wipe", "sell my old boots", "" }) do ok(Q.Answer(l) == nil, "nothing sure enough: nothing is said: " .. l) end
+  ok(Q.Answer("is the boss warnings thing dead") == nil, "a fact is no switch") ok(top("the wallpaper is too big") == nil, "bigger alone is not what they named", top("the wallpaper is too big")) ok(top("the frames are too busy") == nil, "busy is no size", top("the frames are too busy")) ok(Q.Answer("rivals") ~= nil, "a page may answer")
+  -- "this" = what the mouse is on
+  local function frame(name, parent) return { GetName = function() return name end, GetParent = function() return parent end, IsForbidden = function() return false end } end
+  foci = { frame(nil, frame("BiSTelPhone")) } ok(Q.Here() == "BiSTel" and top("how can i make this bigger") == "BiSTel:size", "how can i make this bigger, the mouse on the phone")
+  foci = { frame(nil, frame("BiSBoxGrid")) } ok(top("how can i make this bigger") == "BiSBox:size" and top("this is too small") == "BiSBox:size", "the mouse on the boxes") foci = {} ok(#Q.Seek("how can i make this bigger") == 2, "on nothing: both") foci = nil
+  ok(top("make the phone bigger") == "BiSTel:size" and #Q.Seek("make the phone bigger") == 1, "said which: only that one")
+  -- the rows, and their keys
+  local a = Q.Answer("how do i show riptide on the frames") local r = a.rows[1]
+  ok(r.text == "Heals over time" and r.sub == "The boxes, Buffs" and r.right == "on" and r.act.word == "TURN OFF" and r.side.word == "SHOW", "the setting, where it stands, what it is, its key", r.sub)
+  r.act.fn() ok(on == false and r.right == "off" and r.act.word == "TURN ON" and r.sub == "Heals over time: off.", "a press, and the row says so") fight = true r.act.fn() ok(on == false and r.sub == "Not in a fight." and Q.Answer("riptide on the frames") == nil, "never in a fight") fight = false ok(r.side.fn().gone and went == "hot", "or there")
+  a = Q.Answer("make the frames bigger") a.rows[1].act.fn() ok(size == 2 and a.rows[1].right == "2", "a number: one more") a.rows[1].side.fn() ok(size == 1, "and one less")
+  a = Q.Answer("health colour to calm") ok(a.rows[1].act.word == "CALM", "the choice that was said", a.rows[1].act.word) a.rows[1].act.fn() ok(went == "Calm", "set") ok(Q.Answer("health colour").rows[1].act.word == "SHOW", "none said: its page")
+  a = Q.Answer("how do i mark a rival") ok(a.rows[1].act.word == "MARK" and a.rows[1].sub == "Your target: Thalgrim Stone", "on your target", a.rows[1].sub) a.rows[1].act.fn() ok(marked == "Thalgrim Stone", "marked") local was = _G.UnitIsPlayer _G.UnitIsPlayer = function() return false end ok(Q.Answer("how do i mark a rival").rows[1].sub == "Target them first.", "nobody there: it says how") _G.UnitIsPlayer = was
+  a = Q.Answer("the frames look like a potato") ok(a.rows[1].act.word == "SHOW" and a.text:find("don't find", 1, true) and a.rows[1].act.fn().gone and went == "all", "which addon, but not what: its settings, and it says so")
+  ok(#Q.Fill("riv") == 0 and Q.Read("rivals") == nil, "an app is not offered letter by letter") _G.GetMouseFoci = nil
   -- one answer for every addon
-  Q.holds = {} local one, two, heard = {}, {}, {}
+  Q.by, Q.holds = {}, {} local one, two, heard = {}, {}, {}
   ok(Q.Hold("A") == nil and Q.Said("keep") == nil, "nobody lends a table: nothing was said")
   Q.Hold("A", function() return one end, function(w, on) heard[#heard + 1] = w .. tostring(on) end) Q.Hold("early", function() return nil end)
   ok(Q.Said("keep") == nil and next(one) == nil, "never asked, and a look writes nothing")
