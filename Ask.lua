@@ -395,10 +395,10 @@ function Q.Row(x, line)
     row.more, row.less = { word = "+", fn = pressed(row, function() return e.by(1) end) }, { word = "-", fn = pressed(row, function() return e.by(-1) end) }
   elseif e.takes == "choice" and e.run and named(e, line) then
     local v = named(e, line)
-    row.act, row.side = { word = v:upper(), fn = pressed(row, function() return e.run(v) end) }, go
+    row.act = { word = v:upper(), fn = pressed(row, function() return e.run(v) end) }      -- (one key: with SHOW beside it the windows drew SHOW alone)
   elseif e.takes == "player" and e.run then
     local who = plain(ask(G("UnitIsPlayer"), "target")) == true and plain(ask(G("GetUnitName") or G("UnitName"), "target", false)) or nil
-    if type(who) == "string" and who ~= "" then row.sub, row.act, row.side = "Your target: " .. who, { word = e.verb or "DO IT", fn = pressed(row, function() return e.run(who) end) }, go
+    if type(who) == "string" and who ~= "" then row.sub, row.act = "Your target: " .. who, { word = e.verb or "DO IT", fn = pressed(row, function() return e.run(who) end) }
     else row.sub, row.act = e.how or "Target them first, then ask again.", go end
   else row.act = go or e.run and CARE[e.care or ""] and { word = "OPEN", fn = pressed(row, e.run) } or nil end
   return row
