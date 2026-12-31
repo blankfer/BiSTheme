@@ -5341,17 +5341,30 @@ end)()
   typed("griefer") ok(e.ghost.text == " alerts ", "and any other thing", e.ghost.text) e.scripts.OnTabPressed(e) D.Paint()
   ok(line() == "Griefer alerts " and alerts and row("off"), "then what can stand behind it", line())
   e.scripts.OnArrowPressed(e, "DOWN") D.Paint() ok(row("on").lit and not row("off").lit, "the arrows") e.scripts.OnArrowPressed(e, "DOWN") D.Paint() ok(row("off").lit and not row("on").lit and e.ghost.text == "off", "one further", e.ghost.text)
-  e.scripts.OnEnterPressed(e) D.Paint() ok(line() == "Griefer alerts off" and alerts == true and D.page == "home", "Enter on an offer only writes it") ok(not e.ghost.shown, "nothing left to finish")
-  e.scripts.OnEnterPressed(e) D.Paint() ok(alerts == false and row("Griefer alerts: off."), "Enter on the whole line does it", tostring(alerts))
+  local jobs, keepT = {}, _G.C_Timer _G.C_Timer = { After = function(s, fn) jobs[#jobs + 1] = { s, fn } end }
+  local function later() local l = jobs jobs = {} for _, j in ipairs(l) do j[2]() end D.Paint() return l[1] and l[1][1] end
+  e.scripts.OnTabPressed(e) D.Paint() ok(line() == "Griefer alerts off" and alerts == true and D.page == "home", "Tab only writes it") ok(not e.ghost.shown, "nothing left to finish")
+  e.scripts.OnEnterPressed(e) D.Paint() ok(alerts == false and row("Griefer alerts: off."), "Enter on the whole line does it", tostring(alerts)) alerts = true
+  typed("griefer alerts ") e.scripts.OnArrowPressed(e, "UP") D.Paint() ok(row("off").lit, "stood on") e.scripts.OnEnterPressed(e) D.Paint() ok(alerts == false and row("Griefer alerts: off."), "Enter on an offer that is all there is to say: done, no second Enter", tostring(alerts))
   D.fight = true D.Paint() ok(row("Griefer alerts: off.") and not row("Griefer alerts: off.").act, "in a fight there is no UNDO: nothing is switched there") D.fight = nil D.Paint()
   click(row("Griefer alerts: off.")) D.Paint() ok(alerts == true and line() == "" and D.appFind == nil, "UNDO")
+  typed("gripb") later() ok(line() == "gripb" and D.appFind == "gripb", "the answer before it is long gone: what you type now stays", line())
+  typed("griefer alerts off") e.scripts.OnEnterPressed(e) D.Paint() ok(row("Griefer alerts: off."), "said") ok(later() == D.FIND.UNDO and D.FIND.UNDO > D.FIND.SHOWN and line() == "" and D.appFind == nil and not row("Griefer alerts: off."), "with an UNDO it stands longer, then home by itself", line()) alerts = true
   typed("marks cross") e.scripts.OnEnterPressed(e) ok(mode == 2, "a choice by its name")
   typed("wipe") ok(not row("Wipe it all"), "a row that only does something is not offered") typed("keep for") e.scripts.OnEnterPressed(e) ok(D.page == "set:BiSFd:riv", "a row that keeps itself off the line: its page", D.page) typed("farthest") e.scripts.OnEnterPressed(e) ok(D.page == "set:BiSFd:riv", "a number: its page", D.page)
-  typed("rivals sett") click(row("Rivals settings")) D.Paint() ok(line() == "Rivals settings" and D.page == "home", "a click only writes it") e.scripts.OnEnterPressed(e) ok(D.page == "set:BiSFd:riv" and D.appFind == nil, "its settings page")
+  typed("rivals sett") click(row("Rivals settings")) ok(D.page == "set:BiSFd:riv" and D.appFind == nil, "one click: its settings page", D.page)
   typed("gripbook ") ok(not row("Gripbook gripbook") and not row("Gripbook settings"), "no page twice") typed("gripbook tw") e.scripts.OnTabPressed(e) e.scripts.OnEnterPressed(e) ok(D.page == "BiSFd:grip" and D.defs["BiSFd:grip"].tab == 2, "a page inside an app", D.page)
   typed("invite gri") ok(row("Grisela Holt") and #invited == 0, "a name") e.scripts.OnTabPressed(e) D.Paint() ok(line() == "Invite Grisela Holt" and #invited == 0, "written", line()) e.scripts.OnEnterPressed(e) D.Paint() ok(invited[1] == "Grisela Holt" and row("Asked Grisela Holt into your group."), "and asked, by your Enter")
+  -- Arn, 31 Dec: "i click the box and its left at theis window then i have to click enter after i click enter it stays at this window"
+  jobs = {} typed("invite kes") click(row("Kestra Dawn")) D.Paint() ok(#invited == 2 and invited[2] == "Kestra Dawn" and row("Asked Kestra Dawn into your group."), "one click on the name asks them", tostring(invited[2]))
+  ok(later() == D.FIND.SHOWN and line() == "" and D.appFind == nil and not row("Asked Kestra Dawn into your group.") and D.page == "home", "two seconds later home is back by itself", line())
+  typed("invit") click(row("Invite")) D.Paint() ok(line() == "Invite " and #invited == 2 and row("Grisela Holt"), "half a line waits for its name", line())
+  do local real = _G.C_PartyInfo.InviteUnit _G.C_PartyInfo.InviteUnit = function() error("no") end jobs = {} typed("invite kes") click(row("Kestra Dawn")) D.Paint() ok(row("Invite did not answer.") and #jobs == 0, "what did not work stays there") _G.C_PartyInfo.InviteUnit = real table.remove(invited) end
+  T.Ask.Sign{ owner = "BiSTx", order = 90, title = "x", list = function() return { { key = "ad", name = "Gridad", about = "send it", care = "press", run = function() error("only by Enter") end } } end } typed("grida") click(row("Gridad")) D.Paint() ok(line() == "Gridad" and row("Gridad did not answer.") == nil, "a bare command is written first: it may send something", line())
+  ok(D.FindWhole({ value = "all", x = { e = {} } }) and not D.FindWhole({ value = "all", x = { e = { written = true } } }), "an entry that says so is written first, whatever stands behind it") T.Ask.by.BiSTx = nil T.Ask.Old()
   typed("invite nobody") e.scripts.OnEnterPressed(e) ok(#invited == 1, "nobody called that: nobody asked")
   typed("zzz") ok(row("Nothing is called that."), "it says when there is nothing")
+  _G.C_Timer = keepT
   -- with somebody to ask behind it
   D.Register{ owner = "BiSFd", key = "ask", name = "Ask it", icon = "?", hidden = true, page = { rows = function() return {} end } }
   D.Brain{ id = "BiSFd:ask", hint = "search or ask", by = "powered by X", ask = function(w) asked[#asked + 1] = w end }
