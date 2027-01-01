@@ -1435,5 +1435,167 @@ do
   BiSTheme = mainT
 end
 
+-- WHAT CAN BE ASKED (Ask.lua, 30 Dec 2026)
+do
+  local keep = {}
+  for _, k in ipairs({ "UnitName", "GetUnitName", "UnitIsPlayer", "GetNumGroupMembers", "IsInRaid", "UnitIsConnected", "GetNumGuildMembers", "GetGuildRosterInfo", "C_FriendList", "InCombatLockdown", "issecretvalue", "time", "C_Container", "C_Item" }) do keep[k] = rawget(_G, k) end
+  local had = BiSTheme.Ask
+  BiSTheme.Ask, BiSTheme.ASK_MINOR = nil, nil
+  assert(loadfile("Ask.lua"))()
+  local Q, SECRET, wall, fight = BiSTheme.Ask, {}, 86400 * 100, false
+  _G.issecretvalue = function(v) return v == SECRET end
+  _G.time = function() return wall end
+  _G.InCombatLockdown = function() return fight end
+  _G.UnitName = function(u) return u == "player" and "Oswin Vale" or u == "target" and "Thalgrim Stone" or u == "party1" and "Kestra Dawn" end
+  _G.GetUnitName = _G.UnitName
+  _G.UnitIsPlayer = function() return true end
+  _G.GetNumGroupMembers, _G.IsInRaid, _G.UnitIsConnected = function() return 2 end, function() return false end, function() return true end
+  local reads, guild = 0, { { "Kestra Dawn", true }, { "Kester Brook-Realm", false }, { SECRET, true }, { "Wilma Thorne", true }, { "Oswin Vale", true } }
+  _G.GetNumGuildMembers = function() return #guild end
+  _G.GetGuildRosterInfo = function(i) reads = reads + 1 return guild[i][1], nil, nil, nil, nil, nil, nil, nil, guild[i][2] end
+  _G.C_FriendList = { GetNumFriends = function() return 1 end, GetFriendInfoByIndex = function() return { name = "Kendrick Moss", connected = true } end }
+  local did, armed = {}, nil
+  local function run(key) return function(v) did[#did + 1] = key .. (v and " " .. v or "") return { text = key .. " done" } end end
+  local entries = {
+    { key = "invite", name = "Invite", about = "somebody into your group", takes = "player", care = "press", run = run("invite") },
+    { key = "message", name = "Message", takes = "player", run = run("message") },               -- (no care: ask, so never out of a line)
+    { key = "alerts", name = "Griefer alerts", of = "Rivals", about = function() return "it is on" end, takes = "onoff", care = "press", run = run("alerts") },
+    { key = "theme", name = "Theme", takes = "choice", values = { "Glass", "Cards" }, care = "press", run = run("theme") },
+    { key = "sell", name = "Sell", also = { "vend" }, takes = "item" },
+    { key = "wipe", name = "Forget everything", care = "never", run = run("wipe") },
+    { key = "nav", name = "Nav settings", care = "free", run = run("nav") },
+  }
+  ok(Q.Sign({}) == nil and Q.Kind("x", {}) == nil, "nothing handed in, nothing taken")
+  ok(Q.Sign{ owner = "A", order = 10, list = function() return entries end }, "handed in")
+  local function first(typed, i) local x = Q.Fill(typed)[i or 1] return x and x.line end
+  local function all(typed) local t = {} for _, x in ipairs(Q.Fill(typed, 20)) do t[#t + 1] = x.line end return table.concat(t, "|") end
+  ok(#Q.Fill("") == 0 and #Q.Fill("   ") == 0, "nothing typed: nothing")
+  ok(first("inv") == "Invite " and Q.Fill("inv")[1].more and Q.Fill("inv")[1].at == 1 and Q.Fill("inv")[1].to == 3, "a command, and a blank behind it: it wants a name")
+  ok(first("al") == "Griefer alerts ", "a later word of it", first("al"))
+  ok(all("lert") == "" and all("ite") == "", "never inside a word", all("lert"))
+  ok(all("somebody") == "", "never what is only said about it")
+  ok(first("vend") == "Sell " and Q.Fill("vend")[1].at == nil, "its other name")
+  ok(not all("f"):find("Forget") and Q.Read("Forget everything") == nil and Q.Do("Forget everything") == nil and #did == 0, "what must never be done from a line does not exist")
+  ok(all("invite k") == "Invite Kestra Dawn|Invite Kendrick Moss|Invite Kester Brook", "names: the group, a friend, away last; no realm", all("invite k"))
+  ok(Q.Fill("invite k")[3].away and Q.Fill("invite k")[3].sub == "your guild, not online", "and it says so", Q.Fill("invite k")[3].sub)
+  ok(all("invite th") == "Invite Thalgrim Stone|Invite Wilma Thorne", "a surname too, after a first name", all("invite th"))
+  ok(not all("invite "):find("Oswin") and #Q.Fill("invite ", 20) == 5, "not you, nobody twice, no hidden name", all("invite "))
+  local r0 = reads all("invite ke") all("invite kes") ok(reads == r0, "the guild is read once")
+  now = now + 31 all("invite ke") ok(reads == r0 + 5, "and again after a while")
+  ok(all("kes") == "Invite Kestra Dawn|Message Kestra Dawn", "a name first: what can be done with them, only who is there", all("kes"))
+  local x = Q.Fill("kes")[1] ok(x.at == 8 and x.to == 10, "the typed letters are shown", x.at)
+  ok(all("griefer alerts o") == "Griefer alerts on|Griefer alerts off", "on or off") ok(all("griefer alerts on") == "", "whole: nothing more to offer", all("griefer alerts on"))
+  ok(all("theme c") == "Theme Cards", "a choice of its own names")
+  ok(Q.Fill("nav settings")[1] == nil and #did == 0, "offering never does a thing")
+  -- the whole line
+  ok(Q.Do("invite kestra") == nil and #did == 0, "half a name is nobody: nothing is guessed")
+  ok(Q.Do("INVITE  kestra dawn").text == "invite done" and did[1] == "invite Kestra Dawn", "a whole one", did[1])
+  ok(Q.Do("message kestra dawn") == nil and #did == 1, "whoever does not say it is harmless is not run from a line")
+  ok(Q.Do("griefer alerts maybe") == nil and Q.Do("griefer alerts OFF") and did[2] == "alerts off", "a switch") ok(Q.Do("Nav Settings") and did[3] == "nav", "a page")
+  ok(Q.Do("sell") == nil and Q.Do("something else") == nil, "its owner answers, or nobody")
+  fight = true ok(Q.Do("nav settings").text == "Not in a fight." and #did == 3 and #Q.Fill("inv") == 0, "nothing in a fight") fight = false
+  -- it learns what you use
+  Q.own = nil
+  local w = Q.Fill("invite wil")[1] Q.Took(w.x, w.value, 1)
+  ok(first("invite ") == "Invite Wilma Thorne", "whom you use most comes first", first("invite "))
+  Q.FIRST = "near" ok(first("invite ") == "Invite Thalgrim Stone", "or who is closest, if you want that") Q.FIRST = "used"
+  local g = Q.own.who["wilma thorne"] ok(g[1] == 1 and g[2] == 100, "a number and a day, nothing else")
+  wall = wall + 14 * 86400 Q.Took(w.x, w.value, 1) ok(math.abs(Q.own.who["wilma thorne"][1] - 1.5) < 0.001, "half of it is gone in two weeks", Q.own.who["wilma thorne"][1])
+  for i = 1, 150 do Q.Took(w.x, "Person " .. i, 1) end local many = 0 for _ in pairs(Q.own.who) do many = many + 1 end ok(many == Q.PEOPLE, "never more than so many", many)
+  Q.Forget() ok(next(Q.own.who) == nil and next(Q.own.did) == nil, "forgotten")
+  -- two of one name; the same thing known twice
+  Q.Sign{ owner = "B", order = 20, list = { { key = "alerts2", name = "Griefer alerts", of = "Guild", takes = "onoff" }, { key = "invite", name = "Invite", takes = "player" } } }
+  ok(all("rivals g") == "Rivals griefer alerts " and all("guild g") == "Guild griefer alerts ", "two of one name carry their owner's", all("rivals g") .. "/" .. all("guild g"))
+  local inv = 0 for _, e in ipairs(Q.Index()) do if e.low == "invite" then inv = inv + 1 end end ok(inv == 1 and all("invite wil") == "Invite Wilma Thorne", "one thing stands there once", inv)
+  -- somebody else's error; what cannot be listed
+  Q.Sign{ owner = "C", list = function() error("theirs") end } local eh = rawget(_G, "geterrorhandler") _G.geterrorhandler = nil ok(first("inv") == "Invite ", "a broken list is nobody else's trouble") _G.geterrorhandler = eh
+  Q.Kind("place", { owner = "A", find = function(s) return s == "ever" and { { "Everlook", sub = "Winterspring" } } or {} end })
+  entries[#entries + 1] = { key = "go", name = "Go to", takes = "place", care = "free", run = run("go") } Q.Old()
+  ok(all("go to ever") == "Go to Everlook" and Q.Fill("go to ever")[1].sub == "Winterspring", "places are asked with the words", all("go to ever"))
+  Q.Kind("place", { owner = "B", values = function() return { { "Everlook", sub = "a town" } } end })
+  local two = Q.Fill("go to ever") ok(#two == 1 and two[1].sub == "a town", "one place from two who know it: once", #two)
+  ok(Q.Do("go to nowhere land") == nil, "a place nobody knows") entries[#entries].any = true ok(Q.Do("go to nowhere land").text == "go done" and did[#did] == "go nowhere land", "unless anything may stand there", did[#did])
+  -- a name and nothing else (Arn typed "badlands")
+  do
+    local n = #did
+    ok(Q.Do("everlook").text == "go done" and did[#did] == "go Everlook" and Q.Do("The Everlook!") and did[#did] == "go Everlook", "a place alone: there is one thing to do with it", did[#did])
+    ok(Q.Do("ever") == nil and Q.Do("nowhere land") == nil and Q.Do("the") == nil and #did == n + 2, "half a name, or nobody's: nothing is guessed")
+    ok(Q.Do("kestra dawn") == nil and Q.Bare("kestra dawn") == nil and #did == n + 2, "a person alone: several things could be meant, none is done")
+    ok(all("everl") == "Go to Everlook" and Q.Fill("everl")[1].at == 7 and Q.Fill("everl")[1].to == 11 and all("ev") == "", "offered while it is typed, from three letters", all("everl"))
+    local e = entries[#entries]
+    e.care = "press" Q.Old() ok(Q.Do("everlook") == nil and all("everl") == "", "what is not free wants its own words") e.care = "free"
+    entries[#entries + 1] = { key = "map", name = "Show", takes = "place", care = "free", run = run("show") } Q.Old() ok(Q.Do("everlook") == nil, "two things to do with a place: neither is guessed") entries[#entries] = nil Q.Old()
+    ok(Q.Called("place", "the EVERLOOK") == "Everlook" and Q.Called("place", "everl") == nil and Q.Called("place", "") == nil, "the name as it is written")
+  end
+  -- 505 entries, 500 people: cheap enough for every letter
+  local big, folk = {}, {}
+  for i = 1, 505 do big[i] = { key = "k" .. i, name = "Setting number " .. i, takes = i % 2 == 0 and "onoff" or nil } end
+  for i = 1, 500 do folk[i] = { "Person" .. i .. " Name", true } end
+  guild = folk Q.Sign{ owner = "D", order = 90, list = big }
+  Q.Index() local t0 = os.clock() for _ = 1, 50 do Q.Fill("invite per") Q.Fill("set") end
+  ok((os.clock() - t0) / 100 < 0.02, "a letter costs little", (os.clock() - t0) / 100)
+  Q.Rest() ok(Q.index == nil and Q.lists == nil, "nobody types: nothing is kept")
+  -- A SENTENCE FINDS THE THING IT MEANS, by the words the thing carries (Arn: "engine not individaul saved questions")
+  Q.by, Q.holds = {}, {} local size, on, went, marked, foci = 1, true, nil, nil, nil
+  _G.GetMouseFoci = function() return foci end
+  Q.Sign{ owner = "BiSBox", order = 10, title = "the boxes", called = "frames box healing", root = "BiSBox", go = function() went = "all" return { text = "", gone = true } end, list = function() return {
+    { key = "hot", name = "Heals over time", where = "Buffs", tip = "Which one of yours runs out first.", things = function() return { "Riptide", "Renew" } end, takes = "onoff", care = "press", sw = function() return on end, now = function() return on and "on" or "off" end, run = function(v) on = v == "on" return { text = "Heals over time: " .. v .. "." } end, go = function() went = "hot" return { text = "", gone = true } end },
+    { key = "size", name = "Size", tip = "Everything together.", words = "bigger smaller scale", amount = true, now = function() return size .. "" end, by = function(n) size = size + n end },
+    { key = "colour", name = "Health colour", now = function() return "Class" end, takes = "choice", values = { "Class", "Calm" }, care = "press", run = function(v) went = v end, go = function() went = "colour" end },
+    { key = "boss", name = "Boss warnings", tip = "Lights up whoever is next.", takes = "onoff", sw = function() return true end, run = function() end } } end }
+  Q.Sign{ owner = "BiSTel", order = 20, title = "the phone", called = "phone", root = "BiSTel", list = function() return {
+    { key = "size", name = "Phone size", words = "bigger smaller", amount = true, now = function() return "100%" end, by = function() end }, { key = "app", name = "Rivals", quiet = true, go = function() went = "rivals" end },
+    { key = "rival", name = "Mark a rival", quiet = true, takes = "player", care = "press", verb = "MARK", words = "enemy", how = "Target them first.", run = function(who) marked = who end, go = function() went = "rivals" end } } end }
+  local function top(line) local r = Q.Seek(line)[1] return r and r.x.by .. ":" .. r.x.e.key end
+  ok(top("how do i show riptide on the frames") == "BiSBox:hot", "how do i show riptide on the frames", top("how do i show riptide on the frames")) ok(top("how do i mark a rival") == "BiSTel:rival", "how do i mark a rival", top("how do i mark a rival"))
+  ok(top("whats the colour of helth") == "BiSBox:colour", "one letter wrong", top("whats the colour of helth"))
+  -- WRONG ANSWERS a fresh reader found (30 Dec, the night's look back): one word out of an explanation, "whats", "my", a key with nobody behind it
+  ok(top("which one of them") == nil and top("everything") == nil, "a word that stands only in an explanation is no reason", tostring(top("which one of them")) .. " " .. tostring(top("everything")))
+  ok(top("whats my health colour") == nil and Q.Answer("whats my hot") == nil, "what is MY ...: a number is asked for, no setting and no meaning", top("whats my health colour")) ok(Q.Answer("whats a hot").text == "In this game:", "whats a hot: its meaning")
+  ok(top("who runs out first") ~= "BiSBox:hot", "a question for a person is no switch", top("who runs out first"))
+  do local r = Q.Row({ by = "BiSTel", e = { key = "off", name = "Turn off", takes = "toolon", care = "press", run = function(n) return n:lower() end } }, "turn off a tool") ok(r.act == nil, "a thing that wants a name has no key without one") r = Q.Row({ by = "BiSTel", e = { key = "go", name = "Go to", takes = "place", any = true, care = "free", run = function() end } }, "go") ok(r.act ~= nil, "unless anything may stand there") end ok(top("turn off the warning when a boss does something") == "BiSBox:boss", "other words round it")
+  for _, l in ipairs({ "what is the meaning of life", "how do i", "the", "why did we wipe", "sell my old boots", "" }) do ok(Q.Answer(l) == nil, "nothing sure enough: nothing is said: " .. l) end
+  do -- "log out" (the probe, 31 Dec 2026): two words that are one term; "log" alone is something else
+    local all = Q.Index
+    local with = { { by = "BiSTel", e = { key = "wflog", name = "Windfury log", go = function() end } } }
+    for _, x in ipairs(all()) do with[#with + 1] = x end
+    local book = Q.book Q.Index = function() return with end Q.book = nil
+    ok(Q.MEANS.logout ~= nil and #Q.Seek("log out") == 0 and #Q.Seek("how do i log out") == 0, "log out: no log", top("log out")) ok(top("windfury log") == "BiSTel:wflog", "the log by its name is still found", top("windfury log"))
+    Q.Index = all Q.book = book
+  end
+  ok(Q.Answer("is the boss warnings thing dead") == nil, "a fact is no switch") ok(top("the wallpaper is too big") == nil, "bigger alone is not what they named", top("the wallpaper is too big")) ok(top("the frames are too busy") == nil, "busy is no size", top("the frames are too busy")) ok(Q.Answer("rivals") ~= nil, "a page may answer")
+  -- "this" = what the mouse is on
+  local function frame(name, parent) return { GetName = function() return name end, GetParent = function() return parent end, IsForbidden = function() return false end } end
+  foci = { frame(nil, frame("BiSTelPhone")) } ok(Q.Here() == "BiSTel" and top("how can i make this bigger") == "BiSTel:size", "how can i make this bigger, the mouse on the phone")
+  foci = { frame(nil, frame("BiSBoxGrid")) } ok(top("how can i make this bigger") == "BiSBox:size" and top("this is too small") == "BiSBox:size", "the mouse on the boxes") foci = {} ok(#Q.Seek("how can i make this bigger") == 2, "on nothing: both") foci = nil
+  ok(top("make the phone bigger") == "BiSTel:size" and #Q.Seek("make the phone bigger") == 1, "said which: only that one")
+  -- plain words, or explained (Arn: "we describe what each term means so the finder can find")
+  ok(top("show my hots") == "BiSBox:hot", "the term finds the plain words", top("show my hots")) Q.Sign{ owner = "BiSTerm", order = 30, list = function() return { { key = "vip", name = "Pin a VIP", takes = "onoff", sw = function() return true end, run = function() end }, { key = "zz", name = "ZZX mode", go = function() end } } end }
+  ok(top("somebody important first") == "BiSTerm:vip", "plain words find the term", top("somebody important first")) ok(Q.Unexplained()[1] == "ZZX (ZZX mode)" and #Q.Unexplained() == 1, "a short word nobody explained is told", table.concat(Q.Unexplained(), "/")) Q.Means{ zzx = "a mode for tests" } ok(#Q.Unexplained() == 0, "until it is")
+  ok(Q.Answer("what is a proc").rows[1].sub:find("stronger", 1, true) and Q.Answer("what does vip mean").rows[1].text == "VIP" and Q.Answer("what is a potato") == nil, "what a term means") Q.by.BiSTerm = nil Q.Old()
+  -- the rows, and their keys
+  local a = Q.Answer("how do i show riptide on the frames") local r = a.rows[1]
+  ok(r.text == "Heals over time" and r.sub == "The boxes, Buffs" and r.right == "on" and r.act.word == "TURN OFF" and r.side.word == "SHOW", "the setting, where it stands, what it is, its key", r.sub)
+  ok(r.sw == true, "drawn as a switch") r.act.fn() ok(on == false and r.sw == false and r.right == "off" and r.act.word == "TURN ON" and r.sub == "Heals over time: off.", "a press, and the row says so") fight = true r.act.fn() ok(on == false and r.sub == "Not in a fight." and Q.Answer("riptide on the frames") == nil, "never in a fight") fight = false ok(r.side.fn().gone and went == "hot", "or there")
+  a = Q.Answer("make the frames bigger") a.rows[1].more.fn() ok(size == 2 and a.rows[1].right == "2" and a.rows[1].act == nil, "a number: one more") a.rows[1].less.fn() ok(size == 1, "and one less")
+  a = Q.Answer("health colour to calm") ok(a.rows[1].act.word == "CALM", "the choice that was said", a.rows[1].act.word) a.rows[1].act.fn() ok(went == "Calm", "set") ok(Q.Answer("health colour").rows[1].act.word == "SHOW", "none said: its page")
+  a = Q.Answer("how do i mark a rival") ok(a.rows[1].act.word == "MARK" and a.rows[1].sub == "Your target: Thalgrim Stone", "on your target", a.rows[1].sub) a.rows[1].act.fn() ok(marked == "Thalgrim Stone", "marked") local was = _G.UnitIsPlayer _G.UnitIsPlayer = function() return false end ok(Q.Answer("how do i mark a rival").rows[1].sub == "Target them first.", "nobody there: it says how") _G.UnitIsPlayer = was
+  a = Q.Answer("the frames look like a potato") ok(a.rows[1].act.word == "SHOW" and a.text:find("don't find", 1, true) and a.rows[1].act.fn().gone and went == "all", "which addon, but not what: its settings, and it says so")
+  ok(#Q.Fill("riv") == 0 and Q.Read("rivals") == nil, "an app is not offered letter by letter") _G.GetMouseFoci = nil
+  -- one answer for every addon
+  Q.by, Q.holds = {}, {} local one, two, heard = {}, {}, {}
+  ok(Q.Hold("A") == nil and Q.Said("keep") == nil, "nobody lends a table: nothing was said")
+  Q.Hold("A", function() return one end, function(w, on) heard[#heard + 1] = w .. tostring(on) end) Q.Hold("early", function() return nil end)
+  ok(Q.Said("keep") == nil and next(one) == nil, "never asked, and a look writes nothing")
+  Q.Say("keep", true) ok(Q.Said("keep") == true and one.said.keep.on == true and heard[1] == "keeptrue" and Q.Said("pull") == nil, "yes, and only to that")
+  Q.Hold("B", function() return two end) ok(Q.Said("keep") == true and two.said.keep.on == true, "an addon that comes later has the answer too")
+  Q.Hold("A", function() return nil end) Q.Say("keep", false) ok(two.said.keep.on == false and one.said.keep.on == true, "answered while the other was away")
+  Q.Hold("A", function() return one end) ok(Q.Said("keep") == false and one.said.keep.on == false, "the newest answer counts, in both")
+  Q.Say("keep", true) ok(Q.Said("keep") == true and one.said.keep.at > 0, "twice in one second: the last one counts") Q.holds = {}
+  for k, v in pairs(keep) do _G[k] = v end
+  for _, k in ipairs({ "GetNumGuildMembers", "GetGuildRosterInfo", "C_FriendList", "issecretvalue", "InCombatLockdown", "UnitIsPlayer", "GetNumGroupMembers", "IsInRaid", "UnitIsConnected", "GetUnitName", "UnitName", "time" }) do _G[k] = keep[k] end
+  BiSTheme.Ask = had
+end
+
 if fails > 0 then error(fails .. " failed of " .. n) end
 print("ALL OK (" .. n .. " checks)")

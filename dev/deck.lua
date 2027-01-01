@@ -59,7 +59,7 @@ local function node(kind, parent, template)
     if FONTS and type(file) == "string" and FONTS[file] and FONTS[file] > 0 then if self:IsVisible() then FONTS[file] = FONTS[file] - 1 end return false end
     self.size, self.file = s, file return true end
   function M:GetFont() return self.file, self.size, "" end
-  function M:SetTextColor(r) if type(r) ~= "number" then error("SetTextColor wants numbers", 2) end self.col = r end
+  function M:SetTextColor(r, _, _, a) if type(r) ~= "number" then error("SetTextColor wants numbers", 2) end self.col = r if a then self.alpha = a end end      -- (the live client: the colour's alpha IS the letters' alpha)
   function M:CreateTexture(_, layer, _, sub) local x = node("Texture", self) x.layer, x.sub = layer, sub or 0 return x end
   function M:CreateFontString(_, _, template) local x = node("FontString", self) x.template = template return x end
   function M:CreateLine() return node("Line", self) end
@@ -294,10 +294,12 @@ D.Size(260, 462)
 click(find("back"))
 fire("PLAYER_REGEN_DISABLED")
 GAME.fight = true
-ok(D.frame.alpha == D.FIGHT_ALPHA and D.frame.mouse == false, "a fight: barely there, the mouse goes through")
+ok((D.frame.alpha or 1) == 1 and D.frame.mouse == true, "a fight: as clear as ever, and it takes the mouse (Arn, 29 Dec: stop fading)")
 local any = false
 for _, w in ipairs(D.frame.pieces) do if w.shown and w.mouse then any = true end end
-ok(not any and not D.frame.corner.mouse and D.frame.strata == D.FIGHT_STRATA, "no piece takes a click, under the bars")
+ok(any and D.frame.corner.mouse and D.frame.strata == D.FIGHT_STRATA, "its pieces take clicks, under the bars")
+D.frame.scripts.OnDragStart(D.frame) ok(D.frame.moving, "it moves in a fight") D.frame.scripts.OnDragStop(D.frame) ok(not D.frame.moving, "and is let go")
+D.frame.key.scripts.OnClick(D.frame.key) ok(not D.frame.shown, "it folds in a fight") D.Show()
 D.Flip() D.Flip()
 ok(D.frame.shown, "it may even flip in a fight: nothing on it is secure")
 GAME.fight = false
@@ -483,9 +485,9 @@ do
   D.Toggle()
   ok(D.frame.shown and not ft.shown, "the key on a folded one: opens it")
   D.Fold() fire("PLAYER_REGEN_DISABLED")
-  ok(ft.alpha == D.FIGHT_ALPHA and ft.mouse == false, "a fight: the foot faint, the mouse goes through")
+  ok(ft.shown and ft.mouse ~= false, "a fight: the foot as ever")
   fire("PLAYER_REGEN_ENABLED")
-  ok(ft.alpha == 1 and ft.mouse == true, "after it: back")
+  ok(ft.shown and ft.mouse ~= false, "after it: the same")
   D.Hide()
   ok(not ft.shown and not D.frame.shown, "shut by code: the foot goes too")
   D.Show()
@@ -563,7 +565,7 @@ do
     ok(not e.shown and not find("find") and find("row").a.text == "row 2", "a tab without one: gone")
     ok(tabs.big == 2 and tabs.keys == 2 and tabs.text == 2 and tabs.hero == 2 and tabs.say == 2 and tabs.boxes == 2, "every part is told the tab")
     def.tab = 1 D.Paint() ok(e.shown, "and back")
-    D.fight = true D.Paint() ok(not e.shown, "a fight: gone") D.fight = false
+    D.fight = true D.Paint() ok(e.shown, "a fight: still there") D.fight = false
     D.page = "home" D.Paint() ok(e.shown and e.hint.text == "search your apps" and e.text == "", "home: its own")
   end
 end
@@ -754,7 +756,7 @@ do
     icons()[2].act() D.Paint() icons()[2].act() D.Paint()
     ok(#icons() == 3, "the icon again: away")
     icons()[2].act() D.Paint()
-    D.Fight(true) ok(#icons() == 3 and D.fly == nil, "a fight: away") D.Fight(false)
+    D.Fight(true) ok(#icons() > 3 and D.fly ~= nil, "a fight: it stays open") D.Fight(false) D.fly = nil D.Paint()
     -- too many to fit above: the other way, or squeezed, never past the edge
     for i = 4, 14 do fire[i] = { pic = 20 + i, word = "T" .. i, act = { word = "put", peek = true, fn = function() end } } end
     D.Paint() icons()[2].act() D.Paint()
@@ -1145,9 +1147,9 @@ do
   D.Open(id) ok(F.kind == "hug" and D.KindKept(id) == "bar", "the app asked for while it is a bar: more of it, never nothing") D.WinKind(id, "bar")
   -- a fight
   GAME.fight = true fire("PLAYER_REGEN_DISABLED")
-  ok(F.frame.shown and F.frame.alpha == D.FIGHT_ALPHA and not F.frame.mouse and not on("barwords").mouse and not on("close").mouse, "a fight: faint, clicks go through")
-  F.frame.scripts.OnDragStart(F.frame) ok(not F.frame.isMoving and not D.WinKind(id, "hug") and F.kind == "bar", "and it neither moves nor changes")
-  GAME.fight = false fire("PLAYER_REGEN_ENABLED") ok(F.frame.alpha == 1 and on("barwords").mouse, "after it: back")
+  ok(F.frame.shown and (F.frame.alpha or 1) == 1 and F.frame.mouse and on("barwords").mouse and on("close").mouse, "a fight: as ever")
+  ok(D.WinKind(id, "hug") and F.kind == "hug" and D.WinKind(id, "bar") and F.kind == "bar", "and it changes its kind")
+  GAME.fight = false fire("PLAYER_REGEN_ENABLED") ok((F.frame.alpha or 1) == 1 and on("barwords").mouse, "after it: the same")
   -- nothing to say on its card: the page's own words, it never goes away by itself
   click(on("barkey")) ok(stopped == 1 and F.frame.shown and D.IsOut(id) and on("barwords").a.text == "Magra" and not (on("barkey") and on("barkey").a.text == "STOP"), "STOP: the card has nothing more to say, the bar says its page", on("barwords").a.text)
   click(on("close")) ok(not F.frame.shown and not D.IsOut(id), "x: back into the phone")
@@ -1161,7 +1163,7 @@ do
   click(find("out")) click(D.askFrame.pieces[2]) ok(not D.asking and not D.askFrame.shown and not D.IsOut(id) and D.KindKept(id) == nil, "x: not now")
   click(find("out")) D.page = "home" D.Paint() ok(not D.asking and not D.askFrame.shown, "you went on: the question goes")
   D.Open(id) click(find("out")) D.Hide() ok(not D.asking, "the phone shut: too") D.Show() D.Open(id)
-  click(find("out")) GAME.fight = true fire("PLAYER_REGEN_DISABLED") ok(not D.asking and not D.PopOut(id) and not D.Ask(id) and not D.askFrame.shown, "a fight: too, and none is asked in one") GAME.fight = false fire("PLAYER_REGEN_ENABLED")
+  click(find("out")) GAME.fight = true fire("PLAYER_REGEN_DISABLED") ok(D.asking and D.askFrame.shown, "a fight: the question stays") D.AskEnd() GAME.fight = false fire("PLAYER_REGEN_ENABLED")
   click(find("out")) click(sheet(1)) ok(F.frame.shown and F.kind == "phone" and D.page == "home" and D.KindKept(id) == "phone", "picked: out it comes as that, the phone is free")
   ok(D.PopOut(id) and F.frame.shown, "asked for again: its window answers") click(on("home")) ok(not D.IsOut(id), "its home bar: back into the phone") D.KindKeep(id, nil)
   -- a card's own OUT key asks too
@@ -1303,7 +1305,7 @@ do
     rad = nil arr.scripts.OnUpdate(arr, 0.06) ok(arr.t.alpha == 0.35, "it cannot say: faint") rad = 3 arr.scripts.OnUpdate(arr, 0.06) ok(arr.t.alpha == 1 and arr.t.rot == 3, "and back")
     GAME.fight = true fire("PLAYER_REGEN_DISABLED") ok(F.frame.alpha == 1 and kinds[#kinds] == "bar", "a page that stays in a fight as a bar only: it is told the kind") GAME.fight = false fire("PLAYER_REGEN_ENABLED")
     says = { text = "Lion", button = false } D.WinPaint(b, true) ok(not on("barpic") and not on("barkey") and not (arr.shown and a.shown) and not (t.bits[1].shown and t.shown), "none of it any more: gone, and `button = false` is no key")
-    D.WinKind(b, "hug") GAME.fight = true fire("PLAYER_REGEN_DISABLED") ok(F.frame.alpha == D.FIGHT_ALPHA, "as a window it steps back") GAME.fight = false fire("PLAYER_REGEN_ENABLED")
+    D.WinKind(b, "hug") GAME.fight = true fire("PLAYER_REGEN_DISABLED") ok(F.frame.strata == D.FIGHT_STRATA, "as a window it steps back, under the bars") GAME.fight = false fire("PLAYER_REGEN_ENABLED")
     do -- a picture that was rolling up when its window became a bar
       local pg = D.defs[b].page pg.hero = function() return { art = "paint", file = "Interface\\x", iw = 100, ih = 100, big = "A picture" } end
       D.WinKind(b, "bar") local s = D.winSurfs[b] ok(s.roll, "(its page has a picture)") s.roll = { page = b, at = 0, k = 0, to = 1, t0 = GetTime() }
@@ -1330,7 +1332,7 @@ do
     D.WinOut(b, nil, "bar") D.Wins()[b].pos = { "CENTER", "CENTER", 7, 8 } D.Beside(b, g) D.WinKind(b, "hug") ok(D.Wins()[b].pos[3] == 7, "made bigger while it stands there: your own place is still yours", D.Wins()[b].pos[3]) D.Beside(b) D.WinClose(b) D.KindKeep(b, nil)
     D.Beside(b, g) D.beside[b] = nil D.WinPaint(b) ok(not D.IsOut(b), "a /reload in the middle: no bar is left over")
     D.WinOut(b, nil, "bar") D.Wins()[b].pos = { "CENTER", "CENTER", 7, 8 } D.Beside(b, g) ok(select(2, at()) == 100 and D.Wins()[b].pos[3] == 7, "one that is out already goes there") D.Beside(b) ok(D.IsOut(b) and select(2, at()) == 7, "and back to its own place", select(2, at()))
-    D.WinClose(b) GAME.fight = true fire("PLAYER_REGEN_DISABLED") ok(D.Beside(b, g) == false and not D.IsOut(b), "never in a fight") D.Wins()[b] = { kind = "bar" } ok(D.Beside(b, g) == false and not D.beside[b], "nor one that is out") D.Wins()[b] = nil GAME.fight = false fire("PLAYER_REGEN_ENABLED")
+    D.WinClose(b) GAME.fight = true fire("PLAYER_REGEN_DISABLED") ok(D.Beside(b, g) == false and not D.IsOut(b), "what comes by itself waits for the end of a fight") GAME.fight = false fire("PLAYER_REGEN_ENABLED")
     F.frame.GetEffectiveScale = scale
   end
   _G.LibBiSComm = lib
@@ -2053,8 +2055,8 @@ do
     local mo = D.frame.model
     ok(mo.shown and not D.ModelAway(), "the model stands")
     fire("PLAYER_REGEN_DISABLED")
-    ok(D.frame.alpha == D.FIGHT_ALPHA and not mo.shown, "a fight: the deck faint, the model GONE (it would stay bright)")
-    D.Paint() ok(not mo.shown, "and a paint in the fight does not bring it back")
+    ok(mo.shown, "a fight: the model stays, the phone does not fade any more")
+    D.Paint() ok(mo.shown, "and at the next paint")
     fire("PLAYER_REGEN_ENABLED") ok(mo.shown and D.frame.modelKey, "after it: back, dressed again")
     UIParent:SetAlpha(0)
     ok(not mo.shown, "the interface faded (BiS Memories' clean shot): gone the same moment, no paint needed")
@@ -2113,12 +2115,12 @@ do
   D.Phone(D.Dirty) D.winRoot.scripts.OnUpdate(D.winRoot, 1.1) ok(D.paints == was + 1, "something new: once")
   -- a fight
   fire("PLAYER_REGEN_DISABLED")
-  ok(s.frame.alpha == D.FIGHT_ALPHA and s.frame.mouse == false and s.frame.strata == D.FIGHT_STRATA and not s.frame.corner.mouse, "a fight: faint, clicks go through, under the bars")
+  ok((s.frame.alpha or 1) == 1 and s.frame.mouse and s.frame.strata == D.FIGHT_STRATA and s.frame.corner.mouse, "a fight: as clear as ever, under the bars")
   local any
   for _, w in ipairs(s.frame.pieces) do if w.shown and w.mouse then any = w.kind end end
-  ok(not any and not e.shown, "nothing on it takes a click", any)
-  ok(not (s.frame.model and s.frame.model.shown), "and its model gone")
-  fire("PLAYER_REGEN_ENABLED") ok(s.frame.alpha == 1 and s.frame.mouse, "after it: back")
+  ok(any and e.shown, "its pieces take clicks", any)
+  ok(s.frame.model and s.frame.model.shown, "and its model stands")
+  fire("PLAYER_REGEN_ENABLED") ok((s.frame.alpha or 1) == 1 and s.frame.mouse and s.frame.strata == D.STRATA, "after it: in front again")
   D.WinPaint("BiSWin:a", true) ok(s.frame.model and s.frame.model.shown, "its model back")
   UIParent:SetAlpha(0) ok(not s.frame.model.shown, "the interface faded: the window's model gone at once too")
   UIParent:SetAlpha(1) D.winRoot.scripts.OnUpdate(D.winRoot, 0.2) ok(s.frame.model.shown, "back: painted on the next beat, the model with it")
@@ -2142,14 +2144,14 @@ do
     D.Show() D.Open("BiSWin:s") D.Fight(true)
     local f = D.frame
     ok(f.strata == D.STRATA, "and in front, so the press arrives", f.strata)
-    ok(f.alpha == 1 and not f.mouse and find("big").mouse and not find("key").mouse and not find("back").mouse, "a fight: it stays in sight, only its own key takes the mouse", f.alpha)
-    click(find("big")) click(find("key")) ok(next1 == 1 and end1 == 0, "pressed in the fight; the others are dead", next1 .. "/" .. end1)
-    stay = false D.Dirty(true) ok(f.alpha == D.FIGHT_ALPHA and f.strata == D.FIGHT_STRATA and not find("big").mouse, "no trip any more: faint like the rest") click(find("big")) ok(next1 == 1, "and not to be pressed")
-    stay = true D.Dirty(true) D.Phone(function() D.page = "BiSWin:b" end) D.Paint() ok(f.alpha == D.FIGHT_ALPHA, "another page: faint")
+    ok(f.mouse and find("big").mouse and find("key").mouse and find("back").mouse, "a fight: every key of it can be pressed")
+    click(find("big")) click(find("key")) ok(next1 == 1 and end1 == 1, "pressed in the fight, both", next1 .. "/" .. end1)
+    stay = false D.Dirty(true) ok(f.strata == D.FIGHT_STRATA and find("big").mouse, "no trip any more: under the bars like the rest")
+    stay = true D.Dirty(true) D.Phone(function() D.page = "BiSWin:b" end) D.Paint() ok(f.strata == D.FIGHT_STRATA, "another page: under the bars")
     D.Fight(false) ok(f.alpha == 1, "after it: as ever")
     D.WinOut("BiSWin:s") local sw = D.winSurfs["BiSWin:s"] D.Fight(true)
-    ok(sw.frame.alpha == 1 and sw.frame.strata == D.STRATA and wfind(sw, "big").mouse and not sw.frame.mouse, "out of the phone: the same", sw.frame.alpha)
-    click(wfind(sw, "big")) ok(next1 == 2, "pressed there") stay = false D.WinPaint("BiSWin:s", true) ok(sw.frame.alpha == D.FIGHT_ALPHA, "and faint when it is over")
+    ok(sw.frame.strata == D.STRATA and wfind(sw, "big").mouse, "out of the phone: the same")
+    click(wfind(sw, "big")) ok(next1 == 2, "pressed there") stay = false D.WinPaint("BiSWin:s", true) ok(sw.frame.strata == D.FIGHT_STRATA, "and under the bars when it is over")
     D.Fight(false) D.WinClose("BiSWin:s") D.defs["BiSWin:s"], D.sorted = nil, nil D.page = "home" D.Paint()
   end
   -- SEVERAL APPS AT ONCE (Arn, 23 Dec: "need multi app support pop this window out so i can use other apps")
@@ -2185,6 +2187,52 @@ do
   D.page = "home" D.Paint()
 end
 -- an older copy loading after: refused; a newer one takes over the data and builds its own frame
+-- WHAT WAITS FOR THE END OF A FIGHT (Arn, 29 Dec 2026: "leave it movable and just lock anyhting that cant be clicked in combat")
+do
+  local ran, opened, set = 0, 0, 0
+  local keep = D.Store().sw.casts
+  D.Register{ owner = "BiSWait", key = "a", name = "Waiter", order = 0.31, page = {
+    big = function() return { word = "CAST", spell = "Lesser Heal", tip = "Heals" } end,
+    keys = function() return { { word = "MAP", tip = "The map", fn = function() ran = ran + 1 end } } end,
+    find = { get = function() return "" end, set = function() end },
+    rows = function() return { { text = "Potion", act = { item = "item:13446" } }, { text = "Plain", act = { fn = function() ran = ran + 1 end } }, { text = "Both", act = { fn = function() end }, side = { word = "USE", item = "item:13446" } } } end } }
+  D.Register{ owner = "BiSWait", key = "o", name = "Opener", order = 0.32, open = function() opened = opened + 1 end }
+  D.Show() D.Open("BiSWait:a") D.Paint()
+  local lost = 0
+  if D.frame.find then D.frame.find.ClearFocus = function() lost = lost + 1 end end
+  GAME.fight = true D.Fight(true)
+  ok(lost >= 1, "a pull: the keyboard walks again")
+  local big, key = find("big"), find("key")
+  ok(big.a.tone == "dim" and big.tip == D.AFTER_FIGHT and big.mouse, "a key that casts: grey, and its tip says why", tostring(big.a.tone) .. " " .. tostring(big.tip))
+  ok(key.a.tone ~= "dim" and key.tip == "The map", "a plain one: as ever", key.a.tone)
+  click(key) ok(ran == 1, "and it works")
+  local r1, r2 = find("row", 1), find("row", 2)
+  ok(r1.a.tone == "dim" and r1.tip == D.AFTER_FIGHT and r2.a.tone ~= "dim", "rows the same way", tostring(r1.a.tone) .. " " .. tostring(r2.a.tone))
+  click(r2) ok(ran == 2, "a plain row works")
+  ok(find("side").tip == D.AFTER_FIGHT and find("side").a.tone == "dim" and find("row", 3).a.tone ~= "dim", "a row's own key that uses a thing waits, the row does not")
+  ok(find("gear").tip == D.AFTER_FIGHT, "SETTINGS waits", find("gear").tip)
+  local was = D.page click(find("gear")) ok(D.page == was, "and opens nothing", D.page)
+  -- its settings stood open when the fight began: nothing on them is switched
+  D.page = "switches" D.Paint()
+  local dead, seen = 0, 0
+  for _, w in ipairs(D.frame.pieces) do if w.shown and w.act and (w.kind == "row" or w.kind == "switch" or w.kind == "key") then seen = seen + 1 if D.Waits(w) then dead = dead + 1 end end end
+  ok(seen > 0 and dead == seen, "the switches wait", dead .. "/" .. seen)
+  local acted = 0
+  for _, w in ipairs(D.frame.pieces) do if w.shown and w.act and D.Waits(w) then w.act = function() acted = acted + 1 end w.scripts.OnClick(w, "LeftButton") end end
+  ok(acted == 0, "pressed: nothing happens", acted)
+  ok(not D.Waits(find("back") or find("home")) , "the way back does not")
+  D.trail = {} D.page = "home" D.Paint()
+  ok(D.OpenWaits(D.defs["BiSWait:o"]) and not D.OpenWaits(D.defs["BiSWait:a"]), "an app with a window of its own waits, a page does not")
+  D.Open("BiSWait:o") ok(opened == 0, "it is not opened in a fight")
+  GAME.fight = false D.Fight(false)
+  ok(D.frame.strata == D.STRATA, "after it: in front again", D.frame.strata)
+  D.Open("BiSWait:o") ok(opened == 1, "after it: opened")
+  D.Open("BiSWait:a") D.Paint()
+  ok(find("row", 1).a.tone ~= "dim" and find("big").tip ~= D.AFTER_FIGHT and find("gear").tip ~= D.AFTER_FIGHT and not D.Waits(find("big")), "after it: nothing waits", tostring(find("row", 1).a.tone))
+  D.Store().sw.casts = keep
+  D.defs["BiSWait:a"], D.defs["BiSWait:o"], D.sorted, D.page, D.trail = nil, nil, nil, "home", {} D.Paint()
+end
+
 -- THE BUTTONS THAT CAST (probed by Arn, 22 Nov): on their own root, laid over the drawn ones by numbers, never in a fight
 do
   ok(secureMade == 0, "nothing secure so far", secureMade)
@@ -2567,7 +2615,7 @@ do  -- A PAINTED PICTURE ON TOP (21 Dec 2026, the BiS Tools redo: look A = a pai
   D.Open("BiSPaint:b") D.Paint() D.Open("BiSPaint:a") D.Paint()
   ok(find("hero").h == full and D.roll.k == 0, "another visit: the whole picture first")
   D.fight = true now = now + 30 tick(1)
-  ok(find("hero").h == full and not D.roll.to, "in a fight it never moves (secure keys would)")
+  ok(D.roll.to, "in a fight it rolls up too (the client hid its secure keys)")
   local fp = D.paints D.dirty = true tick(1) ok(D.paints > fp, "and does not hold up the page")
   D.fight = nil
   _G.GetTime = keepT
@@ -2684,7 +2732,7 @@ ok(D.Bare("|cff8fe3a8W|r |cffff8a80L|r") == "W L" and D.Bare(nil) == "" and D.Ba
     D.Fold() ok(st.headPos and ft.pts[1][4] == -33, "folded: the header where you left it")
     at = { 40, 90 } D.Show() ok(stands() == "BOTTOMLEFT 40 " .. (90 - ft.h), "a header at the foot of the screen: up from it", stands())
     at = { 300, 800 } D.Paint() D.Show() ok(stands():find("BOTTOMLEFT 40", 1, true), "already open: it stays", stands())
-    D.Fold() D.fight = true D.Show() ok(stands():find("BOTTOMLEFT 40", 1, true), "in a fight: nothing is moved", stands()) D.fight = nil
+    D.Fold() D.fight = true D.Show() ok(stands():find("300 800", 1, true), "in a fight too: where the header lies", stands()) D.fight = nil
     D.frame.moving = true D.DragEnd() ok(st.headPos == nil, "the phone itself dragged: the header goes with it") D.Fold() ok(ft.pts[1][2] == D.frame, "folded there", ft.pts[1][1])
     at = { 555, 555 } D.Show() ok(not stands():find("555", 1, true), "never dragged by itself: the phone where it was", stands()) D.Fold()
     ft.GetLeft, ft.GetTop, ft.GetBottom, UIParent.GetHeight = nil, nil, nil, gh
@@ -2724,9 +2772,9 @@ ok(D.Bare("|cff8fe3a8W|r |cffff8a80L|r") == "W L" and D.Bare(nil) == "" and D.Ba
     ok(nc <= 2500, "ten seconds of the header: the words once a second, the drop only while it drops", nc)
   end
   fire("PLAYER_REGEN_DISABLED")
-  ok(ft.alpha == D.FIGHT_ALPHA and ft.mouse == false, "a fight: faint, the mouse goes through")
+  ok(ft.shown and ft.mouse ~= false, "a fight: as ever")
   ft.scripts.OnShow(ft) ft.scripts.OnUpdate(ft, 0.3)
-  ok(ft.alpha == D.FIGHT_ALPHA, "a drop that ends in a fight stays faint")
+  ok(ft.alpha == 1, "a drop that ends in a fight: as clear as ever")
   fire("PLAYER_REGEN_ENABLED")
   D.defs["BiSHead:a"].parked = true
   D.Store().headPos = nil
@@ -2813,9 +2861,8 @@ do  -- THE APPS AS WORDS, ROUND CORNERS (Deck MINOR 9, 21 Dec 2026, Arn: "i like
   click(top)
   ok(D.page == "BiSWords:w5", "a pinned word still opens its app", D.page)
   D.page = "home" D.Paint()
-  D.fight = true find("app", 1).scripts.OnClick(find("app", 1), "RightButton") D.fight = nil
-  ok(D.Store().top["BiSWords:w5"] == true, "nothing moves in a fight")
-  find("app", 1).scripts.OnClick(find("app", 1), "RightButton") D.Paint()
+  ok(D.Store().top["BiSWords:w5"] == true, "pinned")
+  D.fight = true find("app", 1).scripts.OnClick(find("app", 1), "RightButton") D.fight = nil D.Paint()      -- (a right-click works in a fight too)
   ok(D.Store().top["BiSWords:w5"] == nil and find("app", 1).a.text == "Carded", "right-click again: back in its place")
   -- a catalogue icon steps aside for the addon's own app of that name (Arn's phone: Gamba, Memories, Nebbinator twice)
   D.Register{ owner = "BiSKit", key = "app", name = "Kitbag", icon = "Kb", catalog = true, about = "the catalogue's", page = { rows = function() return {} end } }
@@ -3149,7 +3196,7 @@ do
   local f = D.frame
   local function up() local n = 0 for _, v in pairs(f.faces) do if v:IsShown() then n = n + 1 end end return n end
   ok(up() == 5, "five heads up", up())
-  D.fight = true D.Paint() ok(up() == 0 and rowsUp()[1].pic:IsShown(), "a fight: no heads, the pictures", up()) D.fight = nil D.Paint() ok(up() == 5, "after it: back", up())
+  D.fight = true D.Paint() ok(up() == 5, "a fight: the heads stay", up()) D.fight = nil D.Paint() ok(up() == 5, "after it: back", up())
   local UA = UIParent.GetAlpha UIParent.GetAlpha = function() return 0 end D.UiAlpha() ok(up() == 0, "the interface faded for a picture: gone at once", up()) UIParent.GetAlpha = UA D.UiAlpha() D.Paint() ok(up() == 5, "and back")
   -- many people: the models are used again, never more than FACE.most
   for r = 1, 8 do for i = 1, 5 do who[i] = { key = "m" .. r .. i, display = 3000 + r * 10 + i } end D.Paint() end
@@ -3556,7 +3603,7 @@ do
   ok(l.clear.shown and l.clear.level > l.up.level and l.name.pts[1][1] == "TOPLEFT", "CLEAR ALL stands beside the name, over the strip that shuts it", l.clear.level)
   do -- (Arn, 24 Dec: "need a clear all")
     local was, id = D.NotifyCount(), D.notes[1].id
-    GAME.fight = true l.clear.scripts.OnClick(l.clear) ok(D.NotifyCount() == was, "not in a fight") GAME.fight = false
+    GAME.fight = true l.clear.scripts.OnClick(l.clear) ok(D.NotifyCount() == 0, "in a fight too") GAME.fight = false
     l.clear.scripts.OnClick(l.clear) ok(was > 5 and D.NotifyCount() == 0 and #D.Mine().past == 0 and not D.listOpen, "CLEAR ALL: every one of them, and the list goes up", was .. " " .. D.NotifyCount() .. " " .. #D.Mine().past)
     -- ONE PRESS AND IT IS OVER (Arn, 24 Dec, on PUT IT ON: "i put it on and the notification still does not go away")
     do
@@ -3600,7 +3647,7 @@ do
     D.List(true) pass(1) ok(l.empty.text == "Nothing waits for you" and not l.clear.shown and l.name.pts[1][1] == "TOP", "nothing: no button")
   end
   D.Ring{ id = "j", kind = "r", title = "Job", yes = { word = "ACCEPT", fn = function() end } } ok(not D.listOpen and up() == "Job" and not l.shown and f.body.shown, "somebody rings: the list makes room") ok(D.List(true) == false, "it does not come over a call") D.RingEnd("no") pass(1)
-  D.List(true) pass(1) D.Fight(true) ok(not D.listOpen and not f.shown and D.List(true) == false, "a pull: away at once") D.Fight(false)
+  D.List(true) pass(1) D.Fight(true) ok(not D.listOpen and not f.shown, "a pull: away at once") ok(D.List(true) and D.listOpen, "pulled down by you in it: there") D.List(false) pass(1) D.Fight(false)
   D.light.SetParent = function(self, p) self.parent = p end
   D.List(true) D.Fold() ok(not D.listOpen and not f.shown, "folded: the list is gone") note("a") ok(D.light.shown and D.light.parent == D.foot, "the light sits on the header") D.light.scripts.OnClick(D.light) ok(D.frame:IsShown() and D.listOpen, "a press: the phone and its list") D.List(false) clean()
   local pill, clockw for _, w in ipairs(D.frame.pieces) do if w.shown and w.kind == "pill" then pill = w elseif w.shown and w.kind == "clock" then clockw = w end end
@@ -3637,7 +3684,7 @@ do
   local w = find("row", 1) ok(w.hush and w.tip == "words\nRight-click: put it away" and find("row", 3).tip == "Right-click: put it away" and not find("row", 2).hush, "a row that can be put away says so", w.tip)
   ok(find("row", 3).mouse ~= false, "and hears the mouse though it does nothing else")
   local np = D.paints w.scripts.OnClick(w, "RightButton") ok(#gone == 1 and went == 0 and D.paints > np, "right-click: away, not pressed, painted again") w = find("row", 1) w.scripts.OnClick(w, "LeftButton") ok(went == 1 and #gone == 1, "left: its press")
-  D.fight = true w.scripts.OnClick(w, "RightButton") ok(#gone == 1, "not in a fight") D.fight = nil
+  D.fight = true w.scripts.OnClick(w, "RightButton") ok(#gone == 2, "put away in a fight too") D.fight = nil
   -- the page over a /reload
   local function reload() D.OnEvent("PLAYER_LOGOUT") D.page, D.back = "home", nil local d = D.defs["BiSBack:x"] if d then d.tab = nil end end
   D.defs["BiSBack:x"].tab = 2 D.Show() reload() ok(D.Mine().at.page == "BiSBack:x" and D.Mine().at.tab == 2, "written down per character")
@@ -3745,8 +3792,8 @@ do
   D.page = "home" D.Paint() ok(not D.list and not c.shown, "home: no list") D.Scroll(1) ok(not D.glide) D.Open(id) D.defs[id].tab = 1 D.Paint()
   -- fresh words on the way
   notch(-1) frame() asks = asked rows[1].text = "New" D.Paint() ok(asked == asks + 1 and txt(1) == "New" and D.glide and c.off + D.list.px > 1, "something changed on the way: its new words, still gliding") rows[1].text = "Row 1" rest() D.skip = 0
-  -- in a fight the wheel does nothing
-  D.fight = true notch(-1) ok(not D.glide, "a fight: not") D.fight = nil
+  -- in a fight the wheel turns it too
+  D.fight = true notch(-1) ok(D.glide, "in a fight too") rest() D.skip = 0 D.Paint() D.fight = nil
   -- a box round rows goes on past the edge
   for i = 1, 30 do rows[i].card = "k" end D.skip = 3.5 D.Paint() local b = f.cardBoxes[1] ok(b.parent == c.body and -b.pts[1][5] < D.list.y - 15 and -b.pts[1][5] + b.h > D.list.y + D.list.h + 15, "a box of many rows: no round corner in the middle of it")
   D.skip = 3 D.Paint() ok(-b.pts[1][5] < D.list.y - 15, "cut between two rows: the same", -b.pts[1][5] - D.list.y)
@@ -3999,8 +4046,8 @@ do
     -- locked anew: it is asked with fresh, and you are dressed again; what came in meanwhile falls
     freshes, worn = 0, 0 D.Unlock(true) count = 402 D.Lock() ok(freshes == 1 and worn == 1 and h.falls and #h.falls == 2, "locked again: dressed again, and what came in while it was open falls", freshes .. " " .. worn) beat(2)
     -- a model does not fade with its frame: away by hand in a fight, in a clean picture, while the phone opens
-    worn = 0 D.Fight(true) ok(me.shown == false and h.shown, "a fight: the phone goes faint, you do not stand there bright") for _ = 1, 3 do D.Paint() end ok(me.shown == false and worn == 0, "nor at the next paint")
-    D.Fight(false) ok(me.shown ~= false and worn == 1, "over: there again, dressed again", worn)
+    worn = 0 D.Fight(true) ok(me.shown ~= false and h.shown, "a fight: you stay on it") for _ = 1, 3 do D.Paint() end ok(me.shown ~= false and worn == 0, "nor dressed anew at the next paint")
+    D.Fight(false) ok(me.shown ~= false and worn == 0, "over: the same", worn)
     local UA = UIParent.GetAlpha UIParent.GetAlpha = function() return 0 end D.UiAlpha() ok(me.shown == false, "a clean picture is taken: away at once") UIParent.GetAlpha = UA D.UiAlpha() ok(me.shown ~= false, "and back")
     D.Unlock() ok(D.lockRun and D.lockRun.out and me.shown == false and h.shown, "the phone opens: gone at once, the picture fades") D.Lock() ok(me.shown ~= false, "locked again on its way: you are on it")
     beat(1) D.Unlock(true) count, many = 440, 60 D.Lock() ok(h.falls and D.lockRun, "locked, and some of it is new") beat(0.35) ok(not D.lockRun and k.alpha == 1 and h.falls, "the picture is there: what falls still falls") beat(2) ok(not h.falls and #lying() == 60, "until it lies")
@@ -4069,7 +4116,7 @@ do
     local p = s.poster
     ok(p.shown and p.head.text == "WANTED" and p.name.text == "Stabbington" and p.face.disp == 51 and p.icon.shown ~= false and p.rim.shown == false and not s.name.shown, "the poster; until the head has drawn, the class")
     p.face.drawn = 1 D.Paint() ok(p.icon.shown == false and p.face.shown and faces == 1, "drawn: the head alone, one model")
-    D.Fight(true) ok(p.face.shown == false and p.shown, "a fight: the head does not stay bright on a faint phone") p.face.disp = nil D.Fight(false) ok(p.face.shown and p.face.disp == 51, "and back")
+    D.Fight(true) ok(p.face.shown and p.shown, "a fight: the head stays") D.Fight(false) ok(p.face.shown and p.face.disp == 51, "and after it")
     local UA = UIParent.GetAlpha UIParent.GetAlpha = function() return 0 end D.UiAlpha() ok(p.face.shown == false, "nor in a clean picture") UIParent.GetAlpha = UA D.UiAlpha() ok(p.face.shown, "and back again")
     ok(p.pts[#p.pts][5] + p.h < 462 * (1 - S.poster.top) + S.poster.d + 1 and p.over.level > p.face.level and p.face.level > p.level, "under the clock; the stamp over the head", p.h)
     what.poster.stamp = "GOT THEM" D.Paint() ok(p.rim.shown and p.stamp.text == "GOT THEM" and p.rim.w <= p.w, "stamped", p.rim.w) local gw = p.stamp.GetStringWidth p.stamp.GetStringWidth = function() return 77 end what.poster.stamp = "GOT THEM TWICE" D.Paint() p.stamp.GetStringWidth = gw ok(p.rim.w == 103, "other words, another frame round them", p.rim.w)
@@ -4194,8 +4241,8 @@ do
   -- (a fight on the way: at once)
   D.Lock() beat(1) D.Paint() ok(not f.corner:IsShown(), "locked: no corner to pull") D.Unlock() beat(1) D.Paint() ok(f.corner:IsShown(), "open again: there")
   D.Lock() beat(1) D.Unlock() beat(0.1) D.Fight(true) beat(0.1) wrong = 0 for _, w in ipairs(f.pieces) do if w.shown and w.alpha ~= 1 then wrong = wrong + 1 end end ok(wrong == 0 and not D.lockRun and not k.shown, "a fight on the way: it is there at once", wrong)
-  ok(D.Lock() == false and D.SetWall("c") == false and D.WallNext() == false, "in a fight nothing is locked or changed") D.Fight(false)
-  D.Lock() beat(1) D.Fight(true) ok(k.mouse == false, "locked in a fight: the mouse goes through it") k.scripts.OnClick(k, "LeftButton") ok(D.Locked(), "and it stays locked") D.Fight(false) ok(k.mouse == true, "after it: a click again")
+  ok(D.Lock() and D.Locked() and D.LockOpen() == false, "in a fight it locks too") D.Unlock() D.Fight(false)
+  D.Lock() beat(1) D.Fight(true) ok(k.mouse ~= false, "locked, in a fight") k.scripts.OnClick(k, "LeftButton") ok(not D.Locked(), "a click opens it") D.Fight(false) D.Lock() beat(1)
   -- something opens an app: open
   D.Open("BiSWall:p") ok(not D.Locked() and not k.shown and D.Showing("BiSWall:p") and find("big").alpha == 1, "an app that is opened opens the phone, at once")
   D.Lock() beat(1) D.PadBack() ok(not D.Locked(), "the pad's B opens") beat(1)
@@ -4350,7 +4397,7 @@ do
   D.LiveDone("trip", { word = "There", sub = "Mailbox", ink = "good" }) ok(f.shown and f.a.text == "There" and f.mouse == false and not f.pic.shown, "over: it says so for a moment", f.a.text) opened = 0 click(f) ok(opened == 0, "nothing to click") pass(L.last + 0.4) ok(not f.shown and not next(D.lives) and not D.liveBeat.shown, "then it goes, and nothing runs")
   -- a fight
   D.Live(trip) pass(0.3) local ic, dg = _G.InCombatLockdown, _G.UnitIsDeadOrGhost local lies = false _G.UnitIsDeadOrGhost = function() return lies end
-  D.Fight(true) pass(0.3) ok(f.shown and f.mouse == false, "in a fight it stays, the mouse goes through") opened = 0 click(f) ok(opened == 0, "no click")
+  D.Fight(true) pass(0.3) ok(f.shown and f.mouse ~= false, "in a fight it stays") opened = 0 click(f) ok(opened == 1, "and can be pressed")
   D.Live{ id = "death", order = 30, dead = true, app = "BiSLive:dead", look = function() return lies and { word = "Hogger", sub = "1,234", ink = "red" } or nil end } lies = true pass(0.3)
   ok(D.LiveNow() == "death" and f.mouse == true, "you died in it: this one can be clicked") click(f) ok(D.Showing("BiSLive:dead"), "and opens")
   D.Fight(false) D.page = "home" D.Paint() pass(0.3) ok(D.LiveNow() == "death" and f.mouse == true and f.parent == D.frame, "on the phone's own pill too") f.scripts.OnClick(f, "RightButton") pass(0.3) ok(D.LiveNow() == "trip" and f.mouse == true, "put away: the trip again")
@@ -4398,7 +4445,7 @@ do
   click(f.key) ok(not muted and f.key.a.said == "MUTE", "MUTE / UNMUTE says what it does next", f.key.a.said) secs = 43 pass(0.3) ok(f.b.said == "0:43", "the time goes on", f.b.said)
   o.name = ("Averylongname "):rep(4) D.TalkPaint() ok(f.a.w <= f.w - 130, "a long name stays in its room") o.name = "Totemguy"
   -- a fight: it stays, both keys work, the rest lets the mouse through
-  D.fight = true _G.InCombatLockdown = function() return true end pass(0.3) ok(D.TalkUp() and f.mouse == false, "a fight: it stays, the mouse goes through the rest")
+  D.fight = true _G.InCombatLockdown = function() return true end pass(0.3) ok(D.TalkUp() and f.mouse ~= false, "a fight: it stays")
   click(f.hang) ok(hung == 1, "hanging up never waits for a fight to end") D.fight = nil _G.InCombatLockdown = ic pass(0.3)
   -- a card and the list go in front
   ok(D.Ring{ id = "r9", kind = "k9", title = "Scholomance", secs = 10 } == true, "a card") pass(0.3) ok(not f.shown, "steps in front of it") local yr = title() D.Paint() ok(title() == yr, "and the page does not jump") D.RingDrop("r9") pass(1) ok(f.shown, "gone: the call again")
@@ -4487,7 +4534,7 @@ do
   ok(st.scale == nil and f.scale == D.SCALE and p[1] == "TOPRIGHT" and near(p[3], (1000 + D.W) * 0.95), "back to its normal size, from the other corner", p[1] .. " " .. p[3])
   for _ = 1, 60 do D.SetScale((st.scale or 1) + 0.05) end ok(st.scale == D.SCALES.most, "never over the most", st.scale)
   for _ = 1, 60 do D.SetScale((st.scale or 1) - 0.05) end ok(st.scale == D.SCALES.least, "never under the least", st.scale)
-  D.fight = true ok(D.SetScale(1) == false and st.scale == D.SCALES.least, "not in a fight") D.fight = nil D.SetScale(1)
+  D.fight = true ok(D.SetScale(1) ~= false and st.scale ~= D.SCALES.least, "in a fight too") D.fight = nil D.SetScale(1)
   -- ONE SIZE: dots of the screen, whatever the UI scale is
   local gps, ues = _G.GetPhysicalScreenSize, UP.GetEffectiveScale
   local high, ui = 1440, 768 / 1440
@@ -4627,7 +4674,71 @@ do
     _G.StaticPopup_Visible = keepV D.PowerOn(true) D.Show()
   end
   if Cost and Cost.Count then D.Show() D.PowerOff() pass(2) local nc = Cost.Count(function() for _ = 1, 60 do if k.scripts.OnUpdate then k.scripts.OnUpdate(k, 1 / 60) end end end) ok(nc <= 700, "BUDGET: a second of the ring", nc) D.PowerOn(true) end
+  -- THE SIDE KEY HELD: SLIDE TO POWER OFF (26 Dec 2026, Arn: "if i hold the side button itll bring the slide to shut down, which just is the /camp or /logout command")
+  do
+    local G, key, keepT, waits, keepC = T.Glass, D.frame.key, _G.C_Timer, {}, D.OverlayClear
+    _G.C_Timer = { After = function(s, fn) waits[#waits + 1] = { s, fn } end }
+    local folds, keepF, wiped = 0, D.Fold, nil D.Fold = function() folds = folds + 1 end D.OverlayClear = function(o) wiped = o return keepC and keepC(o) end
+    local function down(b) waits = {} key.scripts.OnMouseDown(key, b or "LeftButton") end
+    local function up() key.scripts.OnMouseUp(key, "LeftButton") key.scripts.OnClick(key, "LeftButton") end
+    D.Show() D.page = "BiSOff:a" D.Paint()
+    down() ok(#waits == 1 and waits[1][1] == D.KEYHOLD and not G.slide, "pressed: nothing yet") up() waits[1][2]() ok(folds == 1 and not G.slide, "let go at once: folded, as ever", folds)
+    down("RightButton") ok(#waits == 0, "only the left button")
+    down() waits[1][2]() local v = G.slide ok(v and v.shown and D.slideOn and wiped == D.mainSurf, "held: the slide, and its secure buttons away") up() ok(folds == 1 and G.slide == v, "letting go then does not fold it")
+    local c = G.slideCatch
+    ok(v.level > D.frame.level + 14 and v.bg.radius == D.frame.bg.radius and v.word.text == G.SLIDE.word and v.at == 0, "over the phone, as round as it", v.level)
+    ok(c.secure and c.shown and c.strata == "DIALOG" and c.attr.useOnKeyDown == false and c.attr.type1 == nil, "the game's own button lies on the screen and does nothing")
+    -- where the track is: 100 .. 100 + w, the hand on the knob
+    local t = v.track t.GetLeft = function() return 100 end t.GetBottom = function() return 50 end
+    local function pass(s) while s > 1e-6 and G.slide do local d = math.min(s, 0.05) s = s - d v.scripts.OnUpdate(v, d) end end
+    pass(0.05) ok(v.l == 100 and c.pts[1][4] == 100 and c.pts[1][5] == 50 and c.w == t.w, "laid over the track", c.pts[1][4])
+    local out                                               -- (what the client's button would do at this click)
+    local function let() c.scripts.OnMouseUp(c, "LeftButton") c.scripts.PreClick(c, "LeftButton", false) out = c.attr.type1 and c.attr.type1 .. " " .. c.attr.macrotext1 c.scripts.PostClick(c, "LeftButton", false) return out end
+    cx, cy = 100 + G.SLIDE.pad + 10, 60 c.scripts.OnMouseDown(c, "LeftButton") cx = cx + v.way * 0.5 pass(0.05) ok(math.abs(v.at - 0.5) < 0.01 and v.word.text == G.SLIDE.word, "it goes with the hand", v.at)
+    ok(let() == nil and G.slide == v, "let go half way: nobody is logged out") pass(0.3) ok(v.at == 0 and c.attr.type1 == nil, "and it slides back", v.at)
+    cx = 100 + v.way * 0.7 c.scripts.OnMouseDown(c, "LeftButton") cx = cx + 400 pass(0.1) ok(v.at == 0 and let() == nil, "pressed beside the knob: nothing moves")
+    cx = 100 + G.SLIDE.pad + 10 c.scripts.OnMouseDown(c, "LeftButton") cx = cx + 900 pass(0.05) ok(v.at == 1 and v.word.text == G.SLIDE.go and v.word.alpha == 1, "at the end: let go", v.word.text)
+    ok(let() == "macro /logout" and not G.slide and not v.shown and not c.shown and c.attr.type1 == nil and not D.slideOn, "let go there: the game's /logout, once, and it is away", out)
+    _G.SLASH_LOGOUT1 = "/abmelden" ok(D.PowerAsk() and G.slide == v and v.at == 0, "again: from the start, the same one") pass(0.05) cx = 110 c.scripts.OnMouseDown(c, "LeftButton") cx = 900 pass(0.05) ok(let() == "macro /abmelden", "in the client's own words", out) _G.SLASH_LOGOUT1 = nil
+    c.scripts.PreClick(c, "LeftButton", false) ok(c.attr.type1 == nil, "a press when there is no slide: nothing") c.scripts.PostClick(c, "LeftButton", false)
+    -- away without logging out
+    D.PowerAsk() v.scripts.OnClick(v) ok(not G.slide and not c.shown and not D.slideOn, "a press beside it") D.PowerAsk() v.stay.scripts.OnClick(v.stay) ok(not G.slide, "Cancel")
+    D.PowerAsk() pass(G.SLIDE.idle + 1) ok(not G.slide, "nobody touches it: gone by itself") D.PowerAsk() ok(not (v.events and v.events.PLAYER_REGEN_DISABLED), "it signs up for nothing when it opens (the gamepad's \"blocked\")") G.slideEar.scripts.OnEvent(G.slideEar, "PLAYER_REGEN_DISABLED") ok(not G.slide and not c.shown, "a fight begins")
+    D.PowerAsk() v.scripts.OnHide(v) ok(not G.slide and not c.shown, "the phone goes away under it")
+    D.fight = true ok(D.PowerAsk() == false, "no log-out slide in a fight") down() ok(#waits == 0, "and the key does not begin") D.fight = nil GAME.fight = true ok(D.PowerAsk() == false and not D.slideOn, "nor while the client says fight") GAME.fight = false
+    D.PowerOff() ok(D.PowerAsk() == false, "it is switching off already") D.PowerOn(true)
+    if Cost and Cost.Count then D.PowerAsk() local nc = Cost.Count(function() for _ = 1, 60 do v.scripts.OnUpdate(v, 1 / 60) end end) ok(nc <= 1500, "BUDGET: a second of the slide", nc) G.SlideAway() end
+    _G.C_Timer, D.Fold, D.OverlayClear, cx, cy = keepT, keepF, keepC, 0, 0
+  end
   D.defs["BiSOff:a"] = nil D.page = "home" D.Show() D.Paint()
+end
+
+-- THE SEARCH LINE'S BRAIN (26 Dec 2026, Arn: "it powers up the search bar" - "powered by pws")
+do
+  D.setFrom, D.setList, D.trail, D.page, D.fight, D.appFind, D.brain = {}, nil, {}, "home", nil, nil, nil
+  local asked, said = {}, {}
+  local function app(key, name) D.Register{ owner = "BiSBr", key = key, name = name, icon = "X", about = "a word about nothing", page = { rows = function() return { { text = "x" } } end } } end
+  app("gold", "Goldmine") app("maps", "Zzmap")
+  D.Register{ owner = "BiSBr", key = "ask", name = "Ask it", icon = "?", hidden = true, page = { last = function() return "talk" end, rows = function() return said end,
+    find = function() return { low = true, hint = "ask", get = function() return "" end, set = function() end, enter = function() end } end } }
+  D.Paint() local e = D.frame.find
+  local function typed(w) D.page = "home" D.Paint() e.text = w e.scripts.OnTextChanged(e, true) D.Paint() end
+  ok(e.hint.text == "search your apps" and not e.by.shown, "nobody: as it was") typed("mats for x") ok(count("app") == 0, "and what is no app is nothing") e.scripts.OnEnterPressed(e) ok(D.page == "home", "Enter: nothing")
+  e.text = "" e.scripts.OnTextChanged(e, true)
+  ok(select(2, D.Brain({})) == "id and ask" and D.Brain{ id = "BiSBr:none", ask = print } and D.BrainNow() == nil, "one without a page is none")
+  ok(D.Brain{ id = "BiSBr:ask", hint = "search or ask", by = "powered by X", ask = function(w) asked[#asked + 1] = w said = { { bubble = "blue", text = w } } end }, "handed in") D.Paint()
+  ok(e.hint.text == "search or ask" and e.hint.shown and e.by.text == "powered by X" and e.by.shown, "the line says so", e.by.text)
+  local hid = true for i = 1, count("app") do if (find("app", i).tip or ""):find("Ask it", 1, true) then hid = false end end ok(hid, "it is no icon of its own")
+  typed("m") ok(not e.by.shown and not e.hint.shown, "typed: the words have the line")
+  typed("goldm") ok(count("app") == 2 and (find("app").tip or ""):find("Goldmine", 1, true) and (find("app", 2).tip or ""):find("Ask it", 1, true), "the app first, asking last", count("app"))
+  e.scripts.OnEnterPressed(e) ok(D.page == "BiSBr:gold" and #asked == 0, "Enter on an app's name opens it", D.page)
+  typed("mats for x") ok(count("app") == 1, "no app is called that: only asking") e.scripts.OnEnterPressed(e) ok(D.page == "BiSBr:ask" and asked[1] == "mats for x" and D.appFind == nil and find("row").bubble == "blue", "Enter asks, and there is its page", tostring(asked[1]))
+  typed("about nothing") e.scripts.OnEnterPressed(e) ok(D.page == "BiSBr:ask" and asked[2] == "about nothing", "words that only stand in what an app says of itself: asked")
+  typed("goldm") click(find("app", 2)) ok(D.page == "BiSBr:ask" and asked[3] == "goldm", "or the last line pressed", tostring(asked[3]))
+  D.page = "home" D.Paint() e.scripts.OnEnterPressed(e) ok(D.page == "BiSBr:ask" and #asked == 3, "nothing typed: nothing asked, its page as you left it") D.page = "home" D.Open("BiSBr:ask") ok(#asked == 3 and D.page == "BiSBr:ask", "opened by its name: as you left it")
+  D.fight = true ok(D.AskBrain("x") ~= false and #asked == 4, "in a fight too") D.fight = nil
+  D.brain.ask = function() error("theirs") end ok(D.AskBrain("y") and D.page == "BiSBr:ask", "an error in theirs: the phone stands")
+  D.brain = nil for _, k in ipairs({ "gold", "maps", "ask" }) do D.defs["BiSBr:" .. k] = nil end D.page, D.trail = "home", {} D.Show() D.Paint()
 end
 
 -- A PULLED-OUT WINDOW: AS WIDE AS THE PHONE, AS HIGH AS WHAT IS IN IT (24 Dec 2026, Arn: "these are both defaut size and differnt sizes", "the pop out window has a lot of empty space")
@@ -4787,6 +4898,22 @@ do
   D.Show() D.Open("BiSBack:a") D.Paint()
   ok(count("row") == 2 and count("back") == 1 and find("row", 1).bubble == "green", "the row that says back is not drawn: the title's own < is it", count("row"))
   local b = find("row", 1) ok(b.h > T.DECK_L.ROW + 5 * T.DECK_L.LINE2 and b.most >= 7 and b.a.text == long, "250 letters: one bubble, as high as its words", b.h .. " " .. tostring(b.most))
+  do                                                       -- (27 Dec: a bubble of two lines had room for three)
+    local before, words, row = MEASURE, "gl big pumper i want to see you in the top 10 in the world", T.DECK_L
+    local real = long
+    MEASURE = function(t, px) return #(t or "") * px * 0.42 end
+    long = words D.Paint() b = find("row", 1)
+    local room = math.floor(b.w * D.BUBBLE) - 20
+    local want, line = 1, "" for x in words:gmatch("%S+") do local more = line == "" and x or line .. " " .. x if #more * 13 * 0.42 <= room then line = more else want, line = want + 1, x end end
+    ok(want >= 2 and b.h == find("row", 2).h + (want - 1) * row.LINE2, "a bubble is as high as its words are, not as their letters might be", b.h .. " for " .. want)
+    ok(b.a.text == words and (D.frame.ruler.text or "") == "" and D.frame.ruler ~= b.a, "measured beside it, nothing left there")
+    local asked = 0 MEASURE = function(t, px) asked = asked + 1 return #(t or "") * px * 0.42 end
+    D.BubbleLines(words, b.w) ok(asked == 0, "measured once", asked)
+    ok(D.BubbleLines(("x"):rep(200), 200) == math.ceil(200 * 13 * 0.42 / 140), "one word longer than a line is broken anywhere", D.BubbleLines(("x"):rep(200), 200)) ok(D.BubbleLines("ok", 200) == 1 and D.BubbleLines("ok", 10) == nil, "short: one; no room: no answer")
+    for i = 1, 320 do D.BubbleLines("line " .. i, 200) end ok(D.BubbleLines(words, 200) >= 2, "the book of them starts again, it does not grow for ever")
+    MEASURE = function() return 0 end ok(D.BubbleLines("not there yet", 200) == nil, "a client that says nothing (its letters come late): guessed, not kept")
+    MEASURE, long = before, real D.Paint() ok(D.BubbleLines("still nothing", 200) == nil and find("row", 1).h == b.h, "and guessed as before")
+  end
   click(find("back")) ok(went == 1 and D.page == "BiSBack:a" and find("row", 1).a.text == "The list", "< goes to the list first") click(find("back")) ok(D.page == "home" and went == 1, "then home")
   inn = true D.WinOut("BiSBack:a") local s = D.winSurfs["BiSBack:a"]
   local function wf(k) for _, w in ipairs(s.frame.pieces) do if w.shown and w.kind == k then return w end end end
@@ -5177,6 +5304,99 @@ print("== the letters: every line written in one place, picked by the player, ne
   for _, f in ipairs(L.FACES) do if f.key ~= "narrow" then f.file = nil end end
   _G.C_Timer, _G.FONTS, st.letters = was, nil, nil
   L.Look() D.HOST = keepHost ok(L.face == nil, "no files: as it was again")
+end)()
+;(function()
+-- WHAT YOU MAY MEAN, UNDER THE SEARCH LINE (DeckFind.lua, 30 Dec 2026)
+  local keep, keepG = { D.setFrom, D.brain, D.frame.find }, {}
+  for _, k in ipairs({ "GetNumGuildMembers", "GetGuildRosterInfo", "C_PartyInfo" }) do keepG[k] = rawget(_G, k) end
+  assert(loadfile("Ask.lua"))() assert(loadfile("DeckFind.lua"))()
+  local Q, st = T.Ask, D.Store()
+  st.find, st.used = nil, nil
+  D.setList, D.trail, D.page, D.fight, D.appFind, D.brain = nil, {}, "home", nil, nil, nil
+  local alerts, mode, asked, invited = true, 1, {}, {}
+  D.setFrom = { BiSFd = function() return { { key = "riv", name = "Rivals", about = "Who you fight.", on = function() return true end, set = function() end, rows = function() return {
+    { text = "Griefer alerts", sw = alerts, act = { fn = function() alerts = not alerts end } },
+    { text = "Marks", seg = { values = { "Skull", "Cross" }, at = mode, pick = function(i) mode = i end } },
+    { text = "Keep for", ask = false, seg = { values = { "Short", "Long" }, at = 1, pick = function() error("only on its page") end } }, { text = "Farthest", less = { fn = print }, more = { fn = print } }, { text = "Wipe it all", act = { fn = function() error("never from a line") end } } } end } } end }
+  _G.GetNumGuildMembers = function() return 2 end
+  _G.GetGuildRosterInfo = function(i) return i == 1 and "Grisela Holt" or "Kestra Dawn", nil, nil, nil, nil, nil, nil, nil, true end
+  _G.C_PartyInfo = { InviteUnit = function(n) invited[#invited + 1] = n end }
+  D.Register{ owner = "BiSFd", key = "grip", name = "Gripbook", icon = "G", page = { tabs = function() return { "ONE", "TWO 3", "GRIPBOOK", "SETTINGS" } end, rows = function() return {} end } }
+  D.Show() D.Paint()
+  local e = D.frame.find
+  local function typed(w) D.page = "home" D.Paint() e.text = w e.scripts.OnTextChanged(e, true) D.Paint() end
+  local function line() return e:GetText() end
+  local function topOf(w) return -w.pts[#w.pts][5] end
+  local function row(s) for i = 1, count("row") do if find("row", i).a.text == s then return find("row", i) end end end
+  typed("gri")
+  ok(count("app") == 1 and count("row") >= 2 and row("Griefer alerts"), "the apps as icons, then the rest in a list", count("app") .. "/" .. count("row"))
+  ok(topOf(row("Griefer alerts")) > topOf(find("app")) and row("Griefer alerts").c.text == "Rivals, now on", "under them, with what it is now", row("Griefer alerts") and row("Griefer alerts").c.text)
+  ok(e.ghost.shown and e.ghost.text == "pbook", "the grey letters finish the app that begins so", e.ghost.text) ok(e.wide.alpha == 0, "the word that only measures is never seen", e.wide.alpha)
+  e.scripts.OnTabPressed(e) D.Paint() ok(line() == "Gripbook" and D.page == "home", "Tab writes it, no more", line())
+  -- a sentence: the setting itself, with its key, on the line's own page
+  typed("how do i turn off the griefer alerts") local g = row("Griefer alerts") ok(g and tostring(g.aloud):find(", on", 1, true) and D.page == "home", "a sentence finds the setting it means, as the switch it is", g and g.aloud)
+  local was = alerts click(g) D.Paint() ok(alerts == not was and tostring(row("Griefer alerts").aloud):find(", off", 1, true) and line() == "how do i turn off the griefer alerts", "pressed there: done, and the row says so", tostring(alerts)) click(row("Griefer alerts")) D.Paint() ok(alerts == was, "and back")
+  typed("make the phone bigger") local sc = st.scale or 1 ok(row("Phone size") ~= nil, "the phone's own size") click(find("plus")) D.Paint() ok((st.scale or 1) > sc, "one step bigger", st.scale) click(find("less")) D.Paint() ok(math.abs((st.scale or 1) - sc) < 0.001, "and one back", st.scale) D.SetScale(sc) typed("why did we wipe on that") ok(not row("Phone size") and count("row") <= 1, "nothing meant: nothing offered", count("row"))
+  typed("gri")
+  typed("griefer") ok(e.ghost.text == " alerts ", "and any other thing", e.ghost.text) e.scripts.OnTabPressed(e) D.Paint()
+  ok(line() == "Griefer alerts " and alerts and row("off"), "then what can stand behind it", line())
+  e.scripts.OnArrowPressed(e, "DOWN") D.Paint() ok(row("on").lit and not row("off").lit, "the arrows") e.scripts.OnArrowPressed(e, "DOWN") D.Paint() ok(row("off").lit and not row("on").lit and e.ghost.text == "off", "one further", e.ghost.text)
+  local jobs, keepT = {}, _G.C_Timer _G.C_Timer = { After = function(s, fn) jobs[#jobs + 1] = { s, fn } end }
+  local function later() local l = jobs jobs = {} for _, j in ipairs(l) do j[2]() end D.Paint() return l[1] and l[1][1] end
+  e.scripts.OnTabPressed(e) D.Paint() ok(line() == "Griefer alerts off" and alerts == true and D.page == "home", "Tab only writes it") ok(not e.ghost.shown, "nothing left to finish")
+  e.scripts.OnEnterPressed(e) D.Paint() ok(alerts == false and row("Griefer alerts: off."), "Enter on the whole line does it", tostring(alerts)) alerts = true
+  typed("griefer alerts ") e.scripts.OnArrowPressed(e, "UP") D.Paint() ok(row("off").lit, "stood on") e.scripts.OnEnterPressed(e) D.Paint() ok(alerts == false and row("Griefer alerts: off."), "Enter on an offer that is all there is to say: done, no second Enter", tostring(alerts))
+  D.fight = true D.Paint() ok(row("Griefer alerts: off.") and not row("Griefer alerts: off.").act, "in a fight there is no UNDO: nothing is switched there") D.fight = nil D.Paint()
+  click(row("Griefer alerts: off.")) D.Paint() ok(alerts == true and line() == "" and D.appFind == nil, "UNDO")
+  typed("gripb") later() ok(line() == "gripb" and D.appFind == "gripb", "the answer before it is long gone: what you type now stays", line())
+  typed("griefer alerts off") e.scripts.OnEnterPressed(e) D.Paint() ok(row("Griefer alerts: off."), "said") ok(later() == D.FIND.UNDO and D.FIND.UNDO > D.FIND.SHOWN and line() == "" and D.appFind == nil and not row("Griefer alerts: off."), "with an UNDO it stands longer, then home by itself", line()) alerts = true
+  typed("marks cross") e.scripts.OnEnterPressed(e) ok(mode == 2, "a choice by its name")
+  typed("wipe") ok(not row("Wipe it all"), "a row that only does something is not offered") typed("keep for") e.scripts.OnEnterPressed(e) ok(D.page == "set:BiSFd:riv", "a row that keeps itself off the line: its page", D.page) typed("farthest") e.scripts.OnEnterPressed(e) ok(D.page == "set:BiSFd:riv", "a number: its page", D.page)
+  typed("rivals sett") click(row("Rivals settings")) ok(D.page == "set:BiSFd:riv" and D.appFind == nil, "one click: its settings page", D.page)
+  typed("gripbook ") ok(not row("Gripbook gripbook") and not row("Gripbook settings"), "no page twice") typed("gripbook tw") e.scripts.OnTabPressed(e) e.scripts.OnEnterPressed(e) ok(D.page == "BiSFd:grip" and D.defs["BiSFd:grip"].tab == 2, "a page inside an app", D.page)
+  typed("invite gri") ok(row("Grisela Holt") and #invited == 0, "a name") e.scripts.OnTabPressed(e) D.Paint() ok(line() == "Invite Grisela Holt" and #invited == 0, "written", line()) e.scripts.OnEnterPressed(e) D.Paint() ok(invited[1] == "Grisela Holt" and row("Asked Grisela Holt into your group."), "and asked, by your Enter")
+  -- Arn, 31 Dec: "i click the box and its left at theis window then i have to click enter after i click enter it stays at this window"
+  jobs = {} typed("invite kes") click(row("Kestra Dawn")) D.Paint() ok(#invited == 2 and invited[2] == "Kestra Dawn" and row("Asked Kestra Dawn into your group."), "one click on the name asks them", tostring(invited[2]))
+  ok(later() == D.FIND.SHOWN and line() == "" and D.appFind == nil and not row("Asked Kestra Dawn into your group.") and D.page == "home", "two seconds later home is back by itself", line())
+  typed("invit") click(row("Invite")) D.Paint() ok(line() == "Invite " and #invited == 2 and row("Grisela Holt"), "half a line waits for its name", line())
+  do local real = _G.C_PartyInfo.InviteUnit _G.C_PartyInfo.InviteUnit = function() error("no") end jobs = {} typed("invite kes") click(row("Kestra Dawn")) D.Paint() ok(row("Invite did not answer.") and #jobs == 0, "what did not work stays there") _G.C_PartyInfo.InviteUnit = real table.remove(invited) end
+  T.Ask.Sign{ owner = "BiSTx", order = 90, title = "x", list = function() return { { key = "ad", name = "Gridad", about = "send it", care = "press", run = function() error("only by Enter") end } } end } typed("grida") click(row("Gridad")) D.Paint() ok(line() == "Gridad" and row("Gridad did not answer.") == nil, "a bare command is written first: it may send something", line())
+  ok(D.FindWhole({ value = "all", x = { e = {} } }) and not D.FindWhole({ value = "all", x = { e = { written = true } } }), "an entry that says so is written first, whatever stands behind it") T.Ask.by.BiSTx = nil T.Ask.Old()
+  typed("invite nobody") e.scripts.OnEnterPressed(e) ok(#invited == 1, "nobody called that: nobody asked")
+  typed("zzz") ok(row("Nothing is called that."), "it says when there is nothing")
+  _G.C_Timer = keepT
+  -- with somebody to ask behind it
+  D.Register{ owner = "BiSFd", key = "ask", name = "Ask it", icon = "?", hidden = true, page = { rows = function() return {} end } }
+  D.Brain{ id = "BiSFd:ask", hint = "search or ask", by = "powered by X", ask = function(w) asked[#asked + 1] = w end }
+  typed("griefer") click(row('Ask "griefer"')) ok(asked[1] == "griefer", "the last line asks", tostring(asked[1]))
+  typed("griefer a lot") e.scripts.OnEnterPressed(e) ok(asked[2] == "griefer a lot" and alerts == true, "a line nobody here knows whole: asked, never guessed") D.brain = nil
+  -- his picks as switches
+  st.find = { look = "list" } typed("gri") ok(count("app") == 0 and row("Gripbook") and row("Griefer alerts"), "one list") click(row("Gripbook")) ok(D.page == "BiSFd:grip", "an app there opens")
+  st.find = { look = "keys" } typed("gri") ok(count("key") >= 2 and not row("Griefer alerts") and count("app") >= 1, "small keys", count("key")) for i = 1, count("key") do if find("key", i).a.text == "Griefer alerts" then click(find("key", i)) break end end ok(line() == "Griefer alerts ", "press one", line())
+  st.find = { look = "apps" } typed("gri") ok(count("row") == 0 and count("app") == 1, "apps only") typed("griefer alerts off") e.scripts.OnEnterPressed(e) ok(alerts == true, "and it does nothing else")
+  st.find = { ghost = false } typed("griefer") ok(not e.ghost.shown, "no grey letters") e.scripts.OnTabPressed(e) ok(line() == "Griefer alerts ", "Tab still writes") st.find = nil
+  local rows = D.FindRows() rows[1].seg.pick(2) ok(D.FindHow().look == "list", "a pick is kept") rows[1].seg.pick(1) ok(D.FindHow().look == nil, "the first one = nothing to keep") rows[2].act.fn() ok(D.FindHow().ghost == false, "grey letters off") D.FindRows()[2].act.fn() ok(D.FindHow().ghost == nil, "and on") rows[3].seg.pick(2) ok(D.FindHow().first == "near", "who is closest") rows[3].seg.pick(1)
+  local has for _, x in ipairs(D.SettingsList()) do if x.id == "set:find" then has = true end end ok(has, "its page in the settings")
+  -- it learns; it keeps nothing; a fight
+  typed("griefer") e.scripts.OnTabPressed(e) ok(next(st.used.did) ~= nil, "what you took is counted") rows[4].act.fn() ok(next(st.used.did) == nil, "until you say forget")
+  typed("griefer") ok(D.findMemo ~= nil, "typed: asked once") typed("") ok(D.findMemo == nil and Q.index == nil, "an empty line: nothing kept")
+  typed("griefer") D.fight = true D.FindRest() D.Paint() ok(count("row") == 0 and not e.ghost.shown, "no offers in a fight") e.scripts.OnTabPressed(e) D.fight = nil
+  -- every size: nothing over the foot, nothing over another
+  for _, s in ipairs({ { 220, 300 }, { 220, 360 }, { 260, 462 }, { 325, 577 }, { 600, 420 } }) do
+    for _, v in ipairs({ { kind = "home", find = true, apps = 4, rows = 6 }, { kind = "home", find = true, apps = 0, rows = 8 }, { kind = "home", find = true, apps = 9, chips = 6, cards = 2 } }) do
+      for _, sw in ipairs({ {}, { words = false } }) do
+        local n_ = 0 for a, x in ipairs((T.DeckLayout(v, s[1], s[2], sw))) do
+          if x.kind == "row" then n_ = n_ + 1 end
+          if x.y + x.h > s[2] + 0.5 or x.x + x.w > s[1] + 0.5 then ok(false, "off the page: " .. x.kind, s[1] .. "x" .. s[2]) end
+          for b, y in ipairs((T.DeckLayout(v, s[1], s[2], sw))) do if a < b and (x.kind == "row" or x.kind == "key") and not y.under and y.x < x.x + x.w - 0.5 and y.x + y.w > x.x + 0.5 and y.y < x.y + x.h - 0.5 and y.y + y.h > x.y + 0.5 then ok(false, x.kind .. " over " .. y.kind, s[1] .. "x" .. s[2]) end end
+        end
+        if v.rows and s[2] >= 462 then ok(n_ >= 5, "room for five", n_ .. " at " .. s[1] .. "x" .. s[2]) end
+      end
+    end
+  end
+  for _, k in ipairs({ "grip", "ask" }) do D.defs["BiSFd:" .. k] = nil end
+  for _, k in ipairs({ "GetNumGuildMembers", "GetGuildRosterInfo", "C_PartyInfo" }) do _G[k] = keepG[k] end
+  D.setFrom, D.brain, D.setList, D.sorted, D.appFind, D.page, st.find, st.used = keep[1], keep[2], nil, nil, nil, "home", nil, nil
 end)()
 print(string.format("== deck skin %s (%d checks)", fails == 0 and "ok" or ("FAILED " .. fails), n))
 os.exit(fails == 0 and 0 or 1)

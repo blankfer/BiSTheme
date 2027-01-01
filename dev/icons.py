@@ -5,13 +5,16 @@ violet night, a gold >; "make them for all Apple devices", "all no background").
     python BiSTheme/dev/icons.py <folder> --masters <out>                                  every device, reserved ones too, 1024 dots, nothing behind it
 
 Writes <Addon>/Media/: the icon (64: the addon list, the phone's store, the options), a big one where an addon shows it big (128), the minimap's (32:
-all of the device inside the round hole). See-through: what is clear keeps the colour of the edge, so no dark line shows when the game makes it smaller.
+all of the device inside the round hole). (27 Dec 2026: the minimap's 32 is no longer the device for the phone, the laptop and the headset: SMALL, below.)
+    python BiSTheme/dev/icons.py --small [Addon ...]                                       only those three signs, no paintings needed
+
+See-through: what is clear keeps the colour of the edge, so no dark line shows when the game makes it smaller.
 The paintings are not in any repo (BiSShell/dev/art, made by its dev/imagegen.py; the prompts lie beside them). New files = a full start of the game.
 """
 import os
 import sys
 
-from PIL import Image, ImageChops, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 EDGE, LINE = (96, 52, 150), (198, 150, 255)
 #          the painting   the files (64, 128, 32)
@@ -127,7 +130,82 @@ def tga(im, path):
         f.write(bytes([0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0]) + im.width.to_bytes(2, "little") + im.height.to_bytes(2, "little") + bytes([32, 0x28]) + im.tobytes("raw", "BGRA"))
 
 
+# THE SMALL SIGNS (27 Dec 2026, Arn on the minimap buttons: "they are kinda hard to see, the bis healing one is nice cause of the spec icon"; three
+# sketches, picked C, "only the sign, no device"). A button's picture is about 17 dots: a device with a thin gold > on dark violet was the same dark blot
+# three times over. So each has ONE bright shape and colour of its own, drawn here: Tools a green arrow (Nav), Shell the golden bubble with the >,
+# Memories a picture, sun over hills. Healing keeps its tablet with the spec's icon. The big icons (64, 128) stay the devices.
+D = 1024
+GOLD, GREEN, PAPER, DAWN = ((255, 236, 130), (255, 166, 20)), ((190, 255, 150), (30, 200, 70)), ((255, 250, 240), (255, 225, 240)), ((255, 120, 180), (255, 190, 90))
+
+
+def shape(draw):
+    m = Image.new("L", (D, D), 0)
+    draw(ImageDraw.Draw(m))
+    return m
+
+
+def flat(mask, ink):
+    im = Image.new("RGBA", (D, D), ink + (0,))
+    im.putalpha(mask)
+    return im
+
+
+def shaded(mask, ink, rim=26, glow=60, light=None):
+    """a bold shape: its colour from light to deep, a dark rim round it, its own light behind it"""
+    out, (top, low) = Image.new("RGBA", (D, D), (0, 0, 0, 0)), ink
+    if glow:
+        out.alpha_composite(flat(mask.filter(ImageFilter.GaussianBlur(glow)).point(lambda v: min(255, int(v * 1.1))), light or low))
+    if rim:
+        out.alpha_composite(flat(mask.filter(ImageFilter.MaxFilter(2 * rim + 1)).filter(ImageFilter.GaussianBlur(2)), (14, 6, 30)))
+    ramp = Image.linear_gradient("L").resize((D, D))
+    body = Image.merge("RGB", [ramp.point(lambda v, i=i: int(top[i] + (low[i] - top[i]) * v / 255)) for i in range(3)]).convert("RGBA")
+    body.putalpha(mask)
+    out.alpha_composite(body)
+    return out
+
+
+def arrow():
+    m = shape(lambda d: d.polygon([(512, 60), (900, 930), (512, 740), (124, 930)], fill=255))
+    return shaded(m.filter(ImageFilter.GaussianBlur(10)).point(lambda v: 255 if v > 128 else 0).filter(ImageFilter.GaussianBlur(2)), GREEN)
+
+
+def bubble():
+    out = shaded(shape(lambda d: d.ellipse([90, 90, 934, 934], fill=255)), GOLD, glow=50)
+    out.alpha_composite(flat(shape(lambda d: d.ellipse([190, 190, 834, 834], fill=255)).filter(ImageFilter.GaussianBlur(18)), (70, 30, 120)))
+
+    def chevron(d):
+        d.line([(330, 190), (690, 512), (330, 834)], fill=255, width=190, joint="curve")
+        for y in (190, 834):
+            d.ellipse([235, y - 95, 425, y + 95], fill=255)
+    n = D // 2
+    out.alpha_composite(shaded(shape(chevron), ((255, 255, 255), (255, 225, 120)), rim=0, glow=30, light=(255, 180, 40)).resize((n, n), Image.LANCZOS), (round(D * 0.53) - n // 2, n - n // 2))
+    return out
+
+
+def photo():
+    out = shaded(shape(lambda d: d.rounded_rectangle([60, 150, 964, 874], 110, fill=255)), PAPER, glow=40, light=(255, 60, 150))
+    pane = shape(lambda d: d.rounded_rectangle([140, 230, 884, 794], 60, fill=255))
+    out.alpha_composite(shaded(pane, DAWN, rim=0, glow=0))
+    hills = shape(lambda d: d.polygon([(140, 794), (400, 420), (560, 640), (660, 520), (884, 794)], fill=255))
+    out.alpha_composite(flat(ImageChops.multiply(hills, pane), (95, 25, 130)))
+    out.alpha_composite(flat(shape(lambda d: d.ellipse([610, 280, 790, 460], fill=255)), (255, 250, 190)))
+    return out
+
+
+SMALL = {"BiSTools": arrow, "BiSShell": bubble, "BiSMemories": photo}
+
+
+def write_small(addon, media, mini):
+    im = SMALL[addon]()
+    tga(small(im, 32, min(1, 1.02 / reach(im))), os.path.join(media, mini + ".tga"))
+    print(addon, "its sign, reach %.2f" % reach(im))
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--small"]:
+        for addon in sys.argv[2:] or SMALL:
+            write_small(addon, os.path.join(addon, "Media"), DEVICES[addon][3])
+        sys.exit()
     src, rest = sys.argv[1], sys.argv[2:]
     if rest[:1] == ["--masters"]:
         os.makedirs(rest[1], exist_ok=True)
@@ -143,6 +221,9 @@ if __name__ == "__main__":
         tga(small(im, 64), os.path.join(media, icon + ".tga"))
         if big:
             tga(small(im, 128), os.path.join(media, big + ".tga"))
+        if addon in SMALL:
+            write_small(addon, media, mini)
+            continue
         im = lined(im)
         tga(small(im, 32, min(1, 1.02 / reach(im))), os.path.join(media, mini + ".tga"))
         print(addon, key, "reach %.2f" % reach(im))

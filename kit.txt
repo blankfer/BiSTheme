@@ -21,6 +21,7 @@ scene   Scene.lua
 look    Options.lua
 minimap Minimap.lua
 look    Settings.lua
+look    Ask.lua
 glass   Letters.lua
 letters LettersFiles.lua
 letters BiSLettersA.ttf
@@ -47,6 +48,7 @@ phone   DeckWall.lua
 phone   DeckGallery.lua
 phone   DeckShow.lua
 phone   DeckStatus.lua
+phone   DeckFind.lua
 phone   DeckOff.lua
 phone   DeckFamily.lua
 phone   DeckApps.lua
