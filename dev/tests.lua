@@ -606,7 +606,7 @@ do
   function LibBiSComm:SetEnabled(v) self.on = v end
   T.settingsRoot, T.settingsPages, T.settingsOrder = nil, {}, {}
   local okL, why = pcall(function() assert(loadfile("Settings.lua"))() end)
-  ok(okL and T.SETTINGS_MINOR == 4 and T.SettingsPage and T.OpenSettings, "Settings.lua minor 4 loads", why)
+  ok(okL and T.SETTINGS_MINOR == 5 and T.SettingsPage and T.OpenSettings, "Settings.lua minor 5 loads", why)
 
   local win = Frame(UIParent)                 -- an addon's own options window, out on the screen
   win:SetScale(1.2) win:SetFrameStrata("MEDIUM") win:SetPoint("CENTER", UIParent, "CENTER", 40, 10)
@@ -1598,4 +1598,67 @@ do
 end
 
 if fails > 0 then error(fails .. " failed of " .. n) end
+-- 14. THE KEYS (T.Keys, 1 Jan 2027): a key whose name changed keeps what the player bound. The client's ways kept here: a name
+--     the addon no longer lists still answers GetBindingKey; SetBinding and every override fire UPDATE_BINDINGS at once.
+do
+  local names = { "CreateFrame", "GetBindingKey", "SetBinding", "SaveBindings", "GetCurrentBindingSet", "InCombatLockdown",
+    "ClearOverrideBindings", "SetOverrideBindingClick", "SettingsPanel", "KeyTestButton" }
+  local keep = {}
+  for _, k in ipairs(names) do keep[k] = rawget(_G, k) end
+  local binds = { F9 = "OLD_ONE", ["SHIFT-T"] = "CLICK KeyTestButton:LeftButton", F2 = "JUMP", F3 = "The new one" }
+  local over, saved, fight, open, fires, frame = {}, 0, false, false, 0, nil
+  local function fire()
+    fires = fires + 1
+    assert(fires < 50, "round and round")
+    if frame then frame.fn(frame, "UPDATE_BINDINGS") end
+  end
+  _G.CreateFrame = function()
+    local f = { ev = {} }
+    function f:RegisterEvent(e) self.ev[e] = true end
+    function f:SetScript(_, fn) self.fn = fn frame = self end
+    return f
+  end
+  _G.GetBindingKey = function(name)
+    local out = {}
+    for k, v in pairs(binds) do if v == name then out[#out + 1] = k end end
+    table.sort(out)
+    return unpack(out)
+  end
+  _G.SetBinding = function(k, to) assert(not fight, "a binding in a fight") binds[k] = to fire() return true end
+  _G.SaveBindings = function(set) assert(not fight and (set == 1 or set == 2), "what set?") saved = saved + 1 end
+  _G.GetCurrentBindingSet = function() return 2 end
+  _G.InCombatLockdown = function() return fight end
+  _G.ClearOverrideBindings = function(o) assert(not fight) for k, v in pairs(over) do if v.o == o then over[k] = nil end end fire() end
+  _G.SetOverrideBindingClick = function(o, pri, k, btn, mb) assert(not fight) over[k] = { o = o, pri = pri, btn = btn, mb = mb } fire() end
+  _G.SettingsPanel = { IsShown = function() return open end }
+  _G.KeyTestButton = nil
+  local LIST = { { key = "The new one", old = "OLD_ONE" }, { key = "The button", old = "CLICK KeyTestButton:LeftButton", click = "KeyTestButton" } }
+
+  fight = true
+  T.Keys("Test", LIST)
+  ok(frame and frame.ev.PLAYER_ENTERING_WORLD and frame.ev.UPDATE_BINDINGS and frame.ev.PLAYER_REGEN_ENABLED, "it listens for the login, a change, the end of a fight")
+  ok(T.KeysNow() == nil and binds.F9 == "OLD_ONE" and saved == 0, "nothing in a fight")
+  fight, open = false, true
+  ok(T.KeysNow() == 0 and binds.F9 == "OLD_ONE" and saved == 0, "nothing while the game's options stand open: they may not say OK")
+  open = false
+  frame.fn(frame, "PLAYER_REGEN_ENABLED")
+  ok(binds.F9 == "The new one" and binds.F3 == "The new one" and binds["SHIFT-T"] == "The button" and binds.F2 == "JUMP", "every key moved to its new name, the others left alone")
+  ok(saved == 1 and T.keysMoved["The new one"] == "F9", "saved once, in the set that is in use")
+  ok(next(over) == nil, "no button yet: nothing is pointed at it")
+  _G.KeyTestButton = {}
+  T.KeysNow()
+  local p = over["SHIFT-T"]
+  ok(p and p.btn == "KeyTestButton" and p.mb == "LeftButton" and p.pri == false, "the key presses the button, and gives way to a key lent on purpose")
+  local f0 = fires
+  T.KeysNow() T.KeysNow()
+  ok(fires == f0 and saved == 1, "and then it is quiet: nothing written twice")
+  binds["SHIFT-T"] = nil binds.F7 = "The button"
+  frame.fn(frame, "UPDATE_BINDINGS")
+  ok(over["SHIFT-T"] == nil and over.F7 and over.F7.btn == "KeyTestButton", "the player picks another key: the old one lets go")
+  binds.F7 = nil
+  frame.fn(frame, "UPDATE_BINDINGS")
+  ok(next(over) == nil, "no key: nothing lent")
+  for _, k in ipairs(names) do _G[k] = keep[k] end
+end
+
 print("ALL OK (" .. n .. " checks)")

@@ -22,6 +22,7 @@ look    Options.lua
 minimap Minimap.lua
 look    Settings.lua
 look    Ask.lua
+look    Hub.lua
 glass   Letters.lua
 letters LettersFiles.lua
 letters BiSLettersA.ttf
@@ -55,6 +56,7 @@ phone   DeckApps.lua
 phone   DeckAPI.lua
 phone   DeckStore.lua
 phone   DeckStorePage.lua
+phone   DeckHub.lua
 talk    LibBiSComm-1.0.lua
 rez     RezComm-1.0.lua
 ledger  LibBiSLedger-1.0.lua

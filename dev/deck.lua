@@ -4998,6 +4998,22 @@ do
   D.Register{ owner = "BiSFit", key = "p", name = "Fit", page = { rows = function() return list end } }
   local full = "Hunter, Stranglethorn Vale and the Arena, seen 11 min"
   local function press() return { word = "look", peek = true, fn = function() end } end
+  do                                                       -- A LINE BESIDE A SWITCH IS SAID WHOLE (D.Deep, 1 Jan 2027)
+    local long, brief = "Without it, people who do not have Gamba cannot play", "It rings"
+    local function sw(words, whole) return { text = "Write in chat", sub = words, whole = whole, flush = true, sw = true, right = "ON", act = press() } end
+    list = { sw(long, true), sw(brief, true), sw(long), { text = "Last call", sub = long, whole = true, flush = true, right = "10 s", less = press(), more = press() } }
+    D.Show() D.Open("BiSFit:p") D.Paint()
+    local a, b, c, d = find("row", 1), find("row", 2), find("row", 3), find("row", 4)
+    ok(D.Deep(list[1]) and not D.Deep(list[2]) and not D.Deep(list[3]) and D.Deep(list[4]), "long and asked for: two lines; short, or a row from before: as it was")
+    ok(a.h == T.DECK_L.ROW + 2 * T.DECK_L.LINE2 and b.h == T.DECK_L.ROW + T.DECK_L.LINE2 and c.h == b.h and d.h == a.h, "so much higher, and only those", a.h .. " " .. b.h .. " " .. c.h .. " " .. d.h)
+    ok(a.c.text == long and a.c.wraps and not b.c.wraps and not c.c.wraps, "all its words, broken where it needs to be")
+    ok(b.pts[1][5] <= a.pts[1][5] - a.h, "nothing lies over the next row")
+    list = { sw(brief, true), { text = "plain" } } D.Paint() ok(not find("row", 1).c.wraps and not find("row", 2).c.wraps, "a piece used again keeps nothing of it")
+    local asked, was = 0, _G.MEASURE list = { sw(long, true) } D.Deep(list[1]) _G.MEASURE = function(...) asked = asked + 1 return was(...) end D.Deep(list[1]) ok(asked == 0, "measured once", asked)
+    _G.MEASURE = function() return nil end ok(D.Deep(sw(long .. " at all", true)) and not D.Deep(sw("Short one", true)), "a client that does not say: guessed") _G.MEASURE = was
+    for i = 1, 320 do D.Deep(sw("line " .. i, true)) end ok(D.Deep(sw(long, true)), "the book of them does not grow for ever")
+    D.page = "home" list = {}
+  end
   local function draw(r) list = { r, { text = "Other", sub = "x" } } D.page = "BiSFit:p" D.Dirty(true) D.Paint() return find("row", 1) end
   -- where the client puts them: the words' left end, the word at the right with its key, 6 between them
   local function over(w) local x for _, q in ipairs(w.c.pts) do if q[1] == "LEFT" then x = q[4] end end
@@ -5184,6 +5200,36 @@ do
     b:Into(nil)
   end
   d:Into(nil) ok(par == UIParent and at == "HIGH" and d.k == G.Base(), "out on the screen again")
+  do -- THE LINE THAT ROLLS (minor 10; Arn, 1 Jan 2027: "the header looks like a real terminal that changes depending on what the game is doing")
+    local par = CreateFrame("Frame", nil, UIParent)
+    local l = G.Line(par, 13, {})
+    local seen, wid, runs = true, 500, nil
+    l.IsVisible, l.GetWidth = function() return seen end, function() return wid end
+    l.SetScript = function(_, k, fn) if k == "OnUpdate" then runs = fn end end
+    local function of(list) local t = {} for i, p in ipairs(list) do t[i] = p.s end return table.concat(t, "|") end
+    ok(l:Say({ "last call, ", { 5, "gold" } }) and l.said == "last call, 5" and runs == nil, "the first words are just there", l.said)
+    ok(not l:Say({ "last call, ", { 5, "gold" } }), "the same again: nothing")
+    local head = l.now[1].fs
+    ok(l:Say({ "last call, ", { 4, "gold" } }) and runs and of(l.old) == "5" and l.now[2].new and not l.now[1].new and l.now[1].fs == head, "only the number rolls", of(l.old))
+    runs(l, G.LINE.secs / 2)
+    ok(l.now[1].y == 0 and l.now[2].y < 0 and l.old[1].y > 0, "half way: the old one up, the new one from below", l.now[2].y .. " " .. l.old[1].y)
+    runs(l, 1) ok(runs == nil and #l.old == 0 and l.now[2].y == 0 and #l.free == 1, "then it stands, and nothing runs", #l.free)
+    l:Say("roll now") ok(of(l.old) == "last call,|4" and of(l.now) == "roll now" and runs, "other words: the whole line rolls", of(l.old))
+    l:Say({ "waiting on ", { "Brakka", "gold" } }) ok(#l.old == 1 and of(l.old) == "roll now", "the next one while it rolls: it is where it was going, and goes on from there", of(l.old))
+    runs(l, 1)
+    l:Say({ "waiting on ", { "Brakka", "good" } }) ok(of(l.old) == "Brakka", "another colour is another piece") runs(l, 1)
+    seen = false l:Say("hidden") ok(runs == nil and l.said == "hidden" and l.now[1].y == 0, "nobody looks: no motion") seen = true
+    wid = 90 l:Say({ "waiting on ", { "Brakkanar, Vexilion", "gold" }, " and more" }, true)
+    ok(l.cut and #l.now == 1 and l.said == "waiting on Brakkanar, Vexilion and more" and l.endAt - 2 <= 90, "no room for one more letter: it ends before it, what it says is kept whole", l.endAt)
+    wid = 150 l:Say({ "waiting on ", { "Brakkanar, Vexilion", "gold" }, " or more" }, true)
+    ok(l.cut and #l.now == 2 and l.now[2].fs:GetText() == "Brakka..." and l.endAt - 2 <= 150, "a little room: cut at its edge", l.now[2] and l.now[2].fs:GetText())
+    l:Say("")
+    local fine = true for i = 1, 40 do l:Say({ i % 3 == 0 and "a" or "b ", { i, "gold" } }) if runs then runs(l, 1) end fine = fine and #l.free + #l.now <= 5 end
+    ok(fine, "forty changes: the same few letters' frames over and over", #l.free)
+    local w = G.Window({ says = true, w = 300, h = 80 })
+    ok(w.line and w:Say("hello") and w.line.said == "hello" and w.title:GetText() == "BiS>", "a window that talks: BiS> and its line", w.title:GetText())
+    ok(G.Window({ title = "q", w = 300, h = 80 }).line == nil, "one that does not: as before")
+  end
   do -- the UI scale comes after the window (Arn, 26 Dec: "how come they are differnet size?")
     local ps, ue, at0, fits, after = _G.GetPhysicalScreenSize, UIParent.GetEffectiveScale, _G.C_Timer, 0, {}
     _G.GetPhysicalScreenSize = function() return 3440, 1440 end

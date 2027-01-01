@@ -9,6 +9,7 @@
 ## SavedVariables: BiSThemeDB
 
 BiSTheme.lua
+Hub.lua
 Console.lua
 Motion.lua
 Scene.lua
@@ -41,6 +42,7 @@ DeckApps.lua
 DeckAPI.lua
 DeckStore.lua
 DeckStorePage.lua
+DeckHub.lua
 Options.lua
 Minimap.lua
 Settings.lua
