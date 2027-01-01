@@ -86,6 +86,8 @@ do                                                         -- what stands beside
     { key = "p", things = function() return { { is = "switch", word = "Chat", what = long, get = function() end, set = function() end }, { is = "line", word = "L", note = long } } end }) return m.things[1].what, m.things[2].note end
   local a, b = at({ word = 16, facts = 4, more = 3, name = 11, what = 48, beside = 62 })
   ok(a == long and b ~= long, "beside a switch: whole; under a line: cut", a)
+  ok(Hub.Listen{ key = "two", take = function() end, room = { beside = 62 } }.room.beside == 62, "a device that listens keeps what it said of it")
+  Hub.devices.two = nil
   a = at({ word = 16, facts = 4, more = 3, name = 11, what = 48 }) ok(a ~= long, "a device that says nothing of it: as before", a)
 end
 
