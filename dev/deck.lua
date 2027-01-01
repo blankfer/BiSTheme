@@ -1443,7 +1443,7 @@ do
   _G.C_AddOns = { IsAddOnLoaded = function(n) return here[n] or n == "BiSTools" end, GetAddOnInfo = function(n) return n, n, "", here[n] and true or false, not here[n] and "MISSING" or nil end, EnableAddOn = function() end }
   assert(loadfile("DeckAPI.lua"))()
   local A = BiSDeckAPI
-  ok(A.major == 1 and A.version == 4, "BiSDeckAPI major 1")
+  ok(A.major == 1 and A.version == 5, "BiSDeckAPI major 1")
   local pressed2 = 0
   local theirs = { key = "main", name = "My |cffff0000Addon|r", icon = "Mya", about = "It counts.", dev = true, hidden = true, order = 1, store = function() error("no") end, state = function() return "off" end,
     card = { when = "news", prio = function() return 99 end, lines = function() return { "MINE", "", "Forty two", "42", "gold" } end, buttons = function() return { { word = "GO", fn = function() end }, { word = "CAST", spell = "Fireball" } } end },

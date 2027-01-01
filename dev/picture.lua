@@ -77,7 +77,7 @@ function UnitGUID() return "p" end
 date = function(f) return f == "%H" and "20" or f:find("%A", 1, true) and "Wednesday, December 23" or "16:16" end
 RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
 
-for _, f in ipairs({ "BiSTheme.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "Letters.lua", "DeckLook.lua", "Glass.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckFamily.lua", "DeckStatus.lua", "DeckRing.lua", "DeckLive.lua", "DeckTalk.lua", "DeckNotify.lua", "DeckWall.lua", "DeckShow.lua", "DeckPins.lua", "DeckWindows.lua", "DeckAPI.lua", "DeckStore.lua", "DeckStorePage.lua" }) do assert(loadfile(f))() end
+for _, f in ipairs({ "BiSTheme.lua", "Hub.lua", "Console.lua", "Motion.lua", "Pad.lua", "DeckLayout.lua", "Letters.lua", "DeckLook.lua", "Glass.lua", "Deck.lua", "DeckScroll.lua", "DeckNav.lua", "DeckFace.lua", "DeckFamily.lua", "DeckStatus.lua", "DeckRing.lua", "DeckLive.lua", "DeckTalk.lua", "DeckNotify.lua", "DeckWall.lua", "DeckShow.lua", "DeckPins.lua", "DeckWindows.lua", "DeckAPI.lua", "DeckStore.lua", "DeckStorePage.lua", "DeckHub.lua" }) do assert(loadfile(f))() end
 local T = BiSTheme
 local D = T.Deck
 local store = {}
@@ -204,6 +204,32 @@ D.WinCan = function(id) local d = D.defs[id] return d and d.page and d or nil en
 D.ART.wifi, D.ART.bed, D.ART.battery, D.ART.sign = "art/Wifi", "art/Bed", "art/Battery", "art/Sign"      -- (BiSTools' Media/Phone, as png)
 D.OnEvent("PLAYER_LOGIN")
 D.StatusMark("link", { art = "art/Link", tip = function() return "Linked with Test Friend" end })
+-- `hub <file>`: an addon's own words (Hub.lua), frozen by its tests (GAMBA_TELL), laid out by the phone: one phone a page
+local HUB = {}
+if arg[2] == "hub" then
+  local function alive(list)
+    for _, t in ipairs(list) do
+      if t.is == "choice" or t.is == "switch" or t.is == "step" then local v = t.was t.get = function() return v end t.set = nop end
+      if t.opens then t.opens = nop end
+    end
+    return list
+  end
+  D.Ours = function() return true end
+  for i, s in ipairs(dofile(arg[3])) do
+    local a = { owner = "BiSPic", key = "h" .. i, name = "Gamba" }
+    if s.settings then
+      for _, g in ipairs(s.settings) do alive(g.things) end
+      a.pages, a.settings = { { key = "x", name = "x" } }, s.settings
+    else
+      alive(s.page.things)
+      s.page.now = s.window and true or nil
+      a.window, a.pages = s.window, { s.page }
+      for _, n in ipairs({ "Table", "Duel", "Debts", "Board" }) do if n ~= s.page.name and not (n == "Duel" and s.page.name == "Deathroll") then a.pages[#a.pages + 1] = { key = n, name = n } end end
+    end
+    T.Hub.Tell(a)
+    HUB[i] = { s.settings and "set:BiSPic:h" .. i or "BiSPic:h" .. i, s.name }
+  end
+end
 -- `family`: the fifteen words, and the title rows of the families (DeckFamily.lua)
 if arg[2] == "family" then
   for id in pairs(D.defs) do if id:find("^Pic:%u") then D.defs[id] = nil end end
@@ -439,6 +465,15 @@ if arg[2] == "glide" then
       draw(D.frame, 30 + (i - 1) * 300, y, l[1] .. " - " .. at .. " rows on")
     end
     y = y + 540
+  end
+end
+if arg[2] == "hub" then
+  out = {}
+  D.Size(300, 560)
+  for i, h in ipairs(HUB) do
+    D.SetTheme("glass") D.SetLook("mode", "dark")
+    D.page = h[1] D.skip = 0 D.Show() D.Paint()
+    draw(D.frame, 40 + (i - 1) % 4 * 430, 60 + math.floor((i - 1) / 4) * 790, h[2])
   end
 end
 -- the pop-outs: the question, and one app as each kind (`lua dev/picture.lua out.html kinds`)
