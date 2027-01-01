@@ -4703,7 +4703,7 @@ do
     c.scripts.PreClick(c, "LeftButton", false) ok(c.attr.type1 == nil, "a press when there is no slide: nothing") c.scripts.PostClick(c, "LeftButton", false)
     -- away without logging out
     D.PowerAsk() v.scripts.OnClick(v) ok(not G.slide and not c.shown and not D.slideOn, "a press beside it") D.PowerAsk() v.stay.scripts.OnClick(v.stay) ok(not G.slide, "Cancel")
-    D.PowerAsk() pass(G.SLIDE.idle + 1) ok(not G.slide, "nobody touches it: gone by itself") D.PowerAsk() v.scripts.OnEvent(v, "PLAYER_REGEN_DISABLED") ok(not G.slide and not c.shown, "a fight begins")
+    D.PowerAsk() pass(G.SLIDE.idle + 1) ok(not G.slide, "nobody touches it: gone by itself") D.PowerAsk() ok(not (v.events and v.events.PLAYER_REGEN_DISABLED), "it signs up for nothing when it opens (the gamepad's \"blocked\")") G.slideEar.scripts.OnEvent(G.slideEar, "PLAYER_REGEN_DISABLED") ok(not G.slide and not c.shown, "a fight begins")
     D.PowerAsk() v.scripts.OnHide(v) ok(not G.slide and not c.shown, "the phone goes away under it")
     D.fight = true ok(D.PowerAsk() == false, "no log-out slide in a fight") down() ok(#waits == 0, "and the key does not begin") D.fight = nil GAME.fight = true ok(D.PowerAsk() == false and not D.slideOn, "nor while the client says fight") GAME.fight = false
     D.PowerOff() ok(D.PowerAsk() == false, "it is switching off already") D.PowerOn(true)
