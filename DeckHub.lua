@@ -17,21 +17,14 @@ if not D or not T.DECK_READY or not Hub or not Hub.Listen then return end
 if (T.DECKHUB_MINOR or 0) >= 1 then return end
 T.DECKHUB_MINOR = 1
 
-local INK = { good = "good", bad = "warn", wait = "gold", you = "accent", quiet = "ink2", gold = "gold" }
+local INK, clean = Hub.INK, Hub.Clean
 local function caps(s) return s and tostring(s):upper() or nil end
-local function Cap(s) s = tostring(s or "") return s:sub(1, 1):upper() .. s:sub(2):lower() end
 
 local EXTRA = { "hero", "find", "face", "steps", "bar" }
 local GUEST_PRIO, GUEST_APPS = 5, 2
---- Another author's words: no colour, no picture, no link in them, and not without end.
-local function clean(v, most)
-  if type(v) ~= "string" then return v end
-  return (v:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|[TAHhtnK].-|[tah]", ""):gsub("[|%c]", " "):sub(1, most or 60))
-end
-
 local phone
 local function build(app)
-  local guest = D.Ours and not D.Ours(app.owner) or false
+  local guest = not Hub.Ours(app.owner)
   if guest then
     local n = 0
     for _, d in pairs(D.defs or {}) do if d.hub and d.owner == app.owner and d.key ~= app.key then n = n + 1 end end
@@ -43,10 +36,7 @@ local function build(app)
   local function pages() return Hub.Pages(app) end
   local function at(tab) return trail[#trail] or pages()[tab or 1] or pages()[1] or {} end
   local function go(key) for i, p in ipairs(pages()) do if p.key == key then trail = {} def.tab = i end end end
-  local function button(d)
-    if not d or not d.fn then return nil end
-    return { word = caps(d.word), tip = d.why, peek = d.looks, fn = function() d.fn() if d.go then go(d.go) end end }
-  end
+  local function button(d) return Hub.Key(d, { caps = true, go = go }) end
 
   -- a page is laid out once a paint: the phone asks for its title, its boxes, its rows one after the other
   local kept, keptAt, keptTab
@@ -55,74 +45,12 @@ local function build(app)
     local page = at(tab)
     if not kept or keptAt ~= D.paints or keptTab ~= page or not D.paints then
       kept, keptAt, keptTab = Hub.Meet(phone, app, page), D.paints, page
-      if guest then
-        for _, k in ipairs({ "title", "under", "words", "wait", "empty" }) do kept[k] = clean(kept[k], k == "empty" and 400 or 60) end
-        for _, l in ipairs({ kept.facts, kept.things, kept.more }) do for _, t in ipairs(l) do for k, v in pairs(t) do if type(v) == "string" and k ~= "is" then t[k] = clean(v, k == "what" and 120 or 60) end end t.icon = nil end end
-      end
     end
     return kept
   end
 
-  local ROW = {}
-  function ROW.person(t, i)
-    local pic, co
-    if not t.place then pic, co = D.ClassPic(t.class) end
-    local cls = t.class and Cap(t.class)
-    local note = t.note or t.won and "won" or t.lost and "lost" or t.you and not t.place and "you" or nil
-    return { text = t.you and t.place and "You" or t.name, pic = pic, coords = co, mark = not pic and t.place and tostring(t.place) or nil, sub = cls and note and cls .. ", " .. note or note or cls,
-      tint = t.won and "good" or t.lost and "warn" or t.you and t.place and "accent" or not t.place and t.class or nil, right = t.say, ink = INK[t.tone or t.own] or "ink2" }
-  end
-  function ROW.debt(t) return { text = Hub.Owes(t), sub = t.note, right = t.say, ink = t.you == "owe" and "warn" or t.you == "get" and "good" or "ink2" } end
-  function ROW.head(t) return { head = true, text = caps(t.word), right = t.say or "" } end
-  function ROW.line(t) return { text = tostring(t.word or ""), sub = t.note, right = t.say, ink = INK[t.tone or t.own] or "ink2" } end
-  function ROW.deed(t) return { text = t.word, sub = t.what, flush = true } end
-  function ROW.switch(t)
-    local is = t.get() and true or false
-    return { text = t.word, sub = t.what, flush = true, sw = is, right = is and "ON" or "OFF", ink = is and "good" or "dim", act = { word = "switch", chip = true, peek = true, fn = function() t.set(not is) end } }
-  end
-  function ROW.step(t)
-    return { text = t.word, sub = t.what, flush = true, right = Hub.Say(t.get()) or "-", ink = "gold", less = { word = "-", peek = true, fn = function() t.set(-1) end }, more = { word = "+", peek = true, fn = function() t.set(1) end } }
-  end
-  function ROW.choice(t)
-    local names, is, v = {}, nil, t.get()
-    for i, c in ipairs(t.choices) do names[i] = c[2] if c[1] == v then is = i end end
-    return { text = t.word, sub = t.what, flush = true, card = t.word, seg = { values = names, at = is, pick = function(i) t.set(t.choices[i][1]) end } }
-  end
-  --- AN ORDER MADE BY HAND. The phone's list has no drag yet: what is in stands numbered (a press takes it out, UP moves it), the rest under it.
-  local function picks(t, out)
-    local function pic(x)
-      if x.icon then return x.icon end
-      if x.item and C_Item and C_Item.GetItemIconByID then return Hub.Ask(app, "item", C_Item.GetItemIconByID, x.item) end
-      if x.spell and C_Spell and C_Spell.GetSpellTexture then return Hub.Ask(app, "spell", C_Spell.GetSpellTexture, x.spell) end
-    end
-    out[#out + 1] = { head = true, text = caps(t.word), right = t.most and #t.chosen .. " of " .. t.most or tostring(#t.chosen) }
-    for i, x in ipairs(t.chosen) do
-      out[#out + 1] = { text = x.name, pic = pic(x), mark = not pic(x) and tostring(i) or nil, right = pic(x) and tostring(i) or nil, tip = "Press: out of the list", act = { word = "take out", peek = true, fn = function() t.take(x.key) end },
-        side = i > 1 and { word = "UP", peek = true, fn = function() t.place(x.key, i - 1) end } or nil }
-    end
-    if #t.rest > 0 then out[#out + 1] = { head = true, text = "NOT IN IT", right = "" } end
-    local full = t.most and #t.chosen >= t.most
-    for _, x in ipairs(t.rest) do
-      out[#out + 1] = { text = x.name, pic = pic(x), mark = not pic(x) and "+" or nil, tint = full and "dim" or nil, act = not full and { word = "put in", peek = true, fn = function() t.place(x.key, #t.chosen + 1) end } or nil }
-    end
-  end
-  local function row(t, i)
-    local r = ROW[t.is](t, i)
-    local open = t.opens and { word = "open", peek = true, fn = function() local p = Hub.Ask(app, "opens", t.opens) if type(p) == "table" then p.key = p.key or "opened" trail[#trail + 1] = p end end }
-    local key = button(t.key)
-    r.tip = r.tip or t.why
-    if open then r.act, r.side = open, key elseif key then r.act, r.verb = key, key.word end
-    return r
-  end
   local function rows(things)
-    local out = {}
-    for i, t in ipairs(things) do
-      local ok, r
-      if t.is == "picks" then ok, r = pcall(picks, t, out) else ok, r = pcall(row, t, i) end
-      if ok and t.is == "picks" then r = nil
-      elseif ok then out[#out + 1] = r else Hub.Ask(app, "a " .. tostring(t.is), function() error(r, 0) end) end
-    end
-    return out
+    return Hub.Rows(app, things, { caps = true, pic = D.ClassPic, go = go, open = function(p) trail[#trail + 1] = p end })
   end
 
   -- the card: only when something is asked of you, or when you pulled it out
@@ -189,12 +117,7 @@ local function build(app)
     D.hubSets[app.owner] = D.hubSets[app.owner] or {}
     D.hubSets[app.owner][app.key] = { key = app.key, name = app.name, about = app.about, plain = true, rows = function()
       local out = {}
-      for _, g in ipairs(Hub.Settings(app)) do
-        out[#out + 1] = { head = true, text = caps(g.name), right = "" }
-        local l = {}
-        for i, t in ipairs(g.things) do local o = {} for k, v in pairs(t) do o[k] = v end o.what = Hub.Under(t.what, phone.room.what) if o.what ~= t.what then o.why = t.what end if t.key then o.key = { word = Hub.Fit(t.key, phone.room.word), why = t.key.why, fn = t.key.fn } end l[i] = o end
-        for _, r in ipairs(rows(l)) do if r.act then r.act.peek = true end out[#out + 1] = r end
-      end
+      for _, r in ipairs(rows(Hub.Sets(phone, app))) do for _, k in ipairs({ "act", "side" }) do if r[k] then r[k].peek = true end end out[#out + 1] = r end
       return out
     end }
     D.SettingsFrom(app.owner, function() local out = {} for _, e in pairs(D.hubSets[app.owner]) do out[#out + 1] = e end table.sort(out, function(a, b) return a.key < b.key end) return out end)
@@ -210,7 +133,7 @@ phone = Hub.Listen{ key = "phone", off = false, room = { word = 16, facts = 4, m
 if _G.BiSDeckAPI then
   function _G.BiSDeckAPI.Tell(addon, app)
     if type(addon) ~= "string" or type(app) ~= "table" then return nil, "words" end
-    if D.Ours and D.Ours(addon) or addon:find("^BiS") then return nil, "ours" end
+    if Hub.Ours(addon) or addon:find("^BiS") then return nil, "ours" end
     local mine = {}
     for k, v in pairs(app) do mine[k] = v end
     mine.owner = addon

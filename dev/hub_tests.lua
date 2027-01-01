@@ -9,6 +9,7 @@ issecretvalue = function(v) return v == SECRET end
 BiSTheme = {}
 assert(loadfile("Hub.lua"))()
 local Hub = BiSTheme.Hub
+for _, o in ipairs({ "BiSSample", "BiSBad", "BiSLate" }) do Hub.OURS[o] = true end
 
 -- AN ADDON AS ITS AUTHOR WRITES IT: everything there is, and not a word about a phone
 local state = { roll = "Hi-Lo", loud = 5, on = true, order = { "a", "b" }, pressed = nil, join = false }
@@ -93,8 +94,6 @@ if f then
   f:close()
   local P = dofile("../_bisdev/dev/phone.lua").New()
   BiSTheme.Deck, BiSTheme.DECK_READY = P.Deck, true
-  local OURS = { BiSSample = true, BiSBad = true, BiSLate = true }
-  P.Deck.Ours = function(o) return OURS[o] or false end
   assert(loadfile("DeckHub.lua"))()
   local def = P.defs["BiSSample:main"]
   ok(def and not def.guest and P.settings.BiSSample, "ours is on the phone")
@@ -124,6 +123,9 @@ if f then
   ok(P.defs["BiSSample:main"].page.hero(1).art == "paint" and P.defs["BiSSample:main"].page.hero(2) == nil, "ours may add what only the phone has, on that page only")
   BiSDeckAPI = {} BiSTheme.DECKHUB_MINOR = nil assert(loadfile("DeckHub.lua"))()
   ok(select(2, BiSDeckAPI.Tell("BiSGamba", app("x"))) == "ours" and BiSDeckAPI.Tell("Fishing", app("x")) and P.defs["Fishing:main"].guest, "the door for everybody: under their own name only")
+  Hub.Tell{ owner = "BiSSample", key = "small", name = "Small", now = function() return { words = "fine" } end, things = function() return { { is = "line", word = "All of it", value = 1 } } end }
+  local sd = P.defs["BiSSample:small"]
+  ok(sd and sd.page.rows(1)[1].text == "All of it" and sd.page.say(1) == "fine", "no pages: what stands in the app is its one page")
   for i = 2, 3 do local x = app("SomeAddon") x.key = "k" .. i Hub.Tell(x) end
   ok(P.defs["SomeAddon:k2"] and not P.defs["SomeAddon:k3"], "two apps an addon")
 else print("(no _bisdev beside this folder: the phone was not pressed)") end

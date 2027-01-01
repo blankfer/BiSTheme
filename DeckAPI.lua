@@ -42,7 +42,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 5                                              -- 5 (1 Jan 2027): D.Ours; 4 (25 Dec 2026): `page.bar` (promised in API.md, never let in), `app:Beside`; 3 (24 Dec 2026): `store`, `settings`; 2 (24 Dec 2026): `within`
+local MINOR = 4                                              -- 4 (25 Dec 2026): `page.bar` (promised in API.md, never let in), `app:Beside`; 3 (24 Dec 2026): `store`, `settings`; 2 (24 Dec 2026): `within`
 if (T.DECKAPI_MINOR or 0) >= MINOR then return end
 T.DECKAPI_MINOR = MINOR
 
@@ -54,7 +54,6 @@ API.PRIO = 5                                              -- a guest's card, at 
 
 local OURS = { BiSDeck = true, BiSProbe = true, BiSGuides = true, BiSTheme = true }
 for _, c in ipairs(D.CATALOG or {}) do OURS[c[1]] = true end
-function D.Ours(addon) return OURS[addon] or false end      -- (DeckHub.lua asks too)
 local function loaded(name)
   local A = C_AddOns
   if not (A and A.IsAddOnLoaded) then return true end

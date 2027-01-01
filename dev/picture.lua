@@ -214,7 +214,7 @@ if arg[2] == "hub" then
     end
     return list
   end
-  D.Ours = function() return true end
+  T.Hub.OURS.BiSPic = true
   for i, s in ipairs(dofile(arg[3])) do
     local a = { owner = "BiSPic", key = "h" .. i, name = "Gamba" }
     if s.settings then
