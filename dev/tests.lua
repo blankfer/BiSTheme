@@ -1515,6 +1515,18 @@ do
   Q.Kind("place", { owner = "B", values = function() return { { "Everlook", sub = "a town" } } end })
   local two = Q.Fill("go to ever") ok(#two == 1 and two[1].sub == "a town", "one place from two who know it: once", #two)
   ok(Q.Do("go to nowhere land") == nil, "a place nobody knows") entries[#entries].any = true ok(Q.Do("go to nowhere land").text == "go done" and did[#did] == "go nowhere land", "unless anything may stand there", did[#did])
+  -- a name and nothing else (Arn typed "badlands")
+  do
+    local n = #did
+    ok(Q.Do("everlook").text == "go done" and did[#did] == "go Everlook" and Q.Do("The Everlook!") and did[#did] == "go Everlook", "a place alone: there is one thing to do with it", did[#did])
+    ok(Q.Do("ever") == nil and Q.Do("nowhere land") == nil and Q.Do("the") == nil and #did == n + 2, "half a name, or nobody's: nothing is guessed")
+    ok(Q.Do("kestra dawn") == nil and Q.Bare("kestra dawn") == nil and #did == n + 2, "a person alone: several things could be meant, none is done")
+    ok(all("everl") == "Go to Everlook" and Q.Fill("everl")[1].at == 7 and Q.Fill("everl")[1].to == 11 and all("ev") == "", "offered while it is typed, from three letters", all("everl"))
+    local e = entries[#entries]
+    e.care = "press" Q.Old() ok(Q.Do("everlook") == nil and all("everl") == "", "what is not free wants its own words") e.care = "free"
+    entries[#entries + 1] = { key = "map", name = "Show", takes = "place", care = "free", run = run("show") } Q.Old() ok(Q.Do("everlook") == nil, "two things to do with a place: neither is guessed") entries[#entries] = nil Q.Old()
+    ok(Q.Called("place", "the EVERLOOK") == "Everlook" and Q.Called("place", "everl") == nil and Q.Called("place", "") == nil, "the name as it is written")
+  end
   -- 505 entries, 500 people: cheap enough for every letter
   local big, folk = {}, {}
   for i = 1, 505 do big[i] = { key = "k" .. i, name = "Setting number " .. i, takes = i % 2 == 0 and "onoff" or nil } end
