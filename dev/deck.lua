@@ -4998,6 +4998,22 @@ do
   D.Register{ owner = "BiSFit", key = "p", name = "Fit", page = { rows = function() return list end } }
   local full = "Hunter, Stranglethorn Vale and the Arena, seen 11 min"
   local function press() return { word = "look", peek = true, fn = function() end } end
+  do                                                       -- A LINE BESIDE A SWITCH IS SAID WHOLE (D.Deep, 1 Jan 2027)
+    local long, brief = "Without it, people who do not have Gamba cannot play", "It rings"
+    local function sw(words, whole) return { text = "Write in chat", sub = words, whole = whole, flush = true, sw = true, right = "ON", act = press() } end
+    list = { sw(long, true), sw(brief, true), sw(long), { text = "Last call", sub = long, whole = true, flush = true, right = "10 s", less = press(), more = press() } }
+    D.Show() D.Open("BiSFit:p") D.Paint()
+    local a, b, c, d = find("row", 1), find("row", 2), find("row", 3), find("row", 4)
+    ok(D.Deep(list[1]) and not D.Deep(list[2]) and not D.Deep(list[3]) and D.Deep(list[4]), "long and asked for: two lines; short, or a row from before: as it was")
+    ok(a.h == T.DECK_L.ROW + 2 * T.DECK_L.LINE2 and b.h == T.DECK_L.ROW + T.DECK_L.LINE2 and c.h == b.h and d.h == a.h, "so much higher, and only those", a.h .. " " .. b.h .. " " .. c.h .. " " .. d.h)
+    ok(a.c.text == long and a.c.wraps and not b.c.wraps and not c.c.wraps, "all its words, broken where it needs to be")
+    ok(b.pts[1][5] <= a.pts[1][5] - a.h, "nothing lies over the next row")
+    list = { sw(brief, true), { text = "plain" } } D.Paint() ok(not find("row", 1).c.wraps and not find("row", 2).c.wraps, "a piece used again keeps nothing of it")
+    local asked, was = 0, _G.MEASURE list = { sw(long, true) } D.Deep(list[1]) _G.MEASURE = function(...) asked = asked + 1 return was(...) end D.Deep(list[1]) ok(asked == 0, "measured once", asked)
+    _G.MEASURE = function() return nil end ok(D.Deep(sw(long .. " at all", true)) and not D.Deep(sw("Short one", true)), "a client that does not say: guessed") _G.MEASURE = was
+    for i = 1, 320 do D.Deep(sw("line " .. i, true)) end ok(D.Deep(sw(long, true)), "the book of them does not grow for ever")
+    D.page = "home" list = {}
+  end
   local function draw(r) list = { r, { text = "Other", sub = "x" } } D.page = "BiSFit:p" D.Dirty(true) D.Paint() return find("row", 1) end
   -- where the client puts them: the words' left end, the word at the right with its key, 6 between them
   local function over(w) local x for _, q in ipairs(w.c.pts) do if q[1] == "LEFT" then x = q[4] end end

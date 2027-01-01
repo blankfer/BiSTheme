@@ -80,6 +80,14 @@ ok(Hub.Fit({ word = "Call the 3 missing" }, 16) == "Call 3 missing" and Hub.Fit(
 
 ok(Hub.Under("It opens. Off: it stays shut until you open it yourself", 30) == "It opens" and Hub.Under("One sentence that goes on and on and on", 20) == "One sentence..." and Hub.Under("Short", 20) == "Short", "a line under something: its first sentence, or cut at a word", Hub.Under("One sentence that goes on and on and on", 20))
 ok(select(2, Hub.Say({ gold = 0 })) == "quiet", "no gold does not shine")
+do                                                         -- what stands beside a switch may be longer where the device gives it two lines
+  local long = "Without it, people who do not have Gamba cannot play"
+  local function at(room) local m = Hub.Meet({ key = "x", kinds = { switch = true, line = true }, room = room }, { owner = "BiSX", key = "x", name = "X", wrong = {} },
+    { key = "p", things = function() return { { is = "switch", word = "Chat", what = long, get = function() end, set = function() end }, { is = "line", word = "L", note = long } } end }) return m.things[1].what, m.things[2].note end
+  local a, b = at({ word = 16, facts = 4, more = 3, name = 11, what = 48, beside = 62 })
+  ok(a == long and b ~= long, "beside a switch: whole; under a line: cut", a)
+  a = at({ word = 16, facts = 4, more = 3, name = 11, what = 48 }) ok(a ~= long, "a device that says nothing of it: as before", a)
+end
 
 -- AN ADDON THAT BREAKS, AND THE GAME'S SECRETS
 local bad = { owner = "BiSBad", key = "x", name = "Bad", pages = { { key = "p", name = "P", things = function() error("oops") end, facts = function() return SECRET end, words = function() return SECRET end } } }
